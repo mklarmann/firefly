@@ -139,6 +139,57 @@ docker-compose -f docker-compose.dev.yml down -v
 docker-compose -f docker-compose.dev.yml up --build
 ```
 
+## Pre-Commit Checklist
+
+**IMPORTANT: Always run these checks before committing code:**
+
+### Backend Pre-Commit Checks
+
+```bash
+cd backend
+
+# 1. Format code with black
+uv run black app/
+
+# 2. Run linter
+uv run flake8 app/
+
+# 3. Type check with mypy
+uv run mypy app/
+
+# 4. Run tests
+uv run pytest tests/integration/ -v
+```
+
+### Frontend Pre-Commit Checks
+
+```bash
+cd frontend
+
+# 1. Run ESLint
+npm run lint
+
+# 2. Type check
+npm run type-check
+
+# 3. Verify build works
+npm run build
+```
+
+**Why This Matters:**
+- The GitLab CI pipeline runs these same checks automatically
+- Catching errors locally saves time and avoids failed CI runs
+- Ensures code quality and consistency across the team
+- Frontend linting errors (`@typescript-eslint/no-explicit-any`, `react-hooks/exhaustive-deps`) must be fixed before commit
+- Backend formatting/linting issues should be resolved before pushing
+
+**Workflow:**
+1. Make your code changes
+2. Run the pre-commit checks above for the area you modified (backend or frontend)
+3. Fix any errors or warnings
+4. Commit your changes
+5. Push to GitLab (CI will verify everything passes)
+
 ## Code Standards
 
 ### Backend (Python/FastAPI)
