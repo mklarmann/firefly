@@ -2,11 +2,16 @@
   "permissions": {
     "allow": [
       "Read(//home/hfinger/code/eaternity/activity-browser/**)",
+      "Read(/Users/mklarmann/workspace/activity-browser/**)",
       "Bash(find:*)",
       "WebSearch",
       "WebFetch(domain:pypi.org)",
       "WebFetch(domain:github.com)",
-      "Bash(chmod:*)"
+      "Bash(chmod:*)",
+      "Bash(npm create:*)",
+      "Bash(npm install)",
+      "Bash(npm install:*)",
+      "Bash(npx tailwindcss init:*)"
     ],
     "deny": [],
     "ask": []
