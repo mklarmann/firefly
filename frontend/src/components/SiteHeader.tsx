@@ -27,32 +27,30 @@ export function SiteHeader({ searchQuery, onSearchChange }: SiteHeaderProps) {
     : 'Home'
 
   return (
-    <header className="flex shrink-0 items-center gap-2 border-b bg-background px-4">
-      <div className="flex h-[--header-height] w-full items-center gap-2">
-        <Button
-          className="h-8 w-8"
-          variant="ghost"
-          size="icon"
-          onClick={toggleSidebar}
-        >
-          <SidebarIcon />
-        </Button>
-        <Separator orientation="vertical" className="mr-2 h-4" />
-        <Breadcrumb className="hidden sm:block">
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbPage className="capitalize">{pageName}</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-        {onSearchChange && (
-          <SearchForm
-            className="ml-auto"
-            value={searchQuery}
-            onValueChange={onSearchChange}
-          />
-        )}
-      </div>
+    <header className="flex h-[--header-height] shrink-0 items-center gap-2 border-b bg-background px-4">
+      <Button
+        className="h-8 w-8"
+        variant="ghost"
+        size="icon"
+        onClick={toggleSidebar}
+      >
+        <SidebarIcon />
+      </Button>
+      <Separator orientation="vertical" className="mr-2 h-4" />
+      <Breadcrumb className="hidden sm:block">
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbPage className="capitalize">{pageName}</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
+      {onSearchChange && (
+        <SearchForm
+          className="ml-auto"
+          value={searchQuery}
+          onValueChange={onSearchChange}
+        />
+      )}
     </header>
   )
 }

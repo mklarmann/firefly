@@ -69,13 +69,13 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
   const { searchQuery, setSearchQuery } = useSearch()
 
   return (
-    <SidebarProvider>
-      <SiteHeader searchQuery={searchQuery} onSearchChange={setSearchQuery} />
-      <div className="flex flex-1">
-        <Sidebar
-          className="top-[--header-height] !h-[calc(100svh-var(--header-height))]"
-          collapsible="icon"
-        >
+    <SidebarProvider
+      style={{
+        "--sidebar-width": "350px",
+        "--header-height": "3.5rem",
+      } as React.CSSProperties}
+    >
+      <Sidebar variant="inset" collapsible="icon">
           <SidebarHeader>
             <SidebarMenu>
               <SidebarMenuItem>
@@ -261,14 +261,16 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
               {currentProject && <div className="font-medium text-foreground">Current: {currentProject.name}</div>}
             </div>
           </SidebarFooter>
-        </Sidebar>
+      </Sidebar>
 
-        <SidebarInset>
+      <SidebarInset>
+        <SiteHeader searchQuery={searchQuery} onSearchChange={setSearchQuery} />
+        <div className="flex flex-1 flex-col">
           <main className="flex flex-1 flex-col gap-4 p-4">
             <Outlet />
           </main>
-        </SidebarInset>
-      </div>
+        </div>
+      </SidebarInset>
     </SidebarProvider>
   )
 }
