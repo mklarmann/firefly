@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Web Activity Browser is a web-based interface for **Brightway2 Life Cycle Assessment (LCA)** framework. It provides a modern, multi-user alternative to the desktop Activity Browser application.
 
+**Brightway Version**: Uses Brightway2 2.4.7 (stable, production-ready). Not using Brightway 2.5 as it's still in beta with potential breaking changes.
+
 **Key Challenge**: Brightway2 has a fundamental limitation where only one project can be active per Python process (`bw2data.projects.current` is process-global). The architecture solves this by spawning dedicated worker processes for each user session.
 
 ## Architecture

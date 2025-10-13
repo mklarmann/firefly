@@ -3,7 +3,9 @@
     "allow": [
       "Read(//home/hfinger/code/eaternity/activity-browser/**)",
       "Bash(find:*)",
-      "WebSearch"
+      "WebSearch",
+      "WebFetch(domain:pypi.org)",
+      "WebFetch(domain:github.com)"
     ],
     "deny": [],
     "ask": []

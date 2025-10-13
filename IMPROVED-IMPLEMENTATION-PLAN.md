@@ -34,9 +34,10 @@ pip install fastapi==0.109.0 \
             python-multipart==0.0.9 \
             python-jose[cryptography]==3.3.0 \
             redis==5.0.1 \
-            brightway2==2.4.6 \
-            bw2data==4.0.0 \
-            bw2io==0.9.0
+            brightway2==2.4.7 \
+            bw2data \
+            bw2io \
+            bw2calc
 
 # Save requirements
 pip freeze > requirements.txt
