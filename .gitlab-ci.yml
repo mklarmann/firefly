@@ -17,8 +17,25 @@ variables:
   # npm cache configuration
   NPM_CONFIG_CACHE: "$CI_PROJECT_DIR/.cache/npm"
 
-# Cache dependencies between jobs
-# Note: Each job defines its own cache to work around GitLab's 2-file limit per cache key
+# ============================================================================
+# CACHING STRATEGY
+# ============================================================================
+# Backend: Caches .cache/uv (downloaded packages/wheels) and backend/.venv
+#   - setup job: pull-push (creates/updates cache)
+#   - test/lint/smoke jobs: pull only (read-only, use cached deps)
+#   - Cache key: backend/pyproject.toml + backend/uv.lock
+#   - IMPORTANT: Jobs using cached .venv must install runtime libs (libopenblas0, libgfortran5)
+#     for compiled Python packages (numpy, scipy, etc.)
+#
+# Frontend: Caches .cache/npm and frontend/node_modules
+#   - setup job: pull-push (creates/updates cache)
+#   - lint/build jobs: pull only (read-only, use cached deps)
+#   - Cache key: frontend/package.json + frontend/package-lock.json
+#
+# This dramatically speeds up CI runs:
+#   - First run: ~5-10 minutes (full install)
+#   - Cached runs: ~1-2 minutes (reuse cached dependencies)
+# ============================================================================
 
 # ============================================================================
 # BACKEND JOBS
@@ -31,12 +48,17 @@ backend:setup:
     - echo "Setting up backend with Python ${PYTHON_VERSION}"
     - python --version
 
-    # Install uv package manager
+    # Install build dependencies for numpy and other compiled packages
+    - apt-get update && apt-get install -y --no-install-recommends gcc g++ gfortran libopenblas-dev
+
+    # Install uv package manager (use cached version if available)
     - pip install uv
     - uv --version
 
     # Navigate to backend and install dependencies
     - cd backend
+
+    # uv will use UV_CACHE_DIR for package downloads
     - uv sync
 
     # Verify installation
@@ -50,14 +72,14 @@ backend:setup:
       - backend/.venv
     expire_in: 1 hour
   cache:
-    key:
-      files:
-        - backend/pyproject.toml
-        - backend/uv.lock
-    paths:
-      - .cache/pip
-      - .cache/uv
-      - backend/.venv
+    - key:
+        files:
+          - backend/pyproject.toml
+          - backend/uv.lock
+      paths:
+        - .cache/uv  # Cache downloaded packages and built wheels
+        - backend/.venv  # Cache the entire virtual environment
+      policy: pull-push  # Download cache at start, upload at end
 
 backend:test:
   stage: test
@@ -65,6 +87,8 @@ backend:test:
   needs:
     - backend:setup
   before_script:
+    # Install runtime dependencies for numpy (compiled packages need runtime libs)
+    - apt-get update && apt-get install -y --no-install-recommends libopenblas0 libgfortran5
     - cd backend
     - pip install uv
   script:
@@ -89,6 +113,15 @@ backend:test:
       - backend/htmlcov/
     expire_in: 30 days
   coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
+  cache:
+    - key:
+        files:
+          - backend/pyproject.toml
+          - backend/uv.lock
+      paths:
+        - .cache/uv
+        - backend/.venv
+      policy: pull  # Only download cache, don't upload (readonly)
 
 backend:lint:
   stage: test
@@ -96,6 +129,8 @@ backend:lint:
   needs:
     - backend:setup
   before_script:
+    # Install runtime dependencies for numpy (compiled packages need runtime libs)
+    - apt-get update && apt-get install -y --no-install-recommends libopenblas0 libgfortran5
     - cd backend
     - pip install uv
   script:
@@ -115,6 +150,15 @@ backend:lint:
 
     - echo "Backend linting complete"
   allow_failure: true
+  cache:
+    - key:
+        files:
+          - backend/pyproject.toml
+          - backend/uv.lock
+      paths:
+        - .cache/uv
+        - backend/.venv
+      policy: pull  # Only download cache, don't upload (readonly)
 
 # ============================================================================
 # FRONTEND JOBS
@@ -141,13 +185,14 @@ frontend:setup:
       - frontend/node_modules
     expire_in: 1 hour
   cache:
-    key:
-      files:
-        - frontend/package.json
-        - frontend/package-lock.json
-    paths:
-      - .cache/npm
-      - frontend/node_modules
+    - key:
+        files:
+          - frontend/package.json
+          - frontend/package-lock.json
+      paths:
+        - .cache/npm
+        - frontend/node_modules
+      policy: pull-push  # Download cache at start, upload at end
 
 frontend:lint:
   stage: test
@@ -164,6 +209,15 @@ frontend:lint:
 
     - echo "Frontend linting complete"
   allow_failure: true
+  cache:
+    - key:
+        files:
+          - frontend/package.json
+          - frontend/package-lock.json
+      paths:
+        - .cache/npm
+        - frontend/node_modules
+      policy: pull  # Only download cache, don't upload (readonly)
 
 frontend:build:
   stage: build
@@ -183,6 +237,15 @@ frontend:build:
     paths:
       - frontend/dist
     expire_in: 7 days
+  cache:
+    - key:
+        files:
+          - frontend/package.json
+          - frontend/package-lock.json
+      paths:
+        - .cache/npm
+        - frontend/node_modules
+      policy: pull  # Only download cache, don't upload (readonly)
 
 # ============================================================================
 # E2E TESTS (Optional - requires running backend)
@@ -230,6 +293,9 @@ smoke:backend-health:
   image: python:${PYTHON_VERSION}-slim
   needs:
     - backend:setup
+  before_script:
+    # Install runtime dependencies for numpy (compiled packages need runtime libs)
+    - apt-get update && apt-get install -y --no-install-recommends libopenblas0 libgfortran5
   script:
     - cd backend
     - pip install uv
@@ -254,3 +320,12 @@ smoke:backend-health:
     - kill $SERVER_PID || true
 
     - echo "Backend smoke tests passed"
+  cache:
+    - key:
+        files:
+          - backend/pyproject.toml
+          - backend/uv.lock
+      paths:
+        - .cache/uv
+        - backend/.venv
+      policy: pull  # Only download cache, don't upload (readonly)

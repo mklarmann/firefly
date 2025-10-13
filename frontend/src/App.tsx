@@ -7,7 +7,7 @@
  * - Databases and Activities in main content area
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo, useCallback } from 'react'
 import { useAppStore } from './stores/appStore'
 import { api } from './services/api'
 import type { Activity, ActivityDetail, LCAResponse } from './types/api'
@@ -40,22 +40,7 @@ function App() {
     fetchProjects()
   }, [fetchProjects])
 
-  // Load activities when database is selected
-  useEffect(() => {
-    if (selectedDatabase) {
-      loadAllActivities()
-    }
-  }, [selectedDatabase])
-
-  const handleProjectSwitch = async (projectName: string) => {
-    if (projectName === currentProject?.name) return
-    await switchProject(projectName)
-    setSelectedDatabase('')
-    setAllActivities([])
-    setSearch('')
-  }
-
-  const loadAllActivities = async () => {
+  const loadAllActivities = useCallback(async () => {
     if (!selectedDatabase) return
 
     setLoadingActivities(true)
@@ -68,6 +53,20 @@ function App() {
     } finally {
       setLoadingActivities(false)
     }
+  }, [selectedDatabase])
+
+  useEffect(() => {
+    if (selectedDatabase) {
+      loadAllActivities()
+    }
+  }, [selectedDatabase, loadAllActivities])
+
+  const handleProjectSwitch = async (projectName: string) => {
+    if (projectName === currentProject?.name) return
+    await switchProject(projectName)
+    setSelectedDatabase('')
+    setAllActivities([])
+    setSearch('')
   }
 
   const handleActivityClick = async (activity: Activity) => {

@@ -78,9 +78,10 @@ export function LCACalculationDialog({
 
       onResultsReady(results)
       onClose()
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('LCA calculation failed:', err)
-      const errorMessage = err.response?.data?.detail || err.message || 'Calculation failed'
+      const error = err as { response?: { data?: { detail?: string } }; message?: string }
+      const errorMessage = error.response?.data?.detail || error.message || 'Calculation failed'
       setError(`Calculation failed: ${errorMessage}`)
     } finally {
       setIsCalculating(false)
