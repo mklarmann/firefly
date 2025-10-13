@@ -1,11 +1,12 @@
 /**
  * Main Layout Component with Sidebar Navigation
  *
- * Uses dashboard-01 pattern with SidebarInset for proper layout
+ * Uses sidebar-16 pattern with fixed header and sidebar below
  */
 
+import { useEffect } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
-import { ChevronRight, Database, Calculator, FileText, LayoutGrid } from 'lucide-react'
+import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
@@ -13,7 +14,6 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarHeader,
-  SidebarInset,
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
@@ -22,33 +22,46 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   SidebarProvider,
-  SidebarTrigger,
 } from '@/components/ui/sidebar'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { Separator } from '@/components/ui/separator'
-import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage } from '@/components/ui/breadcrumb'
+import { SiteHeader } from '@/components/SiteHeader'
+import { useAppStore } from '@/stores/appStore'
 
 export function MainLayout() {
   const location = useLocation()
-  const pathSegments = location.pathname.split('/').filter(Boolean)
-  const pageName = pathSegments.length > 0
-    ? pathSegments[pathSegments.length - 1].replace(/-/g, ' ')
-    : 'Home'
+  const { projects, currentProject, fetchProjects, switchProject } = useAppStore()
+
+  useEffect(() => {
+    fetchProjects()
+  }, [fetchProjects])
+
+  const handleProjectSwitch = async (projectName: string) => {
+    if (projectName === currentProject?.name) return
+    await switchProject(projectName)
+  }
 
   return (
     <SidebarProvider>
-      <Sidebar collapsible="icon">
+      <Sidebar
+        className="top-[--header-height] !h-[calc(100svh-var(--header-height))]"
+        collapsible="icon"
+      >
         <SidebarHeader>
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" asChild>
                 <Link to="/">
-                  <Database className="h-5 w-5" />
-                  <span className="text-base font-semibold">Activity Browser</span>
+                  <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                    <Database className="size-4" />
+                  </div>
+                  <div className="grid flex-1 text-left text-sm leading-tight">
+                    <span className="truncate font-semibold">Activity Browser</span>
+                    <span className="truncate text-xs">Brightway</span>
+                  </div>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
@@ -56,9 +69,42 @@ export function MainLayout() {
         </SidebarHeader>
 
         <SidebarContent>
+          {/* Navigation Section */}
           <SidebarGroup>
             <SidebarGroupLabel>Navigation</SidebarGroupLabel>
             <SidebarMenu>
+              {/* Projects Section */}
+              <Collapsible
+                asChild
+                defaultOpen={false}
+                className="group/collapsible"
+              >
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton tooltip="Projects">
+                      <Folder className="h-4 w-4" />
+                      <span>Projects</span>
+                      <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      {projects.map((project) => (
+                        <SidebarMenuSubItem key={project.name}>
+                          <SidebarMenuSubButton
+                            onClick={() => handleProjectSwitch(project.name)}
+                            isActive={project.is_current}
+                            tooltip={project.name}
+                          >
+                            <Folder className="h-4 w-4" />
+                            <span className="truncate">{project.name}</span>
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                      ))}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
               {/* Activity Browser Section */}
               <Collapsible
                 asChild
@@ -183,28 +229,22 @@ export function MainLayout() {
         </SidebarContent>
 
         <SidebarFooter>
-          <div className="px-4 py-2 text-xs text-muted-foreground">
-            Brightway Activity Browser
+          <div className="px-4 py-2 text-xs text-muted-foreground space-y-1">
+            <div>Brightway Activity Browser</div>
+            <div>{projects.length} project{projects.length !== 1 ? 's' : ''}</div>
+            {currentProject && <div className="font-medium text-foreground">Current: {currentProject.name}</div>}
           </div>
         </SidebarFooter>
       </Sidebar>
 
-      <SidebarInset>
-        <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-          <SidebarTrigger className="-ml-1" />
-          <Separator orientation="vertical" className="mr-2 h-4" />
-          <Breadcrumb>
-            <BreadcrumbList>
-              <BreadcrumbItem>
-                <BreadcrumbPage className="capitalize">{pageName}</BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-        </header>
-        <div className="flex flex-1 flex-col gap-4 p-4">
-          <Outlet />
-        </div>
-      </SidebarInset>
+      <div className="flex flex-1 flex-col">
+        <SiteHeader />
+        <main className="flex-1 overflow-auto">
+          <div className="flex flex-col gap-4 p-4">
+            <Outlet />
+          </div>
+        </main>
+      </div>
     </SidebarProvider>
   )
 }

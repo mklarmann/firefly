@@ -12,7 +12,6 @@ import { useEffect, useState, useCallback } from 'react'
 import { useAppStore } from '@/stores/appStore'
 import { api } from '@/services/api'
 import type { Activity, ActivityDetail } from '@/types/api'
-import { AppLayout } from '@/components/AppLayout'
 import { DatabasesPanel } from '@/components/DatabasesPanel'
 import { ActivitiesPanel } from '@/components/ActivitiesPanel'
 import { ActivityDetailSheet } from '@/components/ActivityDetailSheet'
@@ -54,14 +53,6 @@ export function BrowserV1() {
     }
   }, [selectedDatabase, loadAllActivities])
 
-  const handleProjectSwitch = async (projectName: string) => {
-    if (projectName === currentProject?.name) return
-    await switchProject(projectName)
-    setSelectedDatabase('')
-    setAllActivities([])
-    setSearch('')
-  }
-
   const handleActivityClick = async (activity: Activity) => {
     setLoadingDetail(true)
     try {
@@ -81,7 +72,7 @@ export function BrowserV1() {
   // Loading and error states
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="flex items-center justify-center p-8">
         <div className="text-lg">Loading...</div>
       </div>
     )
@@ -89,7 +80,7 @@ export function BrowserV1() {
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="flex items-center justify-center p-8">
         <div className="bg-destructive/10 border border-destructive text-destructive px-4 py-3 rounded">
           <strong>Error:</strong> {error}
         </div>
@@ -98,13 +89,7 @@ export function BrowserV1() {
   }
 
   return (
-    <AppLayout
-      projects={projects}
-      currentProject={currentProject?.name || null}
-      onProjectSwitch={handleProjectSwitch}
-      searchQuery={search}
-      onSearchChange={setSearch}
-    >
+    <>
       <div className="space-y-6">
         {/* Databases Panel */}
         {currentProject && (
@@ -142,7 +127,7 @@ export function BrowserV1() {
           </div>
         </div>
       )}
-    </AppLayout>
+    </>
   )
 }
 
