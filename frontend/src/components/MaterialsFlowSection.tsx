@@ -10,12 +10,17 @@
  * - Edit mode with add/delete exchange functionality
  */
 
-import { useState } from 'react'
-import { ChevronRight, Package, ArrowRightLeft, Network, Droplets, Leaf, Plus, Trash2, Edit, X, Loader2 } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { ChevronRight, Package, ArrowRightLeft, Network, Droplets, Leaf, Plus, Trash2, Edit, X, Loader2, Search } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import type { ExchangesByType, ExchangeCreate } from '@/types/api'
+import { Input } from '@/components/ui/input'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import type { ExchangesByType, ExchangeCreate, Activity } from '@/types/api'
+import { api } from '@/services/api'
 import { AddExchangeDrawer } from './AddExchangeDrawer'
 
 // Extended Exchange type with all fields that may come from backend
@@ -57,7 +62,65 @@ export function MaterialsFlowSection({
   const [outputCollapsed, setOutputCollapsed] = useState(false)
   const [isEditMode, setIsEditMode] = useState(false)
   const [isAddDrawerOpen, setIsAddDrawerOpen] = useState(false)
+  const [isInputPopoverOpen, setIsInputPopoverOpen] = useState(false)
+  const [isOutputPopoverOpen, setIsOutputPopoverOpen] = useState(false)
   const [deletingExchange, setDeletingExchange] = useState<string | null>(null)
+
+  // Search state for popovers
+  const [inputSearchTerm, setInputSearchTerm] = useState('')
+  const [outputSearchTerm, setOutputSearchTerm] = useState('')
+  const [inputSearchResults, setInputSearchResults] = useState<Activity[]>([])
+  const [outputSearchResults, setOutputSearchResults] = useState<Activity[]>([])
+  const [isInputSearching, setIsInputSearching] = useState(false)
+  const [isOutputSearching, setIsOutputSearching] = useState(false)
+  const [inputExchangeType, setInputExchangeType] = useState<'technosphere' | 'biosphere'>('technosphere')
+  const [outputExchangeType, setOutputExchangeType] = useState<'production'>('production')
+
+  // Debounced search for input popover
+  useEffect(() => {
+    if (inputSearchTerm.length < 2) {
+      setInputSearchResults([])
+      return
+    }
+
+    const timer = setTimeout(async () => {
+      setIsInputSearching(true)
+      try {
+        const results = await api.searchActivities(inputSearchTerm, 50)
+        setInputSearchResults(results)
+      } catch (error) {
+        console.error('Input search failed:', error)
+        setInputSearchResults([])
+      } finally {
+        setIsInputSearching(false)
+      }
+    }, 300)
+
+    return () => clearTimeout(timer)
+  }, [inputSearchTerm])
+
+  // Debounced search for output popover
+  useEffect(() => {
+    if (outputSearchTerm.length < 2) {
+      setOutputSearchResults([])
+      return
+    }
+
+    const timer = setTimeout(async () => {
+      setIsOutputSearching(true)
+      try {
+        const results = await api.searchActivities(outputSearchTerm, 50)
+        setOutputSearchResults(results)
+      } catch (error) {
+        console.error('Output search failed:', error)
+        setOutputSearchResults([])
+      } finally {
+        setIsOutputSearching(false)
+      }
+    }, 300)
+
+    return () => clearTimeout(timer)
+  }, [outputSearchTerm])
 
   // Helper function to get exchange name
   const getExchangeName = (ex: ExchangeDisplay): string => {
@@ -109,6 +172,56 @@ export function MaterialsFlowSection({
   const handleAddExchange = async (exchange: ExchangeCreate) => {
     if (!onAddExchange) return
     await onAddExchange(exchange)
+  }
+
+  // Handler for adding from input popover
+  const handleAddFromInputPopover = async (activity: Activity) => {
+    if (!onAddExchange) return
+
+    try {
+      const exchange: ExchangeCreate = {
+        input_database: activity.database,
+        input_code: activity.code,
+        amount: 1.0,
+        type: inputExchangeType,
+        unit: activity.unit
+      }
+
+      await onAddExchange(exchange)
+
+      // Reset and close
+      setInputSearchTerm('')
+      setInputSearchResults([])
+      setIsInputPopoverOpen(false)
+    } catch (error) {
+      console.error('Failed to add exchange:', error)
+      alert('Failed to add exchange. See console for details.')
+    }
+  }
+
+  // Handler for adding from output popover
+  const handleAddFromOutputPopover = async (activity: Activity) => {
+    if (!onAddExchange) return
+
+    try {
+      const exchange: ExchangeCreate = {
+        input_database: activity.database,
+        input_code: activity.code,
+        amount: 1.0,
+        type: outputExchangeType,
+        unit: activity.unit
+      }
+
+      await onAddExchange(exchange)
+
+      // Reset and close
+      setOutputSearchTerm('')
+      setOutputSearchResults([])
+      setIsOutputPopoverOpen(false)
+    } catch (error) {
+      console.error('Failed to add exchange:', error)
+      alert('Failed to add exchange. See console for details.')
+    }
   }
 
   // Render exchange row with optional delete button
@@ -188,28 +301,16 @@ export function MaterialsFlowSection({
             {isEditable && !isCollapsed && (
               <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                 {isEditMode ? (
-                  <>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      data-testid="add-exchange-button-header"
-                      onClick={() => setIsAddDrawerOpen(true)}
-                      className="h-8"
-                    >
-                      <Plus className="h-4 w-4 mr-1" />
-                      Add Exchange
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      data-testid="exit-edit-mode-button"
-                      onClick={() => setIsEditMode(false)}
-                      className="h-8"
-                    >
-                      <X className="h-4 w-4 mr-1" />
-                      Done
-                    </Button>
-                  </>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid="exit-edit-mode-button"
+                    onClick={() => setIsEditMode(false)}
+                    className="h-8"
+                  >
+                    <X className="h-4 w-4 mr-1" />
+                    Done
+                  </Button>
                 ) : (
                   <Button
                     variant="outline"
@@ -234,12 +335,96 @@ export function MaterialsFlowSection({
               <Card>
                 <CardHeader
                   className="cursor-pointer bg-muted/20"
-                  onClick={() => setInputCollapsed(!inputCollapsed)}
+                  onClick={(e) => {
+                    // Don't toggle if clicking on button
+                    if ((e.target as HTMLElement).closest('button')) return
+                    setInputCollapsed(!inputCollapsed)
+                  }}
                 >
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <ChevronRight className={`h-4 w-4 transition-transform ${!inputCollapsed ? 'rotate-90' : ''}`} />
-                    <Package className="h-5 w-5 text-blue-600" />
-                    <span>Inputs ({totalInputs})</span>
+                  <CardTitle className="flex items-center gap-2 text-base justify-between">
+                    <div className="flex items-center gap-2">
+                      <ChevronRight className={`h-4 w-4 transition-transform ${!inputCollapsed ? 'rotate-90' : ''}`} />
+                      <Package className="h-5 w-5 text-blue-600" />
+                      <span>Inputs ({totalInputs})</span>
+                    </div>
+
+                    {isEditMode && isEditable && (
+                      <Popover open={isInputPopoverOpen} onOpenChange={setIsInputPopoverOpen}>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            data-testid="add-input-flow-button"
+                            onClick={(e) => e.stopPropagation()}
+                            className="h-7"
+                          >
+                            <Plus className="h-4 w-4 mr-1" />
+                            Add Flow
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[340px]" align="end" onClick={(e) => e.stopPropagation()}>
+                          <div className="space-y-2">
+                            {/* Search Input */}
+                            <div className="relative">
+                              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                              <Input
+                                placeholder="Search activities..."
+                                value={inputSearchTerm}
+                                onChange={(e) => setInputSearchTerm(e.target.value)}
+                                className="pl-8"
+                              />
+                              {isInputSearching && (
+                                <Loader2 className="absolute right-2 top-2.5 h-4 w-4 animate-spin text-muted-foreground" />
+                              )}
+                            </div>
+
+                            {/* Exchange Type Selector */}
+                            <Select value={inputExchangeType} onValueChange={(value: typeof inputExchangeType) => setInputExchangeType(value)}>
+                              <SelectTrigger className="h-9">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="technosphere">Technosphere</SelectItem>
+                                <SelectItem value="biosphere">Biosphere</SelectItem>
+                              </SelectContent>
+                            </Select>
+
+                            {/* Search Results */}
+                            <ScrollArea className="h-[200px]">
+                              <div className="space-y-1">
+                                {inputSearchResults.map((activity) => (
+                                  <div
+                                    key={`${activity.database}-${activity.code}`}
+                                    className="flex items-center justify-between rounded-lg border p-2 hover:bg-muted/50 cursor-pointer"
+                                    onClick={() => handleAddFromInputPopover(activity)}
+                                  >
+                                    <div className="flex-1 min-w-0">
+                                      <p className="font-medium text-sm truncate">{activity.name}</p>
+                                      <p className="text-xs text-muted-foreground">
+                                        {activity.database} • {activity.location || 'Global'}
+                                      </p>
+                                    </div>
+                                    <Button size="sm" className="ml-2 h-7">
+                                      Add
+                                    </Button>
+                                  </div>
+                                ))}
+                                {inputSearchTerm.length >= 2 && inputSearchResults.length === 0 && !isInputSearching && (
+                                  <p className="text-sm text-center text-muted-foreground py-4">
+                                    No activities found
+                                  </p>
+                                )}
+                                {inputSearchTerm.length < 2 && (
+                                  <p className="text-sm text-center text-muted-foreground py-4">
+                                    Type at least 2 characters to search
+                                  </p>
+                                )}
+                              </div>
+                            </ScrollArea>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                    )}
                   </CardTitle>
                 </CardHeader>
 
@@ -302,12 +487,90 @@ export function MaterialsFlowSection({
               <Card>
                 <CardHeader
                   className="cursor-pointer bg-muted/20"
-                  onClick={() => setOutputCollapsed(!outputCollapsed)}
+                  onClick={(e) => {
+                    // Don't toggle if clicking on button
+                    if ((e.target as HTMLElement).closest('button')) return
+                    setOutputCollapsed(!outputCollapsed)
+                  }}
                 >
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <ChevronRight className={`h-4 w-4 transition-transform ${!outputCollapsed ? 'rotate-90' : ''}`} />
-                    <Leaf className="h-5 w-5 text-green-600" />
-                    <span>Outputs ({totalOutputs})</span>
+                  <CardTitle className="flex items-center gap-2 text-base justify-between">
+                    <div className="flex items-center gap-2">
+                      <ChevronRight className={`h-4 w-4 transition-transform ${!outputCollapsed ? 'rotate-90' : ''}`} />
+                      <Leaf className="h-5 w-5 text-green-600" />
+                      <span>Outputs ({totalOutputs})</span>
+                    </div>
+
+                    {isEditMode && isEditable && (
+                      <Popover open={isOutputPopoverOpen} onOpenChange={setIsOutputPopoverOpen}>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            data-testid="add-output-flow-button"
+                            onClick={(e) => e.stopPropagation()}
+                            className="h-7"
+                          >
+                            <Plus className="h-4 w-4 mr-1" />
+                            Add Flow
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[340px]" align="end" onClick={(e) => e.stopPropagation()}>
+                          <div className="space-y-2">
+                            {/* Search Input */}
+                            <div className="relative">
+                              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                              <Input
+                                placeholder="Search activities..."
+                                value={outputSearchTerm}
+                                onChange={(e) => setOutputSearchTerm(e.target.value)}
+                                className="pl-8"
+                              />
+                              {isOutputSearching && (
+                                <Loader2 className="absolute right-2 top-2.5 h-4 w-4 animate-spin text-muted-foreground" />
+                              )}
+                            </div>
+
+                            {/* Note: Output always uses production type */}
+                            <div className="text-xs text-muted-foreground px-1">
+                              Adding as: <span className="font-medium">Production</span>
+                            </div>
+
+                            {/* Search Results */}
+                            <ScrollArea className="h-[200px]">
+                              <div className="space-y-1">
+                                {outputSearchResults.map((activity) => (
+                                  <div
+                                    key={`${activity.database}-${activity.code}`}
+                                    className="flex items-center justify-between rounded-lg border p-2 hover:bg-muted/50 cursor-pointer"
+                                    onClick={() => handleAddFromOutputPopover(activity)}
+                                  >
+                                    <div className="flex-1 min-w-0">
+                                      <p className="font-medium text-sm truncate">{activity.name}</p>
+                                      <p className="text-xs text-muted-foreground">
+                                        {activity.database} • {activity.location || 'Global'}
+                                      </p>
+                                    </div>
+                                    <Button size="sm" className="ml-2 h-7">
+                                      Add
+                                    </Button>
+                                  </div>
+                                ))}
+                                {outputSearchTerm.length >= 2 && outputSearchResults.length === 0 && !isOutputSearching && (
+                                  <p className="text-sm text-center text-muted-foreground py-4">
+                                    No activities found
+                                  </p>
+                                )}
+                                {outputSearchTerm.length < 2 && (
+                                  <p className="text-sm text-center text-muted-foreground py-4">
+                                    Type at least 2 characters to search
+                                  </p>
+                                )}
+                              </div>
+                            </ScrollArea>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                    )}
                   </CardTitle>
                 </CardHeader>
 
