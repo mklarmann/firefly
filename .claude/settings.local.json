@@ -2,7 +2,8 @@
   "permissions": {
     "allow": [
       "Read(//home/hfinger/code/eaternity/activity-browser/**)",
-      "Bash(find:*)"
+      "Bash(find:*)",
+      "WebSearch"
     ],
     "deny": [],
     "ask": []

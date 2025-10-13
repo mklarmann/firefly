@@ -1,0 +1,398 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Overview
+
+Web Activity Browser is a web-based interface for **Brightway2 Life Cycle Assessment (LCA)** framework. It provides a modern, multi-user alternative to the desktop Activity Browser application.
+
+**Key Challenge**: Brightway2 has a fundamental limitation where only one project can be active per Python process (`bw2data.projects.current` is process-global). The architecture solves this by spawning dedicated worker processes for each user session.
+
+## Architecture
+
+### High-Level Design
+
+```
+Frontend (React/Vite) ←→ FastAPI Coordinator ←→ Brightway Worker Processes
+                                                ├── User A: Project Ecoinvent
+                                                ├── User B: Project Test
+                                                └── User C: Project Custom
+```
+
+### Backend Architecture
+
+**Three-Tier Structure:**
+
+1. **FastAPI Coordinator** (`backend/app/main.py`)
+   - HTTP API endpoints
+   - JWT authentication
+   - Request routing to worker processes
+
+2. **Process Manager** (`backend/app/core/process_manager.py`)
+   - Spawns/manages dedicated Python worker processes
+   - One process per user+project combination (session key: `user_id:project_name`)
+   - IPC via multiprocessing Queues
+   - Health checks and auto-restart
+   - Idle session cleanup (default: 1 hour timeout)
+
+3. **Brightway Workers** (`backend/app/workers/brightway_worker.py`)
+   - Isolated Python processes
+   - Each worker has its own `bw2data.projects.current` context
+   - Handles all brightway operations for a session
+
+**Why This Architecture?**
+- Avoids expensive project switching (2-5 seconds per switch)
+- Complete isolation between users
+- True concurrent access to different projects
+- Worker crashes don't affect other users
+
+### Frontend Architecture
+
+**Stack:**
+- React 19 + TypeScript
+- Vite for build
+- TanStack Router (type-safe routing)
+- TanStack Query (server state caching)
+- Zustand (client state management)
+- shadcn/ui + Tailwind CSS
+
+**State Management:**
+- **Zustand stores** (`frontend/src/stores/`) for global state (current project, user session)
+- **TanStack Query** for server state (activities, databases, projects)
+- Local component state for UI-only state
+
+## Development Commands
+
+### Backend
+
+```bash
+# Setup
+cd backend
+python -m venv venv
+source venv/bin/activate  # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+
+# Run development server
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
+# Run tests
+pytest tests/unit/ -v --cov=app                    # Unit tests
+pytest tests/integration/ -v                       # Integration tests
+pytest tests/integration/test_projects.py::test_name  # Single test
+pytest -k "process_manager" -v                     # Tests matching pattern
+
+# Lint and format
+black app/                                         # Format
+flake8 app/                                       # Lint
+mypy app/                                         # Type check
+```
+
+### Frontend
+
+```bash
+# Setup
+cd frontend
+npm install
+
+# Development
+npm run dev                                        # Start dev server (localhost:5173)
+
+# Testing
+npm run test:e2e                                   # E2E tests with Playwright
+npm run test:e2e -- --headed                      # With browser UI
+npm run test:e2e -- --debug                       # Debug mode
+npm run test:e2e -- tests/e2e/projects.spec.ts   # Single test file
+npx playwright test --ui                           # Interactive UI mode
+
+# Build
+npm run build                                      # Production build
+npm run preview                                    # Preview production build
+
+# Lint
+npm run lint                                       # ESLint
+npm run type-check                                # TypeScript check
+```
+
+### Docker Compose
+
+```bash
+# Development environment (backend + frontend + redis)
+docker-compose -f docker-compose.dev.yml up
+docker-compose -f docker-compose.dev.yml up -d    # Detached mode
+docker-compose -f docker-compose.dev.yml logs -f backend  # Follow logs
+
+# Clean restart
+docker-compose -f docker-compose.dev.yml down -v
+docker-compose -f docker-compose.dev.yml up --build
+```
+
+## Code Standards
+
+### Backend (Python/FastAPI)
+
+**Required Patterns:**
+
+1. **Type hints everywhere:**
+```python
+async def get_activities(
+    database_name: str,
+    offset: int = 0,
+    limit: int = 100
+) -> Dict[str, Any]:
+    """Get paginated activities from database."""
+```
+
+2. **Wrap brightway operations in try-catch:**
+```python
+try:
+    db = bd.Database(database_name)
+    # ... operations
+except Exception as e:
+    logger.error(f"Failed to access database {database_name}: {e}")
+    raise HTTPException(status_code=500, detail=str(e))
+```
+
+3. **Use Pydantic models for API I/O:**
+```python
+class ActivityList(BaseModel):
+    activities: List[Activity]
+    pagination: PaginationMeta
+```
+
+4. **RESTful API conventions:**
+   - Plural nouns: `/api/v1/projects`, `/api/v1/activities`
+   - Nested routes: `/api/v1/databases/{name}/activities`
+   - Standard HTTP methods: GET, POST, PUT, DELETE
+
+### Frontend (React/TypeScript)
+
+**Required Patterns:**
+
+1. **No `any` types - proper TypeScript:**
+```typescript
+interface ActivityTableProps {
+  activities: Activity[]
+  onActivitySelect: (activity: Activity) => void
+  loading: boolean
+}
+```
+
+2. **Add `data-testid` to all interactive elements:**
+```typescript
+<button data-testid="switch-project-button" onClick={...}>
+  Switch Project
+</button>
+```
+
+3. **Testid naming convention: kebab-case, descriptive**
+   - `data-testid="projects-table"`
+   - `data-testid="activity-detail-exchanges-tab"`
+   - `data-testid="database-import-progress-dialog"`
+
+4. **Error boundaries for major component trees**
+
+5. **Zustand for global state, local state for component-specific data**
+
+## Testing Guidelines
+
+### E2E Test Structure (Playwright)
+
+**Locator Priority Order:**
+1. `data-testid` attributes (ALWAYS preferred)
+2. Semantic roles (`getByRole`)
+3. Text content (`getByText`)
+4. Labels (`getByLabel`)
+5. ❌ NEVER use CSS selectors or XPath
+
+**Example Test:**
+```typescript
+test('should display projects and allow switching', async ({ page }) => {
+  // Wait for load
+  await expect(page.getByTestId('projects-list')).toBeVisible({ timeout: 10000 })
+
+  // Get elements by testid
+  const projects = page.getByTestId('project-item')
+  expect(await projects.count()).toBeGreaterThan(0)
+
+  // Interact via testid
+  await projects.first().getByTestId('switch-project-button').click()
+
+  // Verify via testid
+  await expect(page.getByTestId('current-project')).toBeVisible()
+})
+```
+
+## Important Implementation Details
+
+### Brightway Worker Process Lifecycle
+
+1. **Spawning:** `ProcessManager.get_or_create_session(user_id, project_name)`
+   - Creates session key: `f"{user_id}:{project_name}"`
+   - Spawns Process with dedicated request/response Queues
+   - Worker initializes: `bd.projects.set_current(project_name)`
+
+2. **Request/Response:**
+   - Coordinator puts request dict on request_queue
+   - Worker processes request, puts response dict on response_queue
+   - Request ID ensures response matching
+
+3. **Cleanup:**
+   - Background task checks sessions every 5 minutes
+   - Terminates sessions idle > 1 hour (configurable via `WORKER_IDLE_TIMEOUT`)
+   - Health check restarts dead workers every minute
+
+### Session Management (Redis)
+
+**Keys:**
+- `session:{user_id}:{project_name}` - Session metadata (project, pid, created, last_access)
+- `user:{user_id}:current_session` - User's active session key (expires after 1 hour)
+
+**Operations:**
+```python
+# Get user's current session
+session_key = await redis.get(f"user:{user_id}:current_session")
+
+# Update last access
+await redis.hset(f"session:{session_key}", "last_access", str(time.time()))
+```
+
+### Error Handling in Workers
+
+Workers must handle brightway exceptions gracefully:
+```python
+try:
+    result = worker.handle_operation(request["operation"], request["params"])
+    response = {"id": request_id, "status": "success", "data": result}
+except Exception as e:
+    response = {"id": request_id, "status": "error", "error": str(e)}
+```
+
+## Common Pitfalls
+
+1. **Don't switch projects in worker processes** - Each worker is locked to one project
+2. **Always update `last_access` time** when executing operations
+3. **Check process `.is_alive()` before operations**
+4. **Frontend: Always provide `data-testid` for interactive elements**
+5. **Never use `project.switch()` in single-user mode** - it affects global state
+6. **Pagination required for activities** - Databases can have 10,000+ activities
+
+## API Endpoints
+
+### Core Endpoints (Phase 1 - Single User)
+
+```
+GET    /health                              # Health check
+GET    /api/v1/projects/                    # List projects
+POST   /api/v1/projects/{name}/switch       # Switch project
+GET    /api/v1/databases/                   # List databases
+GET    /api/v1/activities/database/{name}   # List activities (paginated)
+       ?offset=0&limit=100&search=electricity
+GET    /api/v1/activities/{db}/{code}       # Activity detail
+```
+
+### Multi-User Endpoints (Phase 2)
+
+```
+POST   /api/v1/auth/login                   # JWT login
+       Headers: Authorization: Bearer <token>
+```
+
+All endpoints require auth token in Phase 2+.
+
+## Development Phases
+
+**Current Status:** Project has planning documents but no implementation yet.
+
+### Phase 0: Setup (Week 1)
+- Initialize backend/frontend structure
+- Docker Compose development environment
+- Health check endpoint working
+
+### Phase 1: Single-User MVP (Weeks 2-4)
+- Core brightway integration (projects, databases, activities)
+- Basic UI (tables, search, pagination)
+- E2E tests
+- **Start here for initial implementation**
+
+### Phase 2: Multi-User (Weeks 5-7)
+- Process Manager implementation
+- Worker processes
+- JWT authentication
+- Session management
+
+### Phase 3: Advanced Features (Weeks 8-10)
+- Activity editing
+- Import/export
+- LCA calculations
+- Performance optimization
+
+### Phase 4: Production (Weeks 11-12)
+- Kubernetes deployment
+- Monitoring (Prometheus/Grafana)
+- Security hardening
+- Documentation
+
+## File Structure
+
+```
+backend/app/
+├── main.py                      # FastAPI app entry point
+├── core/
+│   ├── config.py               # Settings (Pydantic)
+│   └── process_manager.py      # Multi-user process management
+├── api/
+│   ├── projects.py             # Project endpoints
+│   ├── databases.py            # Database endpoints
+│   ├── activities.py           # Activity endpoints
+│   └── auth.py                 # JWT authentication
+├── models/                     # Pydantic models for API
+├── services/
+│   └── brightway_service.py    # Single-user brightway operations
+└── workers/
+    └── brightway_worker.py     # Worker process main loop
+
+frontend/src/
+├── components/
+│   ├── layout/                 # AppLayout, Header, Sidebar
+│   ├── tables/                 # Data tables
+│   └── ui/                     # shadcn/ui components
+├── pages/                      # Route pages
+├── stores/                     # Zustand stores
+├── services/
+│   └── api.ts                  # HTTP client (axios)
+├── types/                      # TypeScript interfaces
+└── App.tsx
+
+frontend/tests/e2e/
+└── basic-flow.spec.ts          # Playwright tests
+```
+
+## Performance Targets
+
+- Response time: < 500ms (p95)
+- Page load: < 2s for 100 activities
+- Worker memory: < 1GB per process
+- Concurrent users: 10+ (Phase 2), 100+ (Phase 4)
+
+## Deployment
+
+**Development:**
+```bash
+docker-compose -f docker-compose.dev.yml up
+# Backend: http://localhost:8000
+# Frontend: http://localhost:5173
+# Redis: localhost:6379
+```
+
+**Production (Future):**
+- Kubernetes deployment
+- Redis Sentinel for HA
+- Prometheus metrics
+- Auto-scaling based on worker count
+
+## Additional Resources
+
+- Full implementation plan: `IMPROVED-IMPLEMENTATION-PLAN.md`
+- Development rules: `rules.md`
+- Multi-user architecture: `multi-user-architecture.md`
+- Brightway2 docs: https://docs.brightway.dev/
