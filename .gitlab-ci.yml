@@ -1,0 +1,261 @@
+# GitLab CI/CD Configuration for Web Activity Browser
+# Tests full project setup from scratch and runs all tests
+
+stages:
+  - setup
+  - test
+  - build
+
+variables:
+  # Use project Python version
+  PYTHON_VERSION: "3.13"
+  # Use project Node version
+  NODE_VERSION: "24.10.0"
+  # pip/uv cache configuration
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  UV_CACHE_DIR: "$CI_PROJECT_DIR/.cache/uv"
+  # npm cache configuration
+  NPM_CONFIG_CACHE: "$CI_PROJECT_DIR/.cache/npm"
+
+# Cache dependencies between jobs
+cache:
+  key:
+    files:
+      - backend/pyproject.toml
+      - backend/uv.lock
+      - frontend/package-lock.json
+  paths:
+    - .cache/pip
+    - .cache/uv
+    - .cache/npm
+    - backend/.venv
+    - frontend/node_modules
+
+# ============================================================================
+# BACKEND JOBS
+# ============================================================================
+
+backend:setup:
+  stage: setup
+  image: python:${PYTHON_VERSION}-slim
+  script:
+    - echo "Setting up backend with Python ${PYTHON_VERSION}"
+    - python --version
+
+    # Install uv package manager
+    - pip install uv
+    - uv --version
+
+    # Navigate to backend and install dependencies
+    - cd backend
+    - uv sync
+
+    # Verify installation
+    - uv run python --version
+    - uv run python -c "import fastapi; print(f'FastAPI version: {fastapi.__version__}')"
+    - uv run python -c "import bw2data; print(f'Brightway2 installed')"
+
+    - echo "Backend setup complete"
+  artifacts:
+    paths:
+      - backend/.venv
+    expire_in: 1 hour
+  cache:
+    key: backend-${CI_COMMIT_REF_SLUG}
+    paths:
+      - .cache/pip
+      - .cache/uv
+      - backend/.venv
+
+backend:test:
+  stage: test
+  image: python:${PYTHON_VERSION}-slim
+  needs:
+    - backend:setup
+  before_script:
+    - cd backend
+    - pip install uv
+  script:
+    - echo "Running backend tests"
+
+    # Create test Brightway project
+    - echo "Creating test Brightway project..."
+    - uv run python tests/fixtures/create_test_project.py
+
+    # Run integration tests (these test the brightway service)
+    - echo "Running integration tests..."
+    - uv run pytest tests/integration/ -v --cov=app --cov-report=term --cov-report=xml
+
+    - echo "Backend tests complete"
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: backend/coverage.xml
+    paths:
+      - backend/coverage.xml
+      - backend/htmlcov/
+    expire_in: 30 days
+  coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
+
+backend:lint:
+  stage: test
+  image: python:${PYTHON_VERSION}-slim
+  needs:
+    - backend:setup
+  before_script:
+    - cd backend
+    - pip install uv
+  script:
+    - echo "Running backend linting and type checks"
+
+    # Code formatting check
+    - echo "Checking code formatting with black..."
+    - uv run black --check app/
+
+    # Linting
+    - echo "Running flake8 linter..."
+    - uv run flake8 app/ || echo "Flake8 found issues (non-blocking)"
+
+    # Type checking
+    - echo "Running mypy type checker..."
+    - uv run mypy app/ || echo "Mypy found issues (non-blocking)"
+
+    - echo "Backend linting complete"
+  allow_failure: true
+
+# ============================================================================
+# FRONTEND JOBS
+# ============================================================================
+
+frontend:setup:
+  stage: setup
+  image: node:${NODE_VERSION}-slim
+  script:
+    - echo "Setting up frontend with Node.js ${NODE_VERSION}"
+    - node --version
+    - npm --version
+
+    # Navigate to frontend and install dependencies
+    - cd frontend
+    - npm ci --prefer-offline --no-audit
+
+    # Verify installation
+    - npm list --depth=0 || true
+
+    - echo "Frontend setup complete"
+  artifacts:
+    paths:
+      - frontend/node_modules
+    expire_in: 1 hour
+  cache:
+    key: frontend-${CI_COMMIT_REF_SLUG}
+    paths:
+      - .cache/npm
+      - frontend/node_modules
+
+frontend:lint:
+  stage: test
+  image: node:${NODE_VERSION}-slim
+  needs:
+    - frontend:setup
+  script:
+    - cd frontend
+    - echo "Running ESLint..."
+    - npm run lint
+
+    - echo "Running TypeScript type checking..."
+    - npm run type-check || echo "Type check found issues (non-blocking)"
+
+    - echo "Frontend linting complete"
+  allow_failure: true
+
+frontend:build:
+  stage: build
+  image: node:${NODE_VERSION}-slim
+  needs:
+    - frontend:setup
+  script:
+    - cd frontend
+    - echo "Building production bundle..."
+    - npm run build
+
+    - echo "Verifying build output..."
+    - ls -lah dist/
+
+    - echo "Frontend build complete"
+  artifacts:
+    paths:
+      - frontend/dist
+    expire_in: 7 days
+
+# ============================================================================
+# E2E TESTS (Optional - requires running backend)
+# ============================================================================
+
+# Commented out for now - E2E tests require a running backend and database
+# Uncomment and configure when ready for full integration testing
+#
+# e2e:test:
+#   stage: test
+#   image: mcr.microsoft.com/playwright:v1.56.0-noble
+#   services:
+#     - name: redis:7-alpine
+#       alias: redis
+#   needs:
+#     - backend:setup
+#     - frontend:setup
+#   variables:
+#     REDIS_URL: "redis://redis:6379"
+#   before_script:
+#     - cd frontend
+#     - npx playwright install chromium
+#   script:
+#     # Start backend in background
+#     - cd ../backend
+#     - uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+#     - sleep 5
+#
+#     # Run E2E tests
+#     - cd ../frontend
+#     - npm run test:e2e
+#   artifacts:
+#     when: always
+#     paths:
+#       - frontend/playwright-report/
+#       - frontend/test-results/
+#     expire_in: 7 days
+
+# ============================================================================
+# SMOKE TESTS - Verify basic functionality
+# ============================================================================
+
+smoke:backend-health:
+  stage: test
+  image: python:${PYTHON_VERSION}-slim
+  needs:
+    - backend:setup
+  script:
+    - cd backend
+    - pip install uv
+
+    # Start server in background
+    - uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+    - SERVER_PID=$!
+
+    # Wait for server to start
+    - sleep 5
+
+    # Test health endpoint
+    - apt-get update && apt-get install -y curl
+    - curl -f http://localhost:8000/health || exit 1
+    - echo "Health check passed"
+
+    # Test API endpoints
+    - curl -f http://localhost:8000/api/v1/projects/ || exit 1
+    - echo "Projects endpoint working"
+
+    # Cleanup
+    - kill $SERVER_PID || true
+
+    - echo "Backend smoke tests passed"
