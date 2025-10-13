@@ -23,15 +23,38 @@ The Web Activity Browser provides an intuitive interface for exploring Brightway
 
 ## Quick Start
 
-Get up and running in 5 minutes! See **[QUICKSTART.md](QUICKSTART.md)** for detailed setup instructions.
+Get up and running in 5 minutes!
 
-### Prerequisites
+### Option 1: Docker (Recommended)
 
+The easiest way to run the application:
+
+```bash
+# Clone the repository
+git clone <repository-url>
+cd web-activity-browser
+
+# Start with Docker Compose
+docker-compose up -d
+
+# Create test data
+docker-compose exec backend python tests/fixtures/create_test_project.py
+
+# Visit http://localhost:5174
+```
+
+See **[DOCKER.md](DOCKER.md)** for complete Docker documentation.
+
+### Option 2: Local Development
+
+See **[QUICKSTART.md](QUICKSTART.md)** for detailed setup instructions.
+
+**Prerequisites:**
 - Python 3.10+ (3.13 recommended)
 - Node.js 18+
 - Git (optional)
 
-### Installation
+**Installation:**
 
 ```bash
 # Backend
@@ -53,7 +76,8 @@ Visit **http://localhost:5174** to use the application!
 
 ## Documentation
 
-- **[QUICKSTART.md](QUICKSTART.md)** - Complete setup guide with troubleshooting
+- **[DOCKER.md](DOCKER.md)** - Docker deployment guide (recommended)
+- **[QUICKSTART.md](QUICKSTART.md)** - Local setup guide with troubleshooting
 - **[IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)** - Current project status and roadmap
 - **[backend/README.md](backend/README.md)** - Backend API documentation
 - **[frontend/README.md](frontend/README.md)** - Frontend development guide
@@ -189,7 +213,7 @@ web-activity-browser/
 └── README.md              # This file
 ```
 
-## Current Status (Phase 1.5 Complete)
+## Current Status (Phase 1.5 Complete) ✅
 
 ✅ **Completed Features:**
 - Single-user MVP with full CRUD operations
@@ -199,6 +223,7 @@ web-activity-browser/
 - Fuzzy search with Fuse.js
 - Activity detail modal with color-coded exchanges
 - Comprehensive test coverage (29 tests)
+- **Docker Compose deployment** (development + production)
 - Production-ready documentation
 
 📋 **Next Phase (Phase 2 - Multi-User):**
@@ -206,7 +231,7 @@ web-activity-browser/
 - User session management
 - Background workers for calculations
 - Redis for session storage
-- Docker Compose deployment
+- Process isolation per user
 
 See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for detailed roadmap.
 

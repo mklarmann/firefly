@@ -77,12 +77,17 @@ python app/main.py
 - [x] README and configuration (.env.example, .gitignore)
 - [x] E2E tests with Playwright (Phase 1.5)
 
-### Docker Compose - TODO
-- [ ] Backend Dockerfile
-- [ ] Frontend Dockerfile
-- [ ] docker-compose.yml
-- [ ] Redis service
-- [ ] Volume management
+### Docker Compose ✅ COMPLETE
+- [x] Backend Dockerfile (Python 3.13, multi-stage ready)
+- [x] Frontend Dockerfile (multi-stage: development & production with Nginx)
+- [x] docker-compose.yml (development with hot reload)
+- [x] docker-compose.prod.yml (production with Gunicorn + Nginx)
+- [x] .dockerignore files for both services
+- [x] nginx.conf for frontend production
+- [x] Volume management (Brightway data persistence)
+- [x] Health checks for all services
+- [x] Comprehensive DOCKER.md documentation
+- [ ] Redis service (Phase 2 - multi-user)
 
 ## 📊 Test Coverage
 
@@ -120,13 +125,13 @@ python app/main.py
 2. **Verify integration** - Check that data flows from Brightway → API → UI
 3. **Manual testing** - Click through UI, test search, verify data
 
-### Short-term (Phase 1.5 - Testing & Polish) ✅
+### Short-term (Phase 1.5 - Testing & Polish) ✅ COMPLETE
 1. ✅ Add Playwright E2E tests (18 comprehensive tests)
 2. ✅ Add activity detail modal with exchanges
 3. ✅ Implement project switching UI
 4. ✅ Add pagination controls to activities table
 5. ✅ Implement fuzzy search with Fuse.js
-6. [ ] Create Docker Compose setup
+6. ✅ Create Docker Compose setup (dev + production)
 
 ### Medium-term (Phase 2)
 1. Multi-user architecture (process manager)
