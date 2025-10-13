@@ -24,6 +24,8 @@ variables:
 #   - setup job: pull-push (creates/updates cache)
 #   - test/lint/smoke jobs: pull only (read-only, use cached deps)
 #   - Cache key: backend/pyproject.toml + backend/uv.lock
+#   - IMPORTANT: Jobs using cached .venv must install runtime libs (libopenblas0, libgfortran5)
+#     for compiled Python packages (numpy, scipy, etc.)
 #
 # Frontend: Caches .cache/npm and frontend/node_modules
 #   - setup job: pull-push (creates/updates cache)
@@ -85,6 +87,8 @@ backend:test:
   needs:
     - backend:setup
   before_script:
+    # Install runtime dependencies for numpy (compiled packages need runtime libs)
+    - apt-get update && apt-get install -y --no-install-recommends libopenblas0 libgfortran5
     - cd backend
     - pip install uv
   script:
@@ -125,6 +129,8 @@ backend:lint:
   needs:
     - backend:setup
   before_script:
+    # Install runtime dependencies for numpy (compiled packages need runtime libs)
+    - apt-get update && apt-get install -y --no-install-recommends libopenblas0 libgfortran5
     - cd backend
     - pip install uv
   script:
@@ -287,6 +293,9 @@ smoke:backend-health:
   image: python:${PYTHON_VERSION}-slim
   needs:
     - backend:setup
+  before_script:
+    # Install runtime dependencies for numpy (compiled packages need runtime libs)
+    - apt-get update && apt-get install -y --no-install-recommends libopenblas0 libgfortran5
   script:
     - cd backend
     - pip install uv
