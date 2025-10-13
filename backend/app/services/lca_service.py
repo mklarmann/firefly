@@ -96,15 +96,9 @@ class LCACalculationService:
             logger.info(f"Preparing LCA calculation for {amount} {activity.get('unit', '')} of {activity.get('name', '')}")
             logger.info(f"Using method: {' - '.join(method)}")
 
-            # Prepare LCA inputs
-            fu, data_objs, _ = bd.prepare_lca_inputs(
-                functional_unit,
-                method=method
-            )
-
             # Create LCA object and calculate
             logger.info("Creating LCA object and calculating...")
-            lca = bc.LCA(demand=fu, data_objs=data_objs)
+            lca = bc.LCA(demand=functional_unit, method=method)
             lca.lci()
             lca.lcia()
 

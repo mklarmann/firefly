@@ -28,7 +28,12 @@
       "Bash(npx playwright:*)",
       "Bash(git push:*)",
       "WebFetch(domain:docs.brightway.dev)",
-      "Bash(git stash push:*)"
+      "Bash(git stash push:*)",
+      "Bash(PYTHONPATH=/Users/mklarmann/workspace/web-activity-browser/backend python app/main.py)",
+      "Bash(npx shadcn@latest add:*)",
+      "Bash(npx shadcn@latest init:*)",
+      "Bash(yes)",
+      "Bash(npm uninstall:*)"
     ],
     "deny": [],
     "ask": []
