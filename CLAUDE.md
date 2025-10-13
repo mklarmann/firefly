@@ -52,11 +52,11 @@ Frontend (React/Vite) ←→ FastAPI Coordinator ←→ Brightway Worker Process
 
 **Stack:**
 - React 19 + TypeScript
-- Vite for build
+- Vite 7 for build
 - TanStack Router (type-safe routing)
 - TanStack Query (server state caching)
 - Zustand (client state management)
-- shadcn/ui + Tailwind CSS
+- Tailwind CSS 4 (using @tailwindcss/postcss)
 
 **State Management:**
 - **Zustand stores** (`frontend/src/stores/`) for global state (current project, user session)
@@ -105,14 +105,13 @@ nvm use  # This reads .nvmrc and switches to Node 22.12.0
 npm install
 
 # Development
-npm run dev                                        # Start dev server (localhost:5173)
+npm run dev                                        # Start dev server (localhost:5174)
 
 # Testing
 npm run test:e2e                                   # E2E tests with Playwright
-npm run test:e2e -- --headed                      # With browser UI
-npm run test:e2e -- --debug                       # Debug mode
-npm run test:e2e -- tests/e2e/projects.spec.ts   # Single test file
-npx playwright test --ui                           # Interactive UI mode
+npm run test:e2e:headed                           # With browser UI
+npm run test:e2e:ui                               # Interactive UI mode
+npx playwright test e2e/app.spec.ts               # Single test file
 
 # Build
 npm run build                                      # Production build
@@ -120,20 +119,22 @@ npm run preview                                    # Preview production build
 
 # Lint
 npm run lint                                       # ESLint
-npm run type-check                                # TypeScript check
+npm run build                                      # TypeScript check (via tsc -b)
 ```
 
-### Docker Compose
+### Docker Compose (Planned - Not Yet Implemented)
+
+Docker Compose setup is planned for Phase 1.5+ but not yet implemented. For now, run backend and frontend separately:
 
 ```bash
-# Development environment (backend + frontend + redis)
-docker-compose -f docker-compose.dev.yml up
-docker-compose -f docker-compose.dev.yml up -d    # Detached mode
-docker-compose -f docker-compose.dev.yml logs -f backend  # Follow logs
+# Terminal 1: Backend
+cd backend
+source venv/bin/activate  # or venv\Scripts\activate on Windows
+python app/main.py
 
-# Clean restart
-docker-compose -f docker-compose.dev.yml down -v
-docker-compose -f docker-compose.dev.yml up --build
+# Terminal 2: Frontend
+cd frontend
+npm run dev
 ```
 
 ## Code Standards
@@ -285,6 +286,9 @@ except Exception as e:
 4. **Frontend: Always provide `data-testid` for interactive elements**
 5. **Never use `project.switch()` in single-user mode** - it affects global state
 6. **Pagination required for activities** - Databases can have 10,000+ activities
+7. **Frontend port**: Development server runs on **5174** (not 5173) due to Vite configuration
+8. **Backend startup**: Always use `python app/main.py` (not `uvicorn` directly) when virtual env is activated
+9. **Node.js version**: Must use Node.js 22.12+ (specified in engines) - use `nvm use` if available
 
 ## API Endpoints
 
@@ -311,20 +315,28 @@ All endpoints require auth token in Phase 2+.
 
 ## Development Phases
 
-**Current Status:** Project has planning documents but no implementation yet.
+**Current Status:** Phase 1.5 Complete - Full single-user MVP with E2E tests and enhanced UX.
 
-### Phase 0: Setup (Week 1)
-- Initialize backend/frontend structure
-- Docker Compose development environment
+### Phase 0: Setup ✅ COMPLETE
+- Backend/frontend structure initialized
 - Health check endpoint working
+- Test infrastructure in place
 
-### Phase 1: Single-User MVP (Weeks 2-4)
+### Phase 1: Single-User MVP ✅ COMPLETE
 - Core brightway integration (projects, databases, activities)
 - Basic UI (tables, search, pagination)
-- E2E tests
-- **Start here for initial implementation**
+- REST API with 5 endpoints
+- 11 backend integration tests
 
-### Phase 2: Multi-User (Weeks 5-7)
+### Phase 1.5: Enhanced UX ✅ COMPLETE
+- Project switching functionality
+- Fuzzy search with Fuse.js
+- Activity detail modal with exchanges
+- Client-side pagination (50 items per page)
+- 18 Playwright E2E tests
+- Comprehensive documentation
+
+### Phase 2: Multi-User (Next Phase)
 - Process Manager implementation
 - Worker processes
 - JWT authentication
@@ -373,8 +385,9 @@ frontend/src/
 ├── types/                      # TypeScript interfaces
 └── App.tsx
 
-frontend/tests/e2e/
-└── basic-flow.spec.ts          # Playwright tests
+frontend/e2e/
+├── app.spec.ts                 # 18 Playwright E2E tests
+└── README.md                   # E2E testing guide
 ```
 
 ## Performance Targets
@@ -386,13 +399,22 @@ frontend/tests/e2e/
 
 ## Deployment
 
-**Development:**
+**Development (Current):**
 ```bash
-docker-compose -f docker-compose.dev.yml up
+# Terminal 1: Backend
+cd backend && source venv/bin/activate && python app/main.py
+
+# Terminal 2: Frontend
+cd frontend && npm run dev
+
 # Backend: http://localhost:8000
-# Frontend: http://localhost:5173
-# Redis: localhost:6379
+# Frontend: http://localhost:5174
+# API Docs: http://localhost:8000/docs
 ```
+
+**Docker Compose (Planned):**
+- docker-compose.dev.yml not yet implemented
+- Will include backend, frontend, and Redis services
 
 **Production (Future):**
 - Kubernetes deployment
@@ -402,7 +424,34 @@ docker-compose -f docker-compose.dev.yml up
 
 ## Additional Resources
 
-- Full implementation plan: `IMPROVED-IMPLEMENTATION-PLAN.md`
-- Development rules: `rules.md`
-- Multi-user architecture: `multi-user-architecture.md`
-- Brightway2 docs: https://docs.brightway.dev/
+- **Quick Start Guide**: `QUICKSTART.md` - Step-by-step setup instructions for new developers
+- **Implementation Status**: `IMPLEMENTATION_STATUS.md` - Current project status and completed phases
+- **Full Implementation Plan**: `IMPROVED-IMPLEMENTATION-PLAN.md` - Detailed architecture and roadmap
+- **Development Rules**: `rules.md` - Coding standards and testing guidelines
+- **Multi-user Architecture**: `multi-user-architecture.md` - Phase 2 architecture details
+- **Backend Documentation**: `backend/README.md` - API details and backend setup
+- **Frontend Documentation**: `frontend/README.md` - Component structure and state management
+- **E2E Testing Guide**: `frontend/e2e/README.md` - Playwright test documentation
+- **Brightway2 Documentation**: https://docs.brightway.dev/
+
+## Getting Started
+
+If this is your first time working with this codebase:
+
+1. **Read `QUICKSTART.md`** - Follow the setup guide to get the application running
+2. **Test the application** - Verify both backend and frontend work
+3. **Run the tests** - Backend integration tests and frontend E2E tests
+4. **Read this file** - Understand the architecture and coding standards
+5. **Check `IMPLEMENTATION_STATUS.md`** - See what's done and what's next
+
+**Daily Development Workflow:**
+```bash
+# Terminal 1: Backend
+cd backend && source venv/bin/activate && python app/main.py
+
+# Terminal 2: Frontend
+cd frontend && npm run dev
+
+# Access at http://localhost:5174
+# API docs at http://localhost:8000/docs
+```
