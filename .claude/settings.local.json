@@ -33,7 +33,12 @@
       "Bash(npx shadcn@latest add:*)",
       "Bash(npx shadcn@latest init:*)",
       "Bash(yes)",
-      "Bash(npm uninstall:*)"
+      "Bash(npm uninstall:*)",
+      "Bash(sh)",
+      "Bash(export PATH=\"$HOME/.local/bin:$PATH\")",
+      "Bash(uv sync:*)",
+      "Bash(UV_HTTP_TIMEOUT=120 uv sync:*)",
+      "Bash(uv run:*)"
     ],
     "deny": [],
     "ask": []
