@@ -147,7 +147,9 @@ class BrightwayService:
     def get_activity_detail(self, database: str, code: str) -> Dict:
         """Get detailed activity information."""
         try:
+            logger.info(f"Getting activity detail for {database}::{code}")
             activity = bd.get_activity((database, code))
+            logger.info(f"Found activity: {activity.get('name', 'Unknown')}")
 
             # Group exchanges by type
             exchanges_by_type = {
@@ -156,7 +158,9 @@ class BrightwayService:
                 "biosphere": []
             }
 
+            exchange_count = 0
             for exc in activity.exchanges():
+                exchange_count += 1
                 exc_type = exc.get("type", "technosphere")
                 if exc_type not in exchanges_by_type:
                     exc_type = "technosphere"
@@ -173,6 +177,10 @@ class BrightwayService:
                 }
 
                 exchanges_by_type[exc_type].append(exchange_data)
+                logger.debug(f"Exchange {exchange_count}: type={exc_type}, amount={exchange_data['amount']}, input_key={exchange_data['input_key']}")
+
+            logger.info(f"Total exchanges found: {exchange_count}")
+            logger.info(f"Exchange breakdown: production={len(exchanges_by_type['production'])}, technosphere={len(exchanges_by_type['technosphere'])}, biosphere={len(exchanges_by_type['biosphere'])}")
 
             return {
                 "key": activity.key,

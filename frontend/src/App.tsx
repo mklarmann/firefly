@@ -12,6 +12,7 @@ import { MainLayout } from '@/components/MainLayout'
 import BrowserV1 from '@/routes/browser/v1/BrowserV1'
 import BrowserV2 from '@/routes/browser/v2/BrowserV2'
 import BrowserV3 from '@/routes/browser/v3/BrowserV3'
+import ActivityGraph from '@/routes/graph/ActivityGraph'
 import '@/index.css'
 
 function App() {
@@ -26,6 +27,9 @@ function App() {
           <Route path="browser/v1" element={<BrowserV1 />} />
           <Route path="browser/v2" element={<BrowserV2 />} />
           <Route path="browser/v3" element={<BrowserV3 />} />
+
+          {/* Graph Visualization */}
+          <Route path="graph" element={<ActivityGraph />} />
 
           {/* Placeholder for future routes */}
           <Route path="docs" element={<div className="p-6"><h1 className="text-2xl font-bold">Documentation</h1><p className="text-muted-foreground mt-2">Coming soon...</p></div>} />
