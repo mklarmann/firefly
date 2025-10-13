@@ -75,6 +75,9 @@ source venv/bin/activate  # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 
 # Run development server
+# IMPORTANT: Always use uvicorn, NOT `python app/main.py`
+# Running directly with python will fail with "ModuleNotFoundError: No module named 'app'"
+# because the app package requires the parent directory to be in PYTHONPATH
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 # Run tests
@@ -94,6 +97,11 @@ mypy app/                                         # Type check
 ```bash
 # Setup
 cd frontend
+
+# IMPORTANT: Use the correct Node.js version
+# The project requires Node.js 22.12+ (specified in .nvmrc and package.json engines)
+nvm use  # This reads .nvmrc and switches to Node 22.12.0
+
 npm install
 
 # Development
