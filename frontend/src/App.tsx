@@ -1,8 +1,10 @@
 import { useEffect, useState, useMemo } from 'react'
 import { useAppStore } from './stores/appStore'
 import { api } from './services/api'
-import type { Activity, ActivityDetail } from './types/api'
+import type { Activity, ActivityDetail, LCAResponse } from './types/api'
 import Fuse from 'fuse.js'
+import { LCACalculationDialog } from './components/LCACalculationDialog'
+import { LCAResultsDialog } from './components/LCAResultsDialog'
 import './index.css'
 
 function App() {
@@ -19,6 +21,12 @@ function App() {
   // Activity detail modal state
   const [selectedActivity, setSelectedActivity] = useState<ActivityDetail | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
+
+  // LCA calculation state
+  const [showLCADialog, setShowLCADialog] = useState(false)
+  const [lcaActivity, setLcaActivity] = useState<Activity | null>(null)
+  const [lcaResults, setLcaResults] = useState<LCAResponse | null>(null)
+  const [showLCAResults, setShowLCAResults] = useState(false)
 
   const handleProjectSwitch = async (projectName: string) => {
     if (projectName === currentProject?.name) return // Already current
@@ -117,6 +125,16 @@ function App() {
 
   const closeModal = () => {
     setSelectedActivity(null)
+  }
+
+  const handleCalculateLCA = (activity: Activity) => {
+    setLcaActivity(activity)
+    setShowLCADialog(true)
+  }
+
+  const handleLCAResultsReady = (results: LCAResponse) => {
+    setLcaResults(results)
+    setShowLCAResults(true)
   }
 
   if (isLoading) {
@@ -366,13 +384,32 @@ function App() {
             className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="sticky top-0 bg-white border-b px-6 py-4 flex justify-between items-center">
-              <h2 className="text-xl font-bold">{selectedActivity.name}</h2>
+            <div className="sticky top-0 bg-white border-b px-6 py-4">
+              <div className="flex justify-between items-center mb-3">
+                <h2 className="text-xl font-bold">{selectedActivity.name}</h2>
+                <button
+                  onClick={closeModal}
+                  className="text-gray-500 hover:text-gray-700 text-2xl"
+                >
+                  ×
+                </button>
+              </div>
               <button
-                onClick={closeModal}
-                className="text-gray-500 hover:text-gray-700 text-2xl"
+                onClick={() => handleCalculateLCA({
+                  key: selectedActivity.key,
+                  name: selectedActivity.name,
+                  code: selectedActivity.code,
+                  unit: selectedActivity.unit,
+                  location: selectedActivity.location,
+                  database: selectedActivity.database,
+                })}
+                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm flex items-center gap-2"
+                data-testid="calculate-lca-button"
               >
-                ×
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+                Calculate LCA
               </button>
             </div>
 
@@ -477,6 +514,21 @@ function App() {
           </div>
         </div>
       )}
+
+      {/* LCA Calculation Dialog */}
+      <LCACalculationDialog
+        activity={lcaActivity}
+        isOpen={showLCADialog}
+        onClose={() => setShowLCADialog(false)}
+        onResultsReady={handleLCAResultsReady}
+      />
+
+      {/* LCA Results Dialog */}
+      <LCAResultsDialog
+        results={lcaResults}
+        isOpen={showLCAResults}
+        onClose={() => setShowLCAResults(false)}
+      />
     </div>
   )
 }

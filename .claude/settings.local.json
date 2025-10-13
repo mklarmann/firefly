@@ -26,7 +26,8 @@
       "Bash(npm run dev)",
       "Bash(git commit:*)",
       "Bash(npx playwright:*)",
-      "Bash(git push:*)"
+      "Bash(git push:*)",
+      "WebFetch(domain:docs.brightway.dev)"
     ],
     "deny": [],
     "ask": []
