@@ -1,15 +1,33 @@
 import { useEffect, useState } from 'react'
 import { useAppStore } from './stores/appStore'
 import { api } from './services/api'
-import type { Activity } from './types/api'
+import type { Activity, ActivityDetail } from './types/api'
 import './index.css'
 
 function App() {
-  const { projects, currentProject, databases, fetchProjects, isLoading, error } = useAppStore()
+  const { projects, currentProject, databases, fetchProjects, switchProject, isLoading, error } = useAppStore()
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
   const [activities, setActivities] = useState<Activity[]>([])
   const [search, setSearch] = useState('')
   const [loadingActivities, setLoadingActivities] = useState(false)
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalActivities, setTotalActivities] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
+  const itemsPerPage = 50
+
+  // Activity detail modal state
+  const [selectedActivity, setSelectedActivity] = useState<ActivityDetail | null>(null)
+  const [loadingDetail, setLoadingDetail] = useState(false)
+
+  const handleProjectSwitch = async (projectName: string) => {
+    if (projectName === currentProject?.name) return // Already current
+    await switchProject(projectName)
+    setSelectedDatabase('') // Clear selected database when switching projects
+    setActivities([]) // Clear activities
+    setCurrentPage(1) // Reset pagination
+  }
 
   useEffect(() => {
     fetchProjects()
@@ -17,22 +35,51 @@ function App() {
 
   useEffect(() => {
     if (selectedDatabase) {
-      loadActivities()
+      setCurrentPage(1) // Reset to page 1 when database or search changes
+      loadActivities(1)
     }
   }, [selectedDatabase, search])
 
-  const loadActivities = async () => {
+  const loadActivities = async (page: number = currentPage) => {
     if (!selectedDatabase) return
 
     setLoadingActivities(true)
     try {
-      const result = await api.getActivities(selectedDatabase, 0, 50, search || undefined)
+      const offset = (page - 1) * itemsPerPage
+      const result = await api.getActivities(selectedDatabase, offset, itemsPerPage, search || undefined)
       setActivities(result.activities)
+      setTotalActivities(result.pagination.total)
+      setHasMore(result.pagination.has_more)
+      setCurrentPage(page)
     } catch (err) {
       console.error('Failed to load activities:', err)
     } finally {
       setLoadingActivities(false)
     }
+  }
+
+  const totalPages = Math.ceil(totalActivities / itemsPerPage)
+
+  const handlePageChange = (newPage: number) => {
+    if (newPage >= 1 && newPage <= totalPages) {
+      loadActivities(newPage)
+    }
+  }
+
+  const handleActivityClick = async (activity: Activity) => {
+    setLoadingDetail(true)
+    try {
+      const detail = await api.getActivity(activity.database, activity.code)
+      setSelectedActivity(detail)
+    } catch (err) {
+      console.error('Failed to load activity detail:', err)
+    } finally {
+      setLoadingDetail(false)
+    }
+  }
+
+  const closeModal = () => {
+    setSelectedActivity(null)
   }
 
   if (isLoading) {
@@ -73,14 +120,16 @@ function App() {
           <h2 className="text-lg font-semibold mb-4">Projects ({projects.length})</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {projects.map((project) => (
-              <div
+              <button
                 key={project.name}
-                className={`border rounded-lg p-4 ${
+                onClick={() => handleProjectSwitch(project.name)}
+                className={`border rounded-lg p-4 text-left transition w-full ${
                   project.current
                     ? 'border-blue-500 bg-blue-50'
-                    : 'border-gray-200 hover:border-gray-300'
+                    : 'border-gray-200 hover:border-blue-300 hover:bg-blue-50 cursor-pointer'
                 }`}
                 data-testid="project-item"
+                disabled={project.current}
               >
                 <div className="flex items-center justify-between">
                   <div>
@@ -91,13 +140,17 @@ function App() {
                       {project.num_databases} databases
                     </p>
                   </div>
-                  {project.current && (
+                  {project.current ? (
                     <span className="text-xs bg-blue-500 text-white px-2 py-1 rounded">
                       Current
                     </span>
+                  ) : (
+                    <span className="text-xs text-blue-600">
+                      Click to switch
+                    </span>
                   )}
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </section>
@@ -186,7 +239,8 @@ function App() {
                       activities.map((activity) => (
                         <tr
                           key={`${activity.key[0]}-${activity.key[1]}`}
-                          className="hover:bg-gray-50"
+                          onClick={() => handleActivityClick(activity)}
+                          className="hover:bg-blue-50 cursor-pointer transition"
                           data-testid="activity-row"
                         >
                           <td className="px-6 py-4 text-sm" data-testid="activity-name">
@@ -206,11 +260,179 @@ function App() {
                     )}
                   </tbody>
                 </table>
+
+                {/* Pagination Controls */}
+                {totalActivities > itemsPerPage && (
+                  <div className="mt-6 flex items-center justify-between border-t pt-4">
+                    <div className="text-sm text-gray-700">
+                      Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, totalActivities)} of {totalActivities} activities
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handlePageChange(1)}
+                        disabled={currentPage === 1}
+                        className="px-3 py-2 border rounded-lg text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+                        data-testid="pagination-first"
+                      >
+                        First
+                      </button>
+                      <button
+                        onClick={() => handlePageChange(currentPage - 1)}
+                        disabled={currentPage === 1}
+                        className="px-3 py-2 border rounded-lg text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+                        data-testid="pagination-prev"
+                      >
+                        Previous
+                      </button>
+                      <span className="px-4 py-2 text-sm text-gray-700">
+                        Page {currentPage} of {totalPages}
+                      </span>
+                      <button
+                        onClick={() => handlePageChange(currentPage + 1)}
+                        disabled={currentPage === totalPages}
+                        className="px-3 py-2 border rounded-lg text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+                        data-testid="pagination-next"
+                      >
+                        Next
+                      </button>
+                      <button
+                        onClick={() => handlePageChange(totalPages)}
+                        disabled={currentPage === totalPages}
+                        className="px-3 py-2 border rounded-lg text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+                        data-testid="pagination-last"
+                      >
+                        Last
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </section>
         )}
       </main>
+
+      {/* Activity Detail Modal */}
+      {selectedActivity && (
+        <div
+          className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+          onClick={closeModal}
+        >
+          <div
+            className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 bg-white border-b px-6 py-4 flex justify-between items-center">
+              <h2 className="text-xl font-bold">{selectedActivity.name}</h2>
+              <button
+                onClick={closeModal}
+                className="text-gray-500 hover:text-gray-700 text-2xl"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="p-6">
+              {/* Basic Info */}
+              <div className="grid grid-cols-2 gap-4 mb-6">
+                <div>
+                  <p className="text-sm text-gray-600">Code</p>
+                  <p className="font-medium">{selectedActivity.code}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-600">Database</p>
+                  <p className="font-medium">{selectedActivity.database}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-600">Location</p>
+                  <p className="font-medium">{selectedActivity.location}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-600">Unit</p>
+                  <p className="font-medium">{selectedActivity.unit}</p>
+                </div>
+              </div>
+
+              {/* Exchanges Section */}
+              <div className="space-y-6">
+                {/* Production Exchanges */}
+                {selectedActivity.exchanges.production.length > 0 && (
+                  <div>
+                    <h3 className="text-lg font-semibold mb-3 text-green-700">
+                      Production ({selectedActivity.exchanges.production.length})
+                    </h3>
+                    <div className="space-y-2">
+                      {selectedActivity.exchanges.production.map((ex, idx) => (
+                        <div key={idx} className="bg-green-50 border border-green-200 rounded p-3">
+                          <p className="font-medium">{ex.name}</p>
+                          <p className="text-sm text-gray-600">
+                            Amount: {ex.amount} {ex.unit}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Technosphere Exchanges */}
+                {selectedActivity.exchanges.technosphere.length > 0 && (
+                  <div>
+                    <h3 className="text-lg font-semibold mb-3 text-blue-700">
+                      Technosphere ({selectedActivity.exchanges.technosphere.length})
+                    </h3>
+                    <div className="space-y-2">
+                      {selectedActivity.exchanges.technosphere.map((ex, idx) => (
+                        <div key={idx} className="bg-blue-50 border border-blue-200 rounded p-3">
+                          <p className="font-medium">{ex.name}</p>
+                          <p className="text-sm text-gray-600">
+                            Amount: {ex.amount} {ex.unit}
+                          </p>
+                          {ex.location && (
+                            <p className="text-xs text-gray-500">Location: {ex.location}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Biosphere Exchanges */}
+                {selectedActivity.exchanges.biosphere.length > 0 && (
+                  <div>
+                    <h3 className="text-lg font-semibold mb-3 text-amber-700">
+                      Biosphere ({selectedActivity.exchanges.biosphere.length})
+                    </h3>
+                    <div className="space-y-2">
+                      {selectedActivity.exchanges.biosphere.map((ex, idx) => (
+                        <div key={idx} className="bg-amber-50 border border-amber-200 rounded p-3">
+                          <p className="font-medium">{ex.name}</p>
+                          <p className="text-sm text-gray-600">
+                            Amount: {ex.amount} {ex.unit}
+                          </p>
+                          {ex.categories && (
+                            <p className="text-xs text-gray-500">
+                              Categories: {ex.categories.join(' / ')}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Loading Modal */}
+      {loadingDetail && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6">
+            <p className="text-lg">Loading activity details...</p>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

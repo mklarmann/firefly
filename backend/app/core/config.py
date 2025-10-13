@@ -13,7 +13,11 @@ class Settings(BaseSettings):
     VERSION: str = "0.1.0"
 
     # CORS
-    BACKEND_CORS_ORIGINS: list = ["http://localhost:5173", "http://localhost:3000"]
+    BACKEND_CORS_ORIGINS: list = [
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://localhost:3000"
+    ]
 
     # Brightway Settings
     BRIGHTWAY_DIR: str = os.path.expanduser("~/.local/share/Brightway3")
