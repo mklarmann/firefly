@@ -1,20 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { useAppStore } from './stores/appStore'
 import { api } from './services/api'
 import type { Activity, ActivityDetail } from './types/api'
+import Fuse from 'fuse.js'
 import './index.css'
 
 function App() {
   const { projects, currentProject, databases, fetchProjects, switchProject, isLoading, error } = useAppStore()
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
-  const [activities, setActivities] = useState<Activity[]>([])
+  const [allActivities, setAllActivities] = useState<Activity[]>([]) // All activities from DB
   const [search, setSearch] = useState('')
   const [loadingActivities, setLoadingActivities] = useState(false)
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
-  const [totalActivities, setTotalActivities] = useState(0)
-  const [hasMore, setHasMore] = useState(false)
   const itemsPerPage = 50
 
   // Activity detail modal state
@@ -25,8 +24,9 @@ function App() {
     if (projectName === currentProject?.name) return // Already current
     await switchProject(projectName)
     setSelectedDatabase('') // Clear selected database when switching projects
-    setActivities([]) // Clear activities
+    setAllActivities([]) // Clear activities
     setCurrentPage(1) // Reset pagination
+    setSearch('') // Clear search
   }
 
   useEffect(() => {
@@ -35,22 +35,20 @@ function App() {
 
   useEffect(() => {
     if (selectedDatabase) {
-      setCurrentPage(1) // Reset to page 1 when database or search changes
-      loadActivities(1)
+      loadAllActivities()
     }
-  }, [selectedDatabase, search])
+  }, [selectedDatabase])
 
-  const loadActivities = async (page: number = currentPage) => {
+  const loadAllActivities = async () => {
     if (!selectedDatabase) return
 
     setLoadingActivities(true)
     try {
-      const offset = (page - 1) * itemsPerPage
-      const result = await api.getActivities(selectedDatabase, offset, itemsPerPage, search || undefined)
-      setActivities(result.activities)
-      setTotalActivities(result.pagination.total)
-      setHasMore(result.pagination.has_more)
-      setCurrentPage(page)
+      // Fetch all activities at once (up to 10,000)
+      const result = await api.getActivities(selectedDatabase, 0, 10000)
+      setAllActivities(result.activities)
+      setCurrentPage(1)
+      setSearch('') // Reset search when changing database
     } catch (err) {
       console.error('Failed to load activities:', err)
     } finally {
@@ -58,13 +56,52 @@ function App() {
     }
   }
 
+  // Configure Fuse.js for fuzzy search
+  const fuse = useMemo(() => {
+    if (allActivities.length === 0) return null
+
+    return new Fuse(allActivities, {
+      keys: ['name', 'code', 'location'],
+      threshold: 0.4, // 0 = exact match, 1 = match anything
+      distance: 100,
+      minMatchCharLength: 2,
+      includeScore: true,
+      ignoreLocation: true, // Search anywhere in the string
+    })
+  }, [allActivities])
+
+  // Apply fuzzy search and pagination
+  const filteredActivities = useMemo(() => {
+    if (!search.trim()) {
+      return allActivities
+    }
+
+    if (!fuse) return []
+
+    const results = fuse.search(search)
+    return results.map(result => result.item)
+  }, [allActivities, search, fuse])
+
+  const totalActivities = filteredActivities.length
   const totalPages = Math.ceil(totalActivities / itemsPerPage)
+
+  // Get current page of activities
+  const paginatedActivities = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage
+    const endIndex = startIndex + itemsPerPage
+    return filteredActivities.slice(startIndex, endIndex)
+  }, [filteredActivities, currentPage, itemsPerPage])
 
   const handlePageChange = (newPage: number) => {
     if (newPage >= 1 && newPage <= totalPages) {
-      loadActivities(newPage)
+      setCurrentPage(newPage)
     }
   }
+
+  // Reset to page 1 when search changes
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [search])
 
   const handleActivityClick = async (activity: Activity) => {
     setLoadingDetail(true)
@@ -195,14 +232,21 @@ function App() {
               <h2 className="text-lg font-semibold">
                 Activities in {selectedDatabase}
               </h2>
-              <input
-                type="text"
-                placeholder="Search activities..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                data-testid="activities-search-input"
-              />
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  placeholder="Fuzzy search activities (name, code, location)..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 w-96"
+                  data-testid="activities-search-input"
+                />
+                {search && (
+                  <span className="text-sm text-gray-600">
+                    {filteredActivities.length} result{filteredActivities.length !== 1 ? 's' : ''}
+                  </span>
+                )}
+              </div>
             </div>
 
             {loadingActivities ? (
@@ -229,14 +273,14 @@ function App() {
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {activities.length === 0 ? (
+                    {paginatedActivities.length === 0 ? (
                       <tr>
                         <td colSpan={4} className="px-6 py-4 text-center text-gray-500">
-                          No activities found
+                          {search ? 'No activities match your search' : 'No activities found'}
                         </td>
                       </tr>
                     ) : (
-                      activities.map((activity) => (
+                      paginatedActivities.map((activity) => (
                         <tr
                           key={`${activity.key[0]}-${activity.key[1]}`}
                           onClick={() => handleActivityClick(activity)}

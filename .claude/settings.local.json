@@ -23,7 +23,8 @@
       "Bash(python tests/fixtures/create_test_project.py:*)",
       "Bash(curl:*)",
       "Bash(cat:*)",
-      "Bash(npm run dev)"
+      "Bash(npm run dev)",
+      "Bash(git commit:*)"
     ],
     "deny": [],
     "ask": []
