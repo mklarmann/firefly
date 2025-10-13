@@ -41,7 +41,8 @@
       "Bash(uv run:*)",
       "Read(//Users/mklarmann/workspace/eaternity-dashboard/**)",
       "Bash(npm run build:*)",
-      "Bash(npx shadcn@latest:*)"
+      "Bash(npx shadcn@latest:*)",
+      "WebFetch(domain:ui.shadcn.com)"
     ],
     "deny": [],
     "ask": []
