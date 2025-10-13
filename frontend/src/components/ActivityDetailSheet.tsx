@@ -88,6 +88,26 @@ export function ActivityDetailSheet({
     }
   }
 
+  const handleUpdateExchange = async (inputDatabase: string, inputCode: string, amount: number) => {
+    if (!activity) return
+
+    try {
+      const updated = await api.updateExchange(
+        activity.database,
+        activity.code,
+        inputDatabase,
+        inputCode,
+        { amount }
+      )
+      if (onActivityUpdate) {
+        onActivityUpdate(updated)
+      }
+    } catch (error) {
+      console.error('Failed to update exchange:', error)
+      throw error
+    }
+  }
+
   if (!activity) return null
 
   // Convert ActivityDetail to Activity for Impact Assessment
@@ -165,6 +185,7 @@ export function ActivityDetailSheet({
                 activityCode={activity.code}
                 onAddExchange={handleAddExchange}
                 onDeleteExchange={handleDeleteExchange}
+                onUpdateExchange={handleUpdateExchange}
                 isEditable={true}
               />
 

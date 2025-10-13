@@ -45,6 +45,7 @@ interface MaterialsFlowSectionProps {
   activityCode: string
   onAddExchange?: (exchange: ExchangeCreate) => Promise<void>
   onDeleteExchange?: (inputDatabase: string, inputCode: string) => Promise<void>
+  onUpdateExchange?: (inputDatabase: string, inputCode: string, amount: number) => Promise<void>
   isEditable?: boolean
 }
 
@@ -56,6 +57,7 @@ export function MaterialsFlowSection({
   activityCode,
   onAddExchange,
   onDeleteExchange,
+  onUpdateExchange,
   isEditable = false
 }: MaterialsFlowSectionProps) {
   const [inputCollapsed, setInputCollapsed] = useState(false)
@@ -65,6 +67,7 @@ export function MaterialsFlowSection({
   const [isInputPopoverOpen, setIsInputPopoverOpen] = useState(false)
   const [isOutputPopoverOpen, setIsOutputPopoverOpen] = useState(false)
   const [deletingExchange, setDeletingExchange] = useState<string | null>(null)
+  const [editingAmounts, setEditingAmounts] = useState<Record<string, string>>({})
 
   // Search state for popovers
   const [inputSearchTerm, setInputSearchTerm] = useState('')
@@ -224,10 +227,50 @@ export function MaterialsFlowSection({
     }
   }
 
+  // Handler for updating exchange amount
+  const handleUpdateAmount = async (ex: ExchangeDisplay) => {
+    if (!onUpdateExchange) return
+
+    const exchangeId = getExchangeId(ex)
+    const newAmount = editingAmounts[exchangeId]
+
+    if (!newAmount || newAmount === ex.amount.toString()) {
+      // No change, just clear editing state
+      setEditingAmounts(prev => {
+        const updated = { ...prev }
+        delete updated[exchangeId]
+        return updated
+      })
+      return
+    }
+
+    const inputDb = ex.input_database || (ex.input_key ? ex.input_key[0] : '')
+    const inputCode = ex.input_code || (ex.input_key ? ex.input_key[1] : '')
+
+    if (!inputDb || !inputCode) {
+      console.error('Cannot update exchange: missing input_key information')
+      return
+    }
+
+    try {
+      await onUpdateExchange(inputDb, inputCode, parseFloat(newAmount))
+      // Clear editing state on success
+      setEditingAmounts(prev => {
+        const updated = { ...prev }
+        delete updated[exchangeId]
+        return updated
+      })
+    } catch (error) {
+      console.error('Failed to update exchange amount:', error)
+      alert('Failed to update amount. See console for details.')
+    }
+  }
+
   // Render exchange row with optional delete button
   const renderExchangeRow = (ex: ExchangeDisplay, idx: number) => {
     const exchangeId = getExchangeId(ex)
     const isDeleting = deletingExchange === exchangeId
+    const isEditing = exchangeId in editingAmounts
 
     return (
       <tr key={idx} className="hover:bg-muted/30">
@@ -245,8 +288,36 @@ export function MaterialsFlowSection({
           )}
         </td>
         <td className="py-2 text-right whitespace-nowrap font-mono">
-          <div className="font-medium">{ex.amount.toExponential(2)}</div>
-          <div className="text-xs text-muted-foreground">{ex.unit}</div>
+          {isEditMode && isEditable ? (
+            <div className="flex items-center justify-end gap-1">
+              <Input
+                type="number"
+                step="0.001"
+                value={isEditing ? editingAmounts[exchangeId] : ex.amount}
+                onChange={(e) => setEditingAmounts(prev => ({ ...prev, [exchangeId]: e.target.value }))}
+                onBlur={() => handleUpdateAmount(ex)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    handleUpdateAmount(ex)
+                  } else if (e.key === 'Escape') {
+                    setEditingAmounts(prev => {
+                      const updated = { ...prev }
+                      delete updated[exchangeId]
+                      return updated
+                    })
+                  }
+                }}
+                className="w-28 h-7 text-right font-mono text-sm"
+                data-testid={`amount-input-${idx}`}
+              />
+              <span className="text-xs text-muted-foreground min-w-[40px]">{ex.unit}</span>
+            </div>
+          ) : (
+            <>
+              <div className="font-medium">{ex.amount.toExponential(2)}</div>
+              <div className="text-xs text-muted-foreground">{ex.unit}</div>
+            </>
+          )}
         </td>
         {isEditMode && isEditable && (
           <td className="py-2 pl-2 w-10">
