@@ -42,7 +42,10 @@
       "Read(//Users/mklarmann/workspace/eaternity-dashboard/next-shadcn-dashboard-starter/**)",
       "Bash(npm run build:*)",
       "Bash(npx shadcn@latest:*)",
-      "WebFetch(domain:ui.shadcn.com)"
+      "WebFetch(domain:ui.shadcn.com)",
+      "Bash(for comp in avatar chart checkbox drawer dropdown-menu label select sonner table toggle-group toggle)",
+      "Bash(do echo \"=== $comp ===\")",
+      "Bash(done)"
     ],
     "deny": [],
     "ask": []
