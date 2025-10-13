@@ -26,23 +26,67 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Badge } from '@/components/ui/badge'
 import { ImpactAssessmentSection } from './ImpactAssessmentSection'
 import { MaterialsFlowSection } from './MaterialsFlowSection'
-import type { ActivityDetail, Activity } from '@/types/api'
+import { api } from '@/services/api'
+import type { ActivityDetail, Activity, ExchangeCreate } from '@/types/api'
 
 interface ActivityDetailSheetProps {
   activity: ActivityDetail | null
   isOpen: boolean
   onClose: () => void
+  onActivityUpdate?: (updated: ActivityDetail) => void
 }
 
 export function ActivityDetailSheet({
   activity,
   isOpen,
-  onClose
+  onClose,
+  onActivityUpdate
 }: ActivityDetailSheetProps) {
   // Section collapse states
   const [impactCollapsed, setImpactCollapsed] = useState(false)
   const [materialsCollapsed, setMaterialsCollapsed] = useState(false)
   const [metadataCollapsed, setMetadataCollapsed] = useState(true)
+
+  // Exchange management handlers
+  const handleAddExchange = async (exchange: ExchangeCreate) => {
+    if (!activity) return
+
+    try {
+      const updated = await api.addExchange(
+        activity.database,
+        activity.code,
+        exchange
+      )
+      if (onActivityUpdate) {
+        onActivityUpdate(updated)
+      }
+    } catch (error) {
+      console.error('Failed to add exchange:', error)
+      throw error
+    }
+  }
+
+  const handleDeleteExchange = async (inputDatabase: string, inputCode: string) => {
+    if (!activity) return
+
+    try {
+      await api.deleteExchange(
+        activity.database,
+        activity.code,
+        inputDatabase,
+        inputCode
+      )
+
+      // Reload activity detail
+      const updated = await api.getActivity(activity.database, activity.code)
+      if (onActivityUpdate) {
+        onActivityUpdate(updated)
+      }
+    } catch (error) {
+      console.error('Failed to delete exchange:', error)
+      throw error
+    }
+  }
 
   if (!activity) return null
 
@@ -117,6 +161,11 @@ export function ActivityDetailSheet({
                 exchanges={activity.exchanges}
                 isCollapsed={materialsCollapsed}
                 onToggle={() => setMaterialsCollapsed(!materialsCollapsed)}
+                activityDatabase={activity.database}
+                activityCode={activity.code}
+                onAddExchange={handleAddExchange}
+                onDeleteExchange={handleDeleteExchange}
+                isEditable={true}
               />
 
               {/* 3. Metadata Section */}

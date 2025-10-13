@@ -19,7 +19,9 @@ The Web Activity Browser provides an intuitive interface for exploring Brightway
 - 📊 **Activity Details** - View comprehensive activity information and exchanges
 - 🧮 **LCA Calculations** - Calculate environmental impacts with LCIA methods (IPCC, ReCiPe, etc.)
 - 📈 **Contribution Analysis** - Identify top contributing activities to total impact
-- 🎨 **Modern UI** - Clean, responsive design with Tailwind CSS
+- ✏️ **Exchange Management** - Add, edit, and delete exchanges (flows) to/from activities
+- 🔗 **Activity Search** - Search across all databases to find activities for exchanges
+- 🎨 **Modern UI** - Clean, responsive design with Tailwind CSS and shadcn/ui
 - ⚡ **Fast Performance** - Client-side pagination and filtering
 - 🧪 **Well Tested** - 29 automated tests (11 backend + 18 E2E)
 
@@ -59,16 +61,20 @@ See **[QUICKSTART.md](QUICKSTART.md)** for detailed setup instructions.
 **Installation:**
 
 ```bash
-# Backend
+# Backend (using uv - recommended)
 cd backend
-python3 -m venv venv
-source venv/bin/activate  # or venv\Scripts\activate on Windows
-pip install -r requirements.txt
-python tests/fixtures/create_test_project.py
-python app/main.py
+uv sync  # Installs dependencies and creates virtual environment
+uv run python tests/fixtures/create_test_project.py  # Create test data
+uv run python app/main.py  # Start backend server
+
+# Alternative: Traditional venv approach
+# python3 -m venv venv
+# source venv/bin/activate  # or venv\Scripts\activate on Windows
+# pip install -r requirements.txt
 
 # Frontend (in a new terminal)
 cd frontend
+nvm use  # Use Node.js 24.10+ (check .nvmrc)
 npm install
 cp .env.example .env
 npm run dev
@@ -78,10 +84,12 @@ Visit **http://localhost:5174** to use the application!
 
 ## Documentation
 
-- **[DOCKER.md](DOCKER.md)** - Docker deployment guide (recommended)
-- **[QUICKSTART.md](QUICKSTART.md)** - Local setup guide with troubleshooting
+- **[QUICKSTART.md](QUICKSTART.md)** - Local setup guide with troubleshooting (uses uv)
+- **[EXCHANGE_MANAGEMENT_IMPLEMENTATION.md](EXCHANGE_MANAGEMENT_IMPLEMENTATION.md)** - Complete guide to exchange CRUD operations
 - **[IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)** - Current project status and roadmap
+- **[DOCKER.md](DOCKER.md)** - Docker deployment guide (recommended for production)
 - **[backend/README.md](backend/README.md)** - Backend API documentation
+- **[backend/UV_MIGRATION.md](backend/UV_MIGRATION.md)** - Guide for migrating to uv package manager
 - **[frontend/README.md](frontend/README.md)** - Frontend development guide
 - **[frontend/e2e/README.md](frontend/e2e/README.md)** - E2E testing guide
 
@@ -104,6 +112,11 @@ Visit **http://localhost:5174** to use the application!
 - `GET /api/v1/calculations/methods` - List available LCIA methods
 - `POST /api/v1/calculations/lca` - Calculate environmental impacts
 - `GET /api/v1/calculations/activities/{db}/{code}/exchanges-summary` - Get exchange summary
+- **Exchange Management (NEW):**
+  - `POST /api/v1/activities/{db}/{code}/exchanges` - Add exchange to activity
+  - `DELETE /api/v1/activities/{db}/{code}/exchanges/{input_db}/{input_code}` - Delete exchange
+  - `PUT /api/v1/activities/{db}/{code}/exchanges/{input_db}/{input_code}` - Update exchange
+  - `GET /api/v1/activities/search?q={term}` - Search activities across all databases
 
 ### Frontend (React + TypeScript)
 
@@ -162,13 +175,16 @@ The three-column layout shows projects, databases, and activities:
 ### Daily Workflow
 
 ```bash
-# Terminal 1: Backend
-cd backend && source venv/bin/activate && python app/main.py
+# Terminal 1: Backend (with uv)
+cd backend && uv run python app/main.py
+
+# OR: Traditional approach
+# cd backend && source venv/bin/activate && python app/main.py
 
 # Terminal 2: Frontend
 cd frontend && npm run dev
 
-# Access at http://localhost:5174
+# Access at http://localhost:5173 (or 5174/5175 if ports are busy)
 ```
 
 ### Running Tests
@@ -219,7 +235,7 @@ web-activity-browser/
 └── README.md              # This file
 ```
 
-## Current Status (Phase 3.1 Complete) ✅
+## Current Status (Phase 3.3 Complete) ✅
 
 ✅ **Completed Features:**
 - Single-user MVP with full CRUD operations
@@ -227,16 +243,24 @@ web-activity-browser/
 - Database listing and selection
 - Activity browsing with pagination (up to 50,000 items)
 - Fuzzy search with Fuse.js
-- Activity detail modal with color-coded exchanges
+- Activity detail sheet (side panel) with color-coded exchanges
 - **LCA Calculations** - Full Life Cycle Impact Assessment
   - Select functional unit (activity + amount)
   - Choose from available LCIA methods (IPCC 2021, ReCiPe, etc.)
   - Calculate environmental impacts with bw2calc
   - View total impact scores with scientific notation
   - Analyze top 10 contributing activities with percentages
+- **Exchange Management** - Inventory Editing (Phase 3.3)
+  - Add new exchanges to activities with real-time search
+  - Delete exchanges with confirmation dialogs
+  - Update exchange amounts and parameters
+  - Search activities across all databases
+  - Edit mode toggle in Materials Flow section
+  - Optimistic UI updates with loading states
 - Comprehensive test coverage (29 tests)
 - **Docker Compose deployment** (development + production)
 - Production-ready documentation
+- **Modern UI with shadcn/ui** components
 
 📋 **Next Phase (Phase 3.2 - Results Visualization):**
 - Bar and pie charts for contribution analysis
@@ -244,7 +268,7 @@ web-activity-browser/
 - Comparison views for multiple calculations
 - Save calculation configurations
 
-See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for detailed roadmap.
+See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) and [EXCHANGE_MANAGEMENT_IMPLEMENTATION.md](EXCHANGE_MANAGEMENT_IMPLEMENTATION.md) for detailed documentation.
 
 ## API Documentation
 
@@ -422,11 +446,13 @@ Built with:
 - Comparison views
 - Save configurations
 
-**Phase 3.3 (📋 Future)** - Inventory Management
-- Create/edit activities
-- Add/edit/delete exchanges
-- Duplicate activities
-- Full CRUD operations
+**Phase 3.3 (✅ Complete)** - Inventory Management
+- ✅ Add exchanges to activities with search
+- ✅ Delete exchanges with confirmation
+- ✅ Update exchange parameters
+- ✅ Search activities across databases
+- 📋 Future: Create/edit/duplicate activities
+- 📋 Future: Bulk exchange operations
 
 **Phase 2 (📋 Later)** - Multi-user
 - Authentication and authorization

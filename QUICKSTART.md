@@ -53,6 +53,31 @@ If you extracted from a zip file, navigate to the project directory.
 
 ### Step 2: Set Up the Backend
 
+#### Option A: Using uv (Recommended - Faster!)
+
+[uv](https://github.com/astral-sh/uv) is a fast Python package manager that simplifies dependency management.
+
+```bash
+# Navigate to the backend directory
+cd backend
+
+# Install uv if you haven't already (one-time setup)
+# macOS/Linux:
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# Windows (PowerShell):
+# irm https://astral.sh/uv/install.ps1 | iex
+
+# Install dependencies and create virtual environment (all in one step!)
+uv sync
+
+# That's it! uv automatically creates and manages the virtual environment.
+```
+
+**Expected output:** uv will create `.venv` and install all packages quickly.
+
+#### Option B: Traditional venv Approach
+
 ```bash
 # Navigate to the backend directory
 cd backend
@@ -81,7 +106,10 @@ pip install -r requirements.txt
 
 **Create test data:**
 ```bash
-# This creates a sample Brightway project with test activities
+# If using uv:
+uv run python tests/fixtures/create_test_project.py
+
+# If using traditional venv (make sure it's activated first):
 python tests/fixtures/create_test_project.py
 ```
 
@@ -95,6 +123,10 @@ Test project 'test_web_browser' created successfully!
 
 **Start the backend server:**
 ```bash
+# If using uv:
+uv run python app/main.py
+
+# If using traditional venv (make sure it's activated first):
 python app/main.py
 ```
 
@@ -125,6 +157,10 @@ Open a **NEW terminal window or tab** (keep the backend running in the first one
 ```bash
 # Navigate to the frontend directory from the project root
 cd frontend
+
+# Use the correct Node.js version (24.10+)
+# If you have nvm installed:
+nvm use  # Reads from .nvmrc file
 
 # Install Node.js dependencies
 npm install
@@ -291,16 +327,17 @@ Just use whatever port Vite selects.
 
 **Solution:** Check backend CORS configuration:
 1. Ensure backend is running
-2. Backend should already be configured for ports 5173 and 5174
+2. Backend should already be configured for ports 5173, 5174, and 5175
 3. If you're on a different port, edit `backend/app/core/config.py`:
    ```python
    BACKEND_CORS_ORIGINS: list = [
        "http://localhost:5173",
        "http://localhost:5174",
-       "http://localhost:5175",  # Add your port
+       "http://localhost:5175",
+       "http://localhost:5176",  # Add your port if needed
    ]
    ```
-4. Restart the backend server
+4. Restart the backend server (it will auto-reload if using `--reload` flag)
 
 #### Issue: "Failed to fetch" or "Network Error"
 **Solution:**
@@ -444,6 +481,12 @@ Once set up, to start working each day:
 
 ```bash
 # Terminal 1: Start backend
+
+# If using uv:
+cd backend
+uv run python app/main.py
+
+# OR if using traditional venv:
 cd backend
 source venv/bin/activate  # or venv\Scripts\activate on Windows
 python app/main.py
@@ -452,7 +495,7 @@ python app/main.py
 cd frontend
 npm run dev
 
-# Open browser to http://localhost:5174
+# Open browser to http://localhost:5173 (or whatever port Vite shows)
 ```
 
 ## Production Deployment

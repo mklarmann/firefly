@@ -192,6 +192,179 @@ class BrightwayService:
             logger.error(f"Error getting activity detail for ({database}, {code}): {e}")
             raise
 
+    def add_exchange(
+        self,
+        database: str,
+        code: str,
+        input_database: str,
+        input_code: str,
+        amount: float,
+        exchange_type: str,
+        unit: Optional[str] = None,
+        formula: Optional[str] = None,
+        uncertainty_type: int = 0
+    ) -> Dict:
+        """Add a new exchange to an activity."""
+        try:
+            activity = bd.get_activity((database, code))
+            input_activity = bd.get_activity((input_database, input_code))
+
+            # Create exchange data
+            exchange_data = {
+                "input": input_activity.key,
+                "amount": amount,
+                "type": exchange_type,
+                "uncertainty type": uncertainty_type
+            }
+
+            if unit:
+                exchange_data["unit"] = unit
+            else:
+                exchange_data["unit"] = input_activity.get("unit", "")
+
+            if formula:
+                exchange_data["formula"] = formula
+
+            # Create the exchange
+            activity.new_exchange(**exchange_data).save()
+            activity.save()
+
+            logger.info(f"Added exchange to activity ({database}, {code}): {input_activity.key}")
+
+            # Return updated activity detail
+            return self.get_activity_detail(database, code)
+
+        except Exception as e:
+            logger.error(f"Error adding exchange to ({database}, {code}): {e}")
+            raise
+
+    def delete_exchange(
+        self,
+        database: str,
+        code: str,
+        input_database: str,
+        input_code: str
+    ) -> Dict:
+        """Delete an exchange from an activity."""
+        try:
+            activity = bd.get_activity((database, code))
+            target_key = (input_database, input_code)
+
+            # Find and delete the exchange
+            deleted = False
+            for exc in activity.exchanges():
+                if exc.input.key == target_key:
+                    exc.delete()
+                    deleted = True
+                    break
+
+            if not deleted:
+                raise ValueError(f"Exchange with input {target_key} not found")
+
+            activity.save()
+
+            # Count remaining exchanges
+            exchanges_remaining = len(list(activity.exchanges()))
+
+            logger.info(f"Deleted exchange from activity ({database}, {code}): {target_key}")
+
+            return {
+                "success": True,
+                "message": f"Exchange deleted successfully",
+                "exchanges_remaining": exchanges_remaining
+            }
+
+        except Exception as e:
+            logger.error(f"Error deleting exchange from ({database}, {code}): {e}")
+            raise
+
+    def update_exchange(
+        self,
+        database: str,
+        code: str,
+        input_database: str,
+        input_code: str,
+        amount: Optional[float] = None,
+        formula: Optional[str] = None,
+        uncertainty_type: Optional[int] = None
+    ) -> Dict:
+        """Update an existing exchange."""
+        try:
+            activity = bd.get_activity((database, code))
+            target_key = (input_database, input_code)
+
+            # Find and update the exchange
+            updated = False
+            for exc in activity.exchanges():
+                if exc.input.key == target_key:
+                    if amount is not None:
+                        exc["amount"] = amount
+                    if formula is not None:
+                        exc["formula"] = formula
+                    if uncertainty_type is not None:
+                        exc["uncertainty type"] = uncertainty_type
+                    exc.save()
+                    updated = True
+                    break
+
+            if not updated:
+                raise ValueError(f"Exchange with input {target_key} not found")
+
+            activity.save()
+
+            logger.info(f"Updated exchange in activity ({database}, {code}): {target_key}")
+
+            # Return updated activity detail
+            return self.get_activity_detail(database, code)
+
+        except Exception as e:
+            logger.error(f"Error updating exchange in ({database}, {code}): {e}")
+            raise
+
+    def search_activities_for_exchange(
+        self,
+        search_term: str,
+        limit: int = 50
+    ) -> List[Dict]:
+        """Search activities across all databases for adding as exchanges."""
+        try:
+            results = []
+            count = 0
+
+            # Search across all databases in current project
+            for db_name in bd.databases:
+                if count >= limit:
+                    break
+
+                try:
+                    db = bd.Database(db_name)
+                    for activity in db:
+                        if count >= limit:
+                            break
+
+                        name = activity.get("name", "").lower()
+                        code = activity.get("code", "").lower()
+
+                        if search_term.lower() in name or search_term.lower() in code:
+                            results.append({
+                                "key": activity.key,
+                                "name": activity.get("name", ""),
+                                "code": activity.get("code", ""),
+                                "unit": activity.get("unit", ""),
+                                "location": activity.get("location", ""),
+                                "database": db_name
+                            })
+                            count += 1
+                except Exception as db_error:
+                    logger.error(f"Error searching database {db_name}: {db_error}")
+                    continue
+
+            return results
+
+        except Exception as e:
+            logger.error(f"Error searching activities: {e}")
+            raise
+
 
 # Global service instance for single-user mode
 brightway_service = BrightwayService()

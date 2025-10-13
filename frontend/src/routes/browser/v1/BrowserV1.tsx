@@ -117,6 +117,7 @@ export function BrowserV1() {
         activity={selectedActivity}
         isOpen={!!selectedActivity}
         onClose={closeModal}
+        onActivityUpdate={setSelectedActivity}
       />
 
       {/* Loading Modal */}

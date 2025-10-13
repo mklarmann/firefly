@@ -128,3 +128,27 @@ export interface LCAResponse {
   results: LCAResults
   contributions: Contribution[]
 }
+
+// Exchange Management Types
+
+export interface ExchangeCreate {
+  input_database: string
+  input_code: string
+  amount: number
+  type: 'technosphere' | 'biosphere' | 'production'
+  unit?: string
+  formula?: string
+  uncertainty_type?: number
+}
+
+export interface ExchangeUpdate {
+  amount?: number
+  formula?: string
+  uncertainty_type?: number
+}
+
+export interface ExchangeDeleteResponse {
+  success: boolean
+  message: string
+  exchanges_remaining: number
+}
