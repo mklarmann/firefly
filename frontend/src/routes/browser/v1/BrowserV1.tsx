@@ -10,6 +10,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { useAppStore } from '@/stores/appStore'
+import { useSearch } from '@/contexts/SearchContext'
 import { api } from '@/services/api'
 import type { Activity, ActivityDetail } from '@/types/api'
 import { DatabasesPanel } from '@/components/DatabasesPanel'
@@ -17,10 +18,10 @@ import { ActivitiesPanel } from '@/components/ActivitiesPanel'
 import { ActivityDetailSheet } from '@/components/ActivityDetailSheet'
 
 export function BrowserV1() {
-  const { projects, currentProject, databases, fetchProjects, switchProject, isLoading, error } = useAppStore()
+  const { currentProject, databases, fetchProjects, isLoading, error } = useAppStore()
+  const { searchQuery } = useSearch()
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
   const [allActivities, setAllActivities] = useState<Activity[]>([])
-  const [search, setSearch] = useState('')
   const [loadingActivities, setLoadingActivities] = useState(false)
 
   // Activity detail modal state
@@ -39,7 +40,6 @@ export function BrowserV1() {
     try {
       const result = await api.getActivities(selectedDatabase, 0, 10000)
       setAllActivities(result.activities)
-      setSearch('')
     } catch (err) {
       console.error('Failed to load activities:', err)
     } finally {
@@ -105,7 +105,7 @@ export function BrowserV1() {
           <ActivitiesPanel
             activities={allActivities}
             selectedDatabase={selectedDatabase}
-            searchQuery={search}
+            searchQuery={searchQuery}
             isLoading={loadingActivities}
             onActivityClick={handleActivityClick}
           />

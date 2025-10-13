@@ -9,8 +9,14 @@ import {
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { useSidebar } from '@/components/ui/sidebar'
+import { SearchForm } from '@/components/SearchForm'
 
-export function SiteHeader() {
+interface SiteHeaderProps {
+  searchQuery?: string
+  onSearchChange?: (query: string) => void
+}
+
+export function SiteHeader({ searchQuery, onSearchChange }: SiteHeaderProps) {
   const { toggleSidebar } = useSidebar()
   const location = useLocation()
 
@@ -39,6 +45,13 @@ export function SiteHeader() {
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
+        {onSearchChange && (
+          <SearchForm
+            className="ml-auto"
+            value={searchQuery}
+            onValueChange={onSearchChange}
+          />
+        )}
       </div>
     </header>
   )

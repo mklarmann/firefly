@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/collapsible'
 import { SiteHeader } from '@/components/SiteHeader'
 import { useAppStore } from '@/stores/appStore'
+import { SearchProvider, useSearch } from '@/contexts/SearchContext'
 
 export function MainLayout() {
   const location = useLocation()
@@ -45,7 +46,28 @@ export function MainLayout() {
   }
 
   return (
-    <SidebarProvider>
+    <SearchProvider>
+      <MainLayoutContent
+        projects={projects}
+        currentProject={currentProject}
+        handleProjectSwitch={handleProjectSwitch}
+      />
+    </SearchProvider>
+  )
+}
+
+interface MainLayoutContentProps {
+  projects: any[]
+  currentProject: any
+  handleProjectSwitch: (projectName: string) => Promise<void>
+}
+
+function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: MainLayoutContentProps) {
+  const location = useLocation()
+  const { searchQuery, setSearchQuery } = useSearch()
+
+  return (
+    <SidebarProvider className="flex h-full w-full">
       <Sidebar
         className="top-[--header-height] !h-[calc(100svh-var(--header-height))]"
         collapsible="icon"
@@ -93,8 +115,7 @@ export function MainLayout() {
                         <SidebarMenuSubItem key={project.name}>
                           <SidebarMenuSubButton
                             onClick={() => handleProjectSwitch(project.name)}
-                            isActive={project.is_current}
-                            tooltip={project.name}
+                            isActive={project.current}
                           >
                             <Folder className="h-4 w-4" />
                             <span className="truncate">{project.name}</span>
@@ -229,7 +250,7 @@ export function MainLayout() {
         </SidebarContent>
 
         <SidebarFooter>
-          <div className="px-4 py-2 text-xs text-muted-foreground space-y-1">
+          <div className="px-4 py-2 text-xs text-muted-foreground space-y-1 group-data-[collapsible=icon]:hidden">
             <div>Brightway Activity Browser</div>
             <div>{projects.length} project{projects.length !== 1 ? 's' : ''}</div>
             {currentProject && <div className="font-medium text-foreground">Current: {currentProject.name}</div>}
@@ -237,9 +258,9 @@ export function MainLayout() {
         </SidebarFooter>
       </Sidebar>
 
-      <div className="flex flex-1 flex-col">
-        <SiteHeader />
-        <main className="flex-1 overflow-auto">
+      <div className="flex flex-1 flex-col h-full">
+        <SiteHeader searchQuery={searchQuery} onSearchChange={setSearchQuery} />
+        <main className="flex-1 overflow-auto h-[calc(100%-var(--header-height))]">
           <div className="flex flex-col gap-4 p-4">
             <Outlet />
           </div>

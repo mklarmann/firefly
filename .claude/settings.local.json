@@ -40,7 +40,8 @@
       "Bash(UV_HTTP_TIMEOUT=120 uv sync:*)",
       "Bash(uv run:*)",
       "Read(//Users/mklarmann/workspace/eaternity-dashboard/**)",
-      "Bash(npm run build:*)"
+      "Bash(npm run build:*)",
+      "Bash(npx shadcn@latest:*)"
     ],
     "deny": [],
     "ask": []

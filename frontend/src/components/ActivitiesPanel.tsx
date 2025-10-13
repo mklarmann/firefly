@@ -52,9 +52,9 @@ export function ActivitiesPanel({
   const currentActivities = filteredActivities.slice(startIndex, endIndex)
 
   // Reset to page 1 when search changes
-  const handleSearchChange = () => {
-    setCurrentPage(1)
-  }
+  // useEffect(() => {
+  //   setCurrentPage(1)
+  // }, [searchQuery])
 
   // Pagination handlers
   const goToFirstPage = () => setCurrentPage(1)

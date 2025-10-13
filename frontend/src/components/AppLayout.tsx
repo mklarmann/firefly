@@ -60,7 +60,7 @@ export function AppLayout({
                     <SidebarMenuItem key={project.name}>
                       <SidebarMenuButton
                         onClick={() => onProjectSwitch(project.name)}
-                        isActive={project.is_current}
+                        isActive={project.current}
                         tooltip={project.name}
                       >
                         <Folder className="h-4 w-4" />
