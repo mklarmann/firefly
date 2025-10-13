@@ -47,7 +47,10 @@
       "Bash(do echo \"=== $comp ===\")",
       "Bash(done)",
       "Bash(python:*)",
-      "Bash(npm ci)"
+      "Bash(npm ci)",
+      "Bash(killall:*)",
+      "Bash(lsof:*)",
+      "Bash(xargs kill:*)"
     ],
     "deny": [],
     "ask": []
