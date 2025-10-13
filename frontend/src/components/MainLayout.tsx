@@ -84,8 +84,8 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
   return (
     <SidebarProvider>
       <div className="flex min-h-screen w-full flex-col">
-        <div className="flex flex-1">
-          <Sidebar collapsible="icon">
+        <div className="flex flex-1 overflow-hidden">
+          <Sidebar>
             <SidebarHeader>
               <SidebarMenu>
                 <SidebarMenuItem>
