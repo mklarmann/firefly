@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/collapsible'
 import { SiteHeader } from '@/components/SiteHeader'
 import { useAppStore } from '@/stores/appStore'
+import { SearchProvider } from '@/contexts/SearchContext'
 
 export function MainLayout() {
   const location = useLocation()
@@ -45,11 +46,12 @@ export function MainLayout() {
   }
 
   return (
-    <SidebarProvider>
-      <Sidebar
-        className="top-[--header-height] !h-[calc(100svh-var(--header-height))]"
-        collapsible="icon"
-      >
+    <SearchProvider>
+      <SidebarProvider>
+        <Sidebar
+          className="top-[--header-height] !h-[calc(100svh-var(--header-height))]"
+          collapsible="icon"
+        >
         <SidebarHeader>
           <SidebarMenu>
             <SidebarMenuItem>
@@ -257,5 +259,6 @@ export function MainLayout() {
         </main>
       </div>
     </SidebarProvider>
+    </SearchProvider>
   )
 }
