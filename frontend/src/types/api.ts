@@ -1,0 +1,77 @@
+/**
+ * TypeScript types matching backend Pydantic models
+ */
+
+export interface Project {
+  name: string
+  current: boolean
+  num_databases: number
+  databases: string[]
+}
+
+export interface Database {
+  name: string
+  num_activities: number
+  depends: string[]
+  backend: string
+}
+
+export interface Activity {
+  key: [string, string]  // [database, code]
+  name: string
+  code: string
+  unit: string
+  location: string
+  database: string
+}
+
+export interface PaginationMeta {
+  offset: number
+  limit: number
+  total: number
+  has_more: boolean
+}
+
+export interface ActivityList {
+  activities: Activity[]
+  pagination: PaginationMeta
+}
+
+export interface Exchange {
+  amount: number
+  unit: string
+  input_key: [string, string] | null
+  input_name: string
+  input_database: string
+  input_location: string
+  formula: string
+  uncertainty_type: number
+}
+
+export interface ExchangesByType {
+  production: Exchange[]
+  technosphere: Exchange[]
+  biosphere: Exchange[]
+}
+
+export interface ActivityDetail {
+  key: [string, string]
+  name: string
+  code: string
+  unit: string
+  location: string
+  comment: string
+  database: string
+  exchanges: ExchangesByType
+  metadata: Record<string, string>
+}
+
+export interface ApiError {
+  detail: string
+}
+
+export interface ProjectSwitchResponse {
+  success: boolean
+  project: string
+  num_databases: number
+}
