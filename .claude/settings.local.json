@@ -46,7 +46,8 @@
       "Bash(for comp in avatar chart checkbox drawer dropdown-menu label select sonner table toggle-group toggle)",
       "Bash(do echo \"=== $comp ===\")",
       "Bash(done)",
-      "Bash(python:*)"
+      "Bash(python:*)",
+      "Bash(npm ci)"
     ],
     "deny": [],
     "ask": []
