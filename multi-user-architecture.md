@@ -21,20 +21,19 @@ bd.projects.current  # Returns "project_a" for EVERYONE
 bd.projects.set_current("project_b")  # Affects all users!
 ```
 
-## Solution Options Analysis
-
-### Option 1: Process Per User Session (Recommended)
+## Chosen Solution: Process Per User Session
 
 **Architecture**: Spawn dedicated Python worker processes for each active user session.
 
-#### Advantages
+### Why This Architecture?
+
 ✅ **Complete Isolation**: Each user gets their own brightway environment
-✅ **No Context Switching**: No expensive project switches
+✅ **No Context Switching**: No expensive project switches (2-5 seconds each)
 ✅ **Parallel Processing**: True concurrent access to different projects
 ✅ **Memory Isolation**: Crashes in one session don't affect others
 ✅ **Scalability**: Can distribute processes across multiple machines
 
-#### Implementation Details
+### Implementation Overview
 
 ```python
 # Main FastAPI app (coordinator)
@@ -64,44 +63,7 @@ class BrightwayWorker:
         return list(db)[offset:offset+limit]
 ```
 
-### Option 2: Process Pool with Project Affinity
-
-**Architecture**: Maintain a pool of processes, each dedicated to specific projects.
-
-#### Advantages
-✅ **Resource Efficiency**: Reuse processes across users
-✅ **Predictable Performance**: No spawn overhead during requests
-✅ **Project Caching**: Keep frequently used projects loaded
-
-#### Disadvantages
-❌ **Complex Scheduling**: Need to route users to correct processes
-❌ **Limited Concurrency**: Multiple users on same project still conflict
-❌ **Memory Overhead**: Keep all active projects in memory
-
-### Option 3: Docker Containers Per Session
-
-**Architecture**: Spawn Docker containers for each user session.
-
-#### Advantages
-✅ **Complete Isolation**: OS-level isolation
-✅ **Resource Limits**: Control memory/CPU per user
-✅ **Security**: Strong isolation between users
-
-#### Disadvantages
-❌ **High Overhead**: Container startup time (5-10 seconds)
-❌ **Resource Usage**: Higher memory footprint
-❌ **Complexity**: Container orchestration complexity
-
-### Option 4: Async Queue with Single Process (Not Recommended)
-
-**Architecture**: Queue operations and process sequentially.
-
-#### Disadvantages
-❌ **No True Concurrency**: Users wait for each other
-❌ **Project Switch Overhead**: Still need to switch between projects
-❌ **Poor UX**: Slow response times under load
-
-## Recommended Architecture: Process Per Session
+## Architecture Details
 
 ### High-Level Design
 
