@@ -18,18 +18,7 @@ variables:
   NPM_CONFIG_CACHE: "$CI_PROJECT_DIR/.cache/npm"
 
 # Cache dependencies between jobs
-cache:
-  key:
-    files:
-      - backend/pyproject.toml
-      - backend/uv.lock
-      - frontend/package-lock.json
-  paths:
-    - .cache/pip
-    - .cache/uv
-    - .cache/npm
-    - backend/.venv
-    - frontend/node_modules
+# Note: Each job defines its own cache to work around GitLab's 2-file limit per cache key
 
 # ============================================================================
 # BACKEND JOBS
@@ -61,7 +50,10 @@ backend:setup:
       - backend/.venv
     expire_in: 1 hour
   cache:
-    key: backend-${CI_COMMIT_REF_SLUG}
+    key:
+      files:
+        - backend/pyproject.toml
+        - backend/uv.lock
     paths:
       - .cache/pip
       - .cache/uv
@@ -149,7 +141,10 @@ frontend:setup:
       - frontend/node_modules
     expire_in: 1 hour
   cache:
-    key: frontend-${CI_COMMIT_REF_SLUG}
+    key:
+      files:
+        - frontend/package.json
+        - frontend/package-lock.json
     paths:
       - .cache/npm
       - frontend/node_modules
