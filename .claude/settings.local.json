@@ -27,7 +27,8 @@
       "Bash(git commit:*)",
       "Bash(npx playwright:*)",
       "Bash(git push:*)",
-      "WebFetch(domain:docs.brightway.dev)"
+      "WebFetch(domain:docs.brightway.dev)",
+      "Bash(git stash push:*)"
     ],
     "deny": [],
     "ask": []
