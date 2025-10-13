@@ -24,7 +24,8 @@
       "Bash(curl:*)",
       "Bash(cat:*)",
       "Bash(npm run dev)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(npx playwright:*)"
     ],
     "deny": [],
     "ask": []

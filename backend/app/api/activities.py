@@ -12,7 +12,7 @@ router = APIRouter(prefix="/activities", tags=["activities"])
 async def list_activities(
     database_name: str,
     offset: int = Query(0, ge=0, description="Pagination offset"),
-    limit: int = Query(100, ge=1, le=1000, description="Items per page"),
+    limit: int = Query(100, ge=1, le=50000, description="Items per page"),
     search: Optional[str] = Query(None, description="Search term for name/code")
 ):
     """List activities in database with pagination and search."""

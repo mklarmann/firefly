@@ -75,7 +75,7 @@ python app/main.py
   - [x] Databases grid (clickable to select)
   - [x] Activities table with search
 - [x] README and configuration (.env.example, .gitignore)
-- [ ] E2E tests with Playwright (Phase 1.5)
+- [x] E2E tests with Playwright (Phase 1.5)
 
 ### Docker Compose - TODO
 - [ ] Backend Dockerfile
@@ -86,7 +86,7 @@ python app/main.py
 
 ## 📊 Test Coverage
 
-### Integration Tests ✅
+### Backend Integration Tests ✅
 11 tests covering:
 - ✅ Database listing
 - ✅ Activity pagination (offset, limit, has_more)
@@ -96,6 +96,23 @@ python app/main.py
 
 **All tests pass against the minimal test project!**
 
+### Frontend E2E Tests ✅
+18 Playwright tests covering:
+- ✅ Project display and current project indicator
+- ✅ Project switching functionality
+- ✅ Database listing and selection
+- ✅ Activities table display with metadata
+- ✅ Fuzzy search with partial matching
+- ✅ Search clearing and filtering
+- ✅ Pagination controls and navigation
+- ✅ Activity detail modal opening and closing
+- ✅ Exchange display (production, technosphere, biosphere)
+- ✅ State management between database switches
+- ✅ Loading states and error handling
+- ✅ Responsive design testing
+
+**Run tests with: `npm run test:e2e` (headless) or `npm run test:e2e:ui` (interactive)**
+
 ## 🎯 Next Steps
 
 ### Immediate (Ready to test!)
@@ -103,12 +120,13 @@ python app/main.py
 2. **Verify integration** - Check that data flows from Brightway → API → UI
 3. **Manual testing** - Click through UI, test search, verify data
 
-### Short-term (Phase 1.5 - Testing & Polish)
-1. Add Playwright E2E tests
-2. Create Docker Compose setup
-3. Add activity detail modal
-4. Implement project switching UI
-5. Add pagination controls to activities table
+### Short-term (Phase 1.5 - Testing & Polish) ✅
+1. ✅ Add Playwright E2E tests (18 comprehensive tests)
+2. ✅ Add activity detail modal with exchanges
+3. ✅ Implement project switching UI
+4. ✅ Add pagination controls to activities table
+5. ✅ Implement fuzzy search with Fuse.js
+6. [ ] Create Docker Compose setup
 
 ### Medium-term (Phase 2)
 1. Multi-user architecture (process manager)
@@ -193,13 +211,15 @@ web-activity-browser/
 
 ## 🎉 What's Working
 
-1. ✅ **Backend API** - All endpoints functional
+1. ✅ **Backend API** - All endpoints functional with increased limits
 2. ✅ **Brightway Integration** - Reading projects, databases, activities
-3. ✅ **Pagination** - Efficient handling of large datasets
-4. ✅ **Search** - Case-insensitive search on name/code
-5. ✅ **Exchange Details** - Grouped by type (production, technosphere, biosphere)
-6. ✅ **Test Infrastructure** - Reproducible, fast tests
-7. ✅ **Documentation** - README, API docs (OpenAPI), code comments
+3. ✅ **Pagination** - Client-side pagination with full controls
+4. ✅ **Fuzzy Search** - Intelligent search with Fuse.js (typo tolerance, partial matching)
+5. ✅ **Project Switching** - Click to switch between projects with state preservation
+6. ✅ **Activity Detail Modal** - Rich exchange display with color coding
+7. ✅ **Exchange Details** - Grouped by type (production, technosphere, biosphere)
+8. ✅ **Test Infrastructure** - Backend + Frontend E2E tests
+9. ✅ **Documentation** - README, API docs (OpenAPI), code comments
 
 ## 📈 Metrics
 
@@ -237,16 +257,18 @@ Visit http://localhost:5173 to browse Brightway projects, databases, and activit
 
 ### Features Available Now
 1. ✅ Browse all Brightway projects
-2. ✅ View current project indicator
-3. ✅ List all databases in current project
-4. ✅ Select a database to view activities
-5. ✅ Browse activities with pagination (50 per page)
-6. ✅ Search activities by name or code (case-insensitive)
-7. ✅ View activity details (name, code, location, unit)
+2. ✅ Switch between projects with one click
+3. ✅ View current project indicator
+4. ✅ List all databases in current project
+5. ✅ Select a database to view activities
+6. ✅ Browse activities with pagination (50 per page, full navigation)
+7. ✅ Fuzzy search activities (typo-tolerant, partial matching)
+8. ✅ Click activities to view detailed information
+9. ✅ View activity exchanges grouped by type (color-coded)
+10. ✅ Run comprehensive E2E tests
 
-### Coming Soon (Phase 1.5)
-- Activity detail modal with exchanges
-- Project switching UI
-- Pagination controls
-- E2E tests with Playwright
+### Coming Soon (Phase 2)
 - Docker Compose deployment
+- Multi-user architecture
+- JWT authentication
+- Background calculation workers
