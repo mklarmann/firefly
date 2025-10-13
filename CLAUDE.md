@@ -68,28 +68,31 @@ Frontend (React/Vite) ←→ FastAPI Coordinator ←→ Brightway Worker Process
 ### Backend
 
 ```bash
-# Setup
+# Setup (using uv - fast Python package manager)
 cd backend
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-pip install -r requirements.txt
+uv sync  # Creates .venv and installs all dependencies from pyproject.toml
 
 # Run development server
-# IMPORTANT: Always use uvicorn, NOT `python app/main.py`
-# Running directly with python will fail with "ModuleNotFoundError: No module named 'app'"
-# because the app package requires the parent directory to be in PYTHONPATH
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+# IMPORTANT: Use 'uv run' to automatically use the virtual environment
+# Or activate .venv manually with: source .venv/bin/activate
+uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 # Run tests
-pytest tests/unit/ -v --cov=app                    # Unit tests
-pytest tests/integration/ -v                       # Integration tests
-pytest tests/integration/test_projects.py::test_name  # Single test
-pytest -k "process_manager" -v                     # Tests matching pattern
+uv run pytest tests/unit/ -v --cov=app            # Unit tests
+uv run pytest tests/integration/ -v               # Integration tests
+uv run pytest tests/integration/test_projects.py::test_name  # Single test
+uv run pytest -k "process_manager" -v             # Tests matching pattern
 
 # Lint and format
-black app/                                         # Format
-flake8 app/                                       # Lint
-mypy app/                                         # Type check
+uv run black app/                                 # Format
+uv run flake8 app/                                # Lint
+uv run mypy app/                                  # Type check
+
+# Dependency management
+uv add package-name                               # Add dependency
+uv add --dev package-name                         # Add dev dependency
+uv remove package-name                            # Remove dependency
+uv sync --upgrade                                 # Update all dependencies
 ```
 
 ### Frontend
@@ -99,8 +102,8 @@ mypy app/                                         # Type check
 cd frontend
 
 # IMPORTANT: Use the correct Node.js version
-# The project requires Node.js 22.12+ (specified in .nvmrc and package.json engines)
-nvm use  # This reads .nvmrc and switches to Node 22.12.0
+# The project requires Node.js 24.10+ (specified in .nvmrc and package.json engines)
+nvm use  # This reads .nvmrc and switches to Node 24.10.0
 
 npm install
 
