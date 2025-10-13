@@ -15,6 +15,7 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarHeader,
+  SidebarInset,
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
@@ -293,7 +294,7 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                 />
               </div>
             </header>
-            <div className="h-full">
+            <div className="h-[calc(100dvh-56px)] overflow-y-auto p-4 md:px-8">
               <Outlet />
             </div>
           </main>
