@@ -31,6 +31,9 @@ backend:setup:
     - echo "Setting up backend with Python ${PYTHON_VERSION}"
     - python --version
 
+    # Install build dependencies for numpy and other compiled packages
+    - apt-get update && apt-get install -y --no-install-recommends gcc g++ gfortran libopenblas-dev
+
     # Install uv package manager
     - pip install uv
     - uv --version
