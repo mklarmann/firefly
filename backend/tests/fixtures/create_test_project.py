@@ -138,10 +138,14 @@ def create_minimal_test_project(force_recreate: bool = False) -> None:
         },
     })
 
-    # Store metadata
-    bd.projects.current.update({
-        "test_data_version": TEST_DATA_VERSION
-    })
+    # Store metadata (skip if API doesn't support it in newer bw2data)
+    try:
+        bd.projects.current.update({
+            "test_data_version": TEST_DATA_VERSION
+        })
+    except AttributeError:
+        # Newer bw2data versions where current is a string, not a dict-like object
+        pass
 
     # Verify creation
     databases = list(bd.databases)
@@ -213,10 +217,15 @@ def get_test_project_info() -> dict:
 
     bd.projects.set_current(TEST_PROJECT_NAME)
 
+    try:
+        version = bd.projects.current.get("test_data_version", "unknown")
+    except AttributeError:
+        version = TEST_DATA_VERSION
+
     return {
         "exists": True,
         "name": TEST_PROJECT_NAME,
-        "version": bd.projects.current.get("test_data_version", "unknown"),
+        "version": version,
         "databases": list(bd.databases),
         "total_activities": sum(len(bd.Database(db)) for db in bd.databases),
     }
