@@ -97,6 +97,11 @@ mypy app/                                         # Type check
 ```bash
 # Setup
 cd frontend
+
+# IMPORTANT: Use the correct Node.js version
+# The project requires Node.js 22.12+ (specified in .nvmrc and package.json engines)
+nvm use  # This reads .nvmrc and switches to Node 22.12.0
+
 npm install
 
 # Development

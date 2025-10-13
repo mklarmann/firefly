@@ -5,8 +5,9 @@ Get the application running in 5 minutes!
 ## Prerequisites
 
 - **Python 3.9+** with pip
-- **Node.js 18+** with npm
+- **Node.js 22.12+** with npm (use nvm for version management)
 - **Git** (for cloning if not already done)
+- **nvm** (Node Version Manager) - recommended for managing Node versions
 
 ## Step 1: Backend Setup (2 minutes)
 
@@ -25,7 +26,8 @@ pip install -r requirements.txt
 python tests/fixtures/create_test_project.py
 
 # Start the backend server
-python app/main.py
+# IMPORTANT: Use uvicorn, not `python app/main.py`
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 The backend API will be available at **http://localhost:8000**
@@ -39,6 +41,9 @@ Keep this terminal running and open a new one for the frontend.
 ```bash
 # Navigate to frontend directory (from project root)
 cd frontend
+
+# Use the correct Node.js version (nvm will read .nvmrc)
+nvm use
 
 # Install dependencies
 npm install
@@ -77,7 +82,7 @@ You should see:
 
 **"Project test_web_browser already exists"**
 - This is fine! The test project is already created
-- Just start the server with `python app/main.py`
+- Just start the server with `uvicorn app.main:app --reload --host 0.0.0.0 --port 8000`
 
 **Port 8000 already in use**
 - Stop any other process using port 8000
@@ -96,6 +101,12 @@ You should see:
 **npm install fails**
 - Try clearing npm cache: `npm cache clean --force`
 - Delete `node_modules` and try again: `rm -rf node_modules && npm install`
+
+**Node.js version warnings**
+- Make sure you have Node.js 22.12+ installed
+- Use nvm to install the correct version: `nvm install 22.12`
+- The project includes `.nvmrc` file that locks the Node version
+- Run `nvm use` in the frontend directory to automatically switch
 
 ## What's Next?
 
@@ -131,7 +142,7 @@ web-activity-browser/
 ## Stopping the Application
 
 1. **Frontend**: Press `Ctrl+C` in the terminal running `npm run dev`
-2. **Backend**: Press `Ctrl+C` in the terminal running `python app/main.py`
+2. **Backend**: Press `Ctrl+C` in the terminal running `uvicorn`
 3. **Deactivate virtualenv**: Run `deactivate` in the backend terminal
 
 ---
