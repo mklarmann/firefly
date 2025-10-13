@@ -23,6 +23,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   SidebarProvider,
+  SidebarRail,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
 import {
@@ -84,7 +85,7 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
     <SidebarProvider>
       <div className="flex min-h-screen w-full flex-col">
         <div className="flex flex-1 overflow-hidden">
-          <Sidebar collapsible="icon">
+          <Sidebar>
             <SidebarHeader>
               <SidebarMenu>
                 <SidebarMenuItem>
@@ -270,6 +271,7 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                 {currentProject && <div className="font-medium text-foreground">Current: {currentProject.name}</div>}
               </div>
             </SidebarFooter>
+            <SidebarRail />
           </Sidebar>
 
           <main className="flex-1 overflow-y-auto">
