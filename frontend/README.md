@@ -6,17 +6,24 @@ React + TypeScript + Vite frontend for browsing Brightway LCA activities.
 
 - **React 19** - UI framework
 - **TypeScript** - Type safety
-- **Vite** - Build tool and dev server
-- **Tailwind CSS** - Utility-first CSS framework
-- **Zustand** - State management
+- **Vite 7** - Build tool and dev server
+- **Tailwind CSS 4** - Utility-first CSS framework
+- **Zustand 5** - State management
 - **Axios** - HTTP client
+- **Fuse.js** - Fuzzy search
+- **Playwright** - E2E testing
+
+## Prerequisites
+
+- **Node.js 18 or later** (Node.js 20 LTS recommended)
+  - Check version: `node --version`
+  - Download: https://nodejs.org/
+- **npm** (comes with Node.js)
+  - Check version: `npm --version`
+- **Backend API** running on http://localhost:8000
+  - See `backend/README.md` for setup instructions
 
 ## Quick Start
-
-### Prerequisites
-
-- Node.js 18+ and npm/yarn/pnpm
-- Backend API running on http://localhost:8000 (see backend/README.md)
 
 ### Installation
 
@@ -47,8 +54,8 @@ VITE_API_URL=http://localhost:8000
 # Start dev server with hot reload
 npm run dev
 
-# Type check
-npm run type-check
+# Type check (TypeScript compilation)
+tsc -b
 
 # Lint
 npm run lint
@@ -59,6 +66,31 @@ npm run build
 # Preview production build
 npm run preview
 ```
+
+## Testing
+
+### E2E Tests with Playwright
+
+```bash
+# First time only: Install Playwright browsers
+npx playwright install
+
+# Run E2E tests (headless mode)
+npm run test:e2e
+
+# Run with interactive UI (recommended for development)
+npm run test:e2e:ui
+
+# Run with visible browsers
+npm run test:e2e:headed
+
+# View last test report
+npm run test:e2e:report
+```
+
+**Note:** Backend must be running on port 8000 for E2E tests to work.
+
+See `e2e/README.md` for detailed testing documentation.
 
 ## Project Structure
 
@@ -81,20 +113,25 @@ src/
 
 ## Features
 
-### Current (Phase 1 - Single User MVP)
+### Implemented (Phase 1.5)
 
-- Browse Brightway projects
-- View databases in current project
-- List activities with pagination and search
-- Display activity details (name, code, location, unit)
+- ✅ Browse and switch between Brightway projects
+- ✅ View databases in current project
+- ✅ List activities with client-side pagination (50 per page)
+- ✅ Fuzzy search with typo tolerance (Fuse.js)
+- ✅ Activity detail modal with color-coded exchanges
+- ✅ Full pagination controls (First, Previous, Next, Last)
+- ✅ Responsive design
+- ✅ Real-time search filtering
+- ✅ Exchange grouping (Production, Technosphere, Biosphere)
 
 ### Planned (Phase 2 - Multi-User)
 
-- User authentication
-- Project switching UI
-- Activity detail modal with exchanges
+- User authentication and JWT tokens
 - Advanced filtering and sorting
 - Export functionality
+- Calculation/LCA computation
+- Background workers for long-running tasks
 
 ## API Integration
 

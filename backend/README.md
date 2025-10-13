@@ -2,14 +2,29 @@
 
 FastAPI backend for Brightway LCA web interface.
 
+## Prerequisites
+
+- **Python 3.10 or later** (Python 3.13 recommended)
+  - Check version: `python3 --version` or `python --version`
+  - Download: https://www.python.org/downloads/
+- **pip** (usually included with Python)
+- **Virtual environment support** (included in Python 3.3+)
+
 ## Quick Start
 
 ### 1. Create Virtual Environment
 
 ```bash
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+# Use python3 on macOS/Linux, python on Windows
+python3 -m venv venv
+
+# Activate the virtual environment
+source venv/bin/activate  # On macOS/Linux
+venv\Scripts\activate.bat  # On Windows (Command Prompt)
+venv\Scripts\Activate.ps1  # On Windows (PowerShell)
 ```
+
+You should see `(venv)` in your terminal prompt when activated.
 
 ### 2. Install Dependencies
 
