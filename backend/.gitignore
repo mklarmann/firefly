@@ -8,6 +8,12 @@ venv/
 env/
 ENV/
 .venv
+.venv/
+
+# uv
+# Note: uv.lock should be committed to git for reproducible builds
+# Only .uv/ cache directory is ignored
+.uv/
 
 # Testing
 .pytest_cache/

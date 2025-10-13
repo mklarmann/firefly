@@ -7,35 +7,42 @@ FastAPI backend for Brightway LCA web interface.
 - **Python 3.10 or later** (Python 3.13 recommended)
   - Check version: `python3 --version` or `python --version`
   - Download: https://www.python.org/downloads/
-- **pip** (usually included with Python)
-- **Virtual environment support** (included in Python 3.3+)
+- **uv** - Fast Python package installer and environment manager
+  - Install: `curl -LsSf https://astral.sh/uv/install.sh | sh` (macOS/Linux)
+  - Install: `powershell -c "irm https://astral.sh/uv/install.ps1 | iex"` (Windows)
+  - Or via pip: `pip install uv`
+  - Docs: https://docs.astral.sh/uv/
 
 ## Quick Start
 
-### 1. Create Virtual Environment
+### 1. Install Dependencies with uv
 
 ```bash
-# Use python3 on macOS/Linux, python on Windows
-python3 -m venv venv
-
-# Activate the virtual environment
-source venv/bin/activate  # On macOS/Linux
-venv\Scripts\activate.bat  # On Windows (Command Prompt)
-venv\Scripts\Activate.ps1  # On Windows (PowerShell)
+# uv automatically creates a virtual environment and installs dependencies
+# from pyproject.toml
+uv sync
 ```
 
-You should see `(venv)` in your terminal prompt when activated.
+This will:
+- Read `.python-version` and use Python 3.13
+- Create a `.venv` virtual environment
+- Install all dependencies from `pyproject.toml`
+- Generate/update `uv.lock` for reproducible installs
 
-### 2. Install Dependencies
+### 2. Activate Virtual Environment (Optional)
+
+uv commands automatically use the virtual environment, but you can activate it manually:
 
 ```bash
-pip install -r requirements.txt
+source .venv/bin/activate  # On macOS/Linux
+.venv\Scripts\activate.bat  # On Windows (Command Prompt)
+.venv\Scripts\Activate.ps1  # On Windows (PowerShell)
 ```
 
 ### 3. Create Test Project
 
 ```bash
-python tests/fixtures/create_test_project.py
+uv run python tests/fixtures/create_test_project.py
 ```
 
 This creates a minimal Brightway project called `test_web_browser` with:
@@ -46,12 +53,11 @@ This creates a minimal Brightway project called `test_web_browser` with:
 ### 4. Run Development Server
 
 ```bash
-python app/main.py
-```
+# Using uv run (recommended - automatically uses virtual environment)
+uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
-Or using uvicorn directly:
-
-```bash
+# Or activate the environment first, then run directly
+source .venv/bin/activate
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
@@ -87,17 +93,20 @@ curl http://localhost:8000/api/v1/activities/test_energy/electricity_coal
 ## Running Tests
 
 ```bash
-# Install test dependencies (if not already installed)
-pip install pytest pytest-asyncio pytest-cov httpx
-
-# Run all tests
-pytest tests/ -v
+# Run all tests (uv automatically uses dev dependencies)
+uv run pytest tests/ -v
 
 # Run with coverage
-pytest tests/ -v --cov=app --cov-report=html
+uv run pytest tests/ -v --cov=app --cov-report=html
 
 # Run specific test
-pytest tests/integration/test_brightway_service.py::test_get_databases -v
+uv run pytest tests/integration/test_brightway_service.py::test_get_databases -v
+
+# Run unit tests only
+uv run pytest tests/unit/ -v --cov=app
+
+# Run integration tests only
+uv run pytest tests/integration/ -v
 ```
 
 ## Project Structure
@@ -152,13 +161,53 @@ API_V1_STR=/api/v1
 
 ## Development
 
+### Code Quality
+
 ```bash
 # Format code
-black app/
+uv run black app/
 
 # Lint
-flake8 app/
+uv run flake8 app/
 
 # Type check
-mypy app/
+uv run mypy app/
 ```
+
+### Managing Dependencies
+
+```bash
+# Add a new dependency
+uv add package-name
+
+# Add a dev dependency
+uv add --dev package-name
+
+# Update all dependencies
+uv sync --upgrade
+
+# Remove a dependency
+uv remove package-name
+
+# Show installed packages
+uv pip list
+
+# Export requirements.txt (for compatibility)
+uv pip freeze > requirements.txt
+```
+
+### Switching from pip/venv to uv
+
+If you have an existing `venv/` directory:
+
+```bash
+# Remove old virtual environment
+rm -rf venv/
+
+# Create new environment with uv
+uv sync
+
+# uv will create .venv/ and install from pyproject.toml
+```
+
+The `requirements.txt` file is kept for reference but is no longer used. All dependencies are now managed in `pyproject.toml`.
