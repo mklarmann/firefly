@@ -17,6 +17,8 @@ The Web Activity Browser provides an intuitive interface for exploring Brightway
 - 💾 **Database Explorer** - View all databases in your current project
 - 🔍 **Fuzzy Search** - Find activities with typo-tolerant search
 - 📊 **Activity Details** - View comprehensive activity information and exchanges
+- 🧮 **LCA Calculations** - Calculate environmental impacts with LCIA methods (IPCC, ReCiPe, etc.)
+- 📈 **Contribution Analysis** - Identify top contributing activities to total impact
 - 🎨 **Modern UI** - Clean, responsive design with Tailwind CSS
 - ⚡ **Fast Performance** - Client-side pagination and filtering
 - 🧪 **Well Tested** - 29 automated tests (11 backend + 18 E2E)
@@ -99,6 +101,9 @@ Visit **http://localhost:5174** to use the application!
 - `GET /api/v1/databases/` - List databases in current project
 - `GET /api/v1/activities/database/{name}` - List activities (with pagination & search)
 - `GET /api/v1/activities/{database}/{code}` - Get activity details
+- `GET /api/v1/calculations/methods` - List available LCIA methods
+- `POST /api/v1/calculations/lca` - Calculate environmental impacts
+- `GET /api/v1/calculations/activities/{db}/{code}/exchanges-summary` - Get exchange summary
 
 ### Frontend (React + TypeScript)
 
@@ -134,6 +139,7 @@ The three-column layout shows projects, databases, and activities:
 - **Project Switching**: Click any project to switch - databases and activities update automatically
 - **Fuzzy Search**: Type "electrcity" (typo) and still find "electricity" activities
 - **Activity Modal**: Click any activity to see detailed exchanges grouped by type
+- **LCA Calculations**: Open activity details → Click "Calculate LCA" → Select method → View impact scores and top contributors
 - **Pagination**: Navigate large datasets with First/Previous/Next/Last controls
 
 ## Technology Stack
@@ -213,7 +219,7 @@ web-activity-browser/
 └── README.md              # This file
 ```
 
-## Current Status (Phase 1.5 Complete) ✅
+## Current Status (Phase 3.1 Complete) ✅
 
 ✅ **Completed Features:**
 - Single-user MVP with full CRUD operations
@@ -222,16 +228,21 @@ web-activity-browser/
 - Activity browsing with pagination (up to 50,000 items)
 - Fuzzy search with Fuse.js
 - Activity detail modal with color-coded exchanges
+- **LCA Calculations** - Full Life Cycle Impact Assessment
+  - Select functional unit (activity + amount)
+  - Choose from available LCIA methods (IPCC 2021, ReCiPe, etc.)
+  - Calculate environmental impacts with bw2calc
+  - View total impact scores with scientific notation
+  - Analyze top 10 contributing activities with percentages
 - Comprehensive test coverage (29 tests)
 - **Docker Compose deployment** (development + production)
 - Production-ready documentation
 
-📋 **Next Phase (Phase 2 - Multi-User):**
-- JWT authentication
-- User session management
-- Background workers for calculations
-- Redis for session storage
-- Process isolation per user
+📋 **Next Phase (Phase 3.2 - Results Visualization):**
+- Bar and pie charts for contribution analysis
+- Export results to CSV/Excel
+- Comparison views for multiple calculations
+- Save calculation configurations
 
 See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for detailed roadmap.
 
@@ -334,6 +345,8 @@ See [QUICKSTART.md](QUICKSTART.md) for comprehensive troubleshooting.
 - Browse and explore existing Brightway databases
 - Search for specific activities across projects
 - View activity exchanges and relationships
+- **Calculate environmental impacts with multiple LCIA methods**
+- **Identify environmental hotspots through contribution analysis**
 - Compare data across different databases
 
 ### For Developers
@@ -344,6 +357,8 @@ See [QUICKSTART.md](QUICKSTART.md) for comprehensive troubleshooting.
 
 ### For Researchers
 - Quickly navigate large LCA databases
+- **Perform Life Cycle Impact Assessments with standardized methods**
+- **Analyze contribution of activities to total environmental impact**
 - Export and analyze activity data
 - Integrate with other research tools
 - Build custom workflows
@@ -393,19 +408,31 @@ Built with:
 - Fuzzy search
 - Activity modal with exchanges
 - Comprehensive E2E tests
+- Docker deployment
 
-**Phase 2 (🔜 Next)** - Multi-user
+**Phase 3.1 (✅ Complete)** - LCA Calculations
+- List available LCIA methods
+- Calculate environmental impacts
+- Contribution analysis (top 10 activities)
+- Scientific notation support for results
+
+**Phase 3.2 (🔜 Next)** - Results Visualization
+- Bar and pie charts
+- Export to CSV/Excel
+- Comparison views
+- Save configurations
+
+**Phase 3.3 (📋 Future)** - Inventory Management
+- Create/edit activities
+- Add/edit/delete exchanges
+- Duplicate activities
+- Full CRUD operations
+
+**Phase 2 (📋 Later)** - Multi-user
 - Authentication and authorization
 - User sessions
 - Background workers
-- Docker deployment
-
-**Phase 3 (📋 Future)** - Advanced Features
-- LCA calculations
-- Impact assessment
-- Data visualization
-- Export formats
-- Activity comparison
+- Redis session management
 
 ---
 

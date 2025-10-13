@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
-from app.api import projects, databases, activities
+from app.api import projects, databases, activities, calculations
 from app.services.brightway_service import brightway_service
 
 # Configure logging
@@ -38,6 +38,7 @@ app.add_middleware(
 app.include_router(projects.router, prefix=settings.API_V1_STR)
 app.include_router(databases.router, prefix=settings.API_V1_STR)
 app.include_router(activities.router, prefix=settings.API_V1_STR)
+app.include_router(calculations.router, prefix=settings.API_V1_STR)
 
 
 @app.on_event("startup")

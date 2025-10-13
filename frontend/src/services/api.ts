@@ -8,6 +8,9 @@ import type {
   ActivityList,
   ActivityDetail,
   ProjectSwitchResponse,
+  Method,
+  LCARequest,
+  LCAResponse,
 } from '@/types/api'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
@@ -138,6 +141,25 @@ export const api = {
       amount,
       exchange_type: exchangeType,
     })
+    return response.data
+  },
+
+  /**
+   * LCA Calculations API
+   */
+  async getMethods(): Promise<Method[]> {
+    const response = await apiClient.get<Method[]>('/calculations/methods')
+    return response.data
+  },
+
+  async calculateLCA(request: LCARequest): Promise<LCAResponse> {
+    const response = await apiClient.post<LCAResponse>(
+      '/calculations/lca',
+      request,
+      {
+        timeout: 60000, // LCA calculations can take longer - 60 seconds
+      }
+    )
     return response.data
   },
 }
