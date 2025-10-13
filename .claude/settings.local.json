@@ -26,7 +26,13 @@
       "Bash(npm run dev)",
       "Bash(git commit:*)",
       "Bash(npx playwright:*)",
-      "Bash(git push:*)"
+      "Bash(git push:*)",
+      "Bash(python:*)",
+      "Bash(uvicorn:*)",
+      "Bash(git pull:*)",
+      "Bash(git config:*)",
+      "Bash(git checkout:*)",
+      "Read(//home/paul-robineau/.ssh/**)"
     ],
     "deny": [],
     "ask": []

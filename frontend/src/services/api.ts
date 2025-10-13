@@ -54,6 +54,28 @@ export const api = {
     return response.data
   },
 
+  async createDatabase(name: string): Promise<{ success: boolean; database: string; message: string }> {
+    const response = await apiClient.post('/databases/', { name })
+    return response.data
+  },
+
+  async copyActivity(
+    sourceDatabase: string,
+    sourceCode: string,
+    targetDatabase: string,
+    newCode?: string,
+    newName?: string
+  ): Promise<{ success: boolean; message: string }> {
+    const response = await apiClient.post('/databases/copy-activity', {
+      source_database: sourceDatabase,
+      source_code: sourceCode,
+      target_database: targetDatabase,
+      new_code: newCode,
+      new_name: newName,
+    })
+    return response.data
+  },
+
   /**
    * Activities API
    */
@@ -78,6 +100,44 @@ export const api = {
     const response = await apiClient.get<ActivityDetail>(
       `/activities/${database}/${code}`
     )
+    return response.data
+  },
+
+  async createActivity(
+    database: string,
+    code: string,
+    name: string,
+    unit: string = 'kilogram',
+    location: string = 'GLO',
+    comment: string = ''
+  ): Promise<{ success: boolean; database: string; code: string; message: string }> {
+    const response = await apiClient.post('/activities/', {
+      database,
+      code,
+      name,
+      unit,
+      location,
+      comment,
+    })
+    return response.data
+  },
+
+  async addExchange(
+    targetDatabase: string,
+    targetCode: string,
+    inputDatabase: string,
+    inputCode: string,
+    amount: number = 1.0,
+    exchangeType: string = 'technosphere'
+  ): Promise<{ success: boolean; message: string }> {
+    const response = await apiClient.post('/activities/add-exchange', {
+      target_database: targetDatabase,
+      target_code: targetCode,
+      input_database: inputDatabase,
+      input_code: inputCode,
+      amount,
+      exchange_type: exchangeType,
+    })
     return response.data
   },
 }

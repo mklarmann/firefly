@@ -1,11 +1,32 @@
 """Activity management API endpoints."""
 from fastapi import APIRouter, HTTPException, Query
 from typing import Optional
+from pydantic import BaseModel
 
 from app.models.activity import ActivityList, ActivityDetail
 from app.services.brightway_service import brightway_service
 
 router = APIRouter(prefix="/activities", tags=["activities"])
+
+
+class CreateActivityRequest(BaseModel):
+    """Request model for creating a new activity."""
+    database: str
+    code: str
+    name: str
+    unit: str = "kilogram"
+    location: str = "GLO"
+    comment: str = ""
+
+
+class AddExchangeRequest(BaseModel):
+    """Request model for adding an exchange to an activity."""
+    target_database: str
+    target_code: str
+    input_database: str
+    input_code: str
+    amount: float = 1.0
+    exchange_type: str = "technosphere"
 
 
 @router.get("/database/{database_name}", response_model=ActivityList)
@@ -41,4 +62,48 @@ async def get_activity(database: str, code: str):
         raise HTTPException(
             status_code=404,
             detail=f"Activity not found: {str(e)}"
+        )
+
+
+@router.post("/")
+async def create_activity(request: CreateActivityRequest):
+    """Create a new empty activity in a database."""
+    try:
+        result = brightway_service.create_activity(
+            database_name=request.database,
+            code=request.code,
+            name=request.name,
+            unit=request.unit,
+            location=request.location,
+            comment=request.comment
+        )
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to create activity: {str(e)}"
+        )
+
+
+@router.post("/add-exchange")
+async def add_exchange(request: AddExchangeRequest):
+    """Add an exchange (sub-activity) to an existing activity."""
+    try:
+        result = brightway_service.add_exchange_to_activity(
+            target_database=request.target_database,
+            target_code=request.target_code,
+            input_database=request.input_database,
+            input_code=request.input_code,
+            amount=request.amount,
+            exchange_type=request.exchange_type
+        )
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to add exchange: {str(e)}"
         )

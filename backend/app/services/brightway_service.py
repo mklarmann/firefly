@@ -192,6 +192,196 @@ class BrightwayService:
             logger.error(f"Error getting activity detail for ({database}, {code}): {e}")
             raise
 
+    def create_database(self, database_name: str) -> Dict:
+        """Create a new empty database."""
+        try:
+            if database_name in bd.databases:
+                raise ValueError(f"Database '{database_name}' already exists")
+
+            # Create new database
+            db = bd.Database(database_name)
+            db.register()
+
+            logger.info(f"Created new database: {database_name}")
+            return {
+                "success": True,
+                "database": database_name,
+                "message": f"Database '{database_name}' created successfully"
+            }
+        except Exception as e:
+            logger.error(f"Failed to create database {database_name}: {e}")
+            raise
+
+    def copy_activity(
+        self,
+        source_database: str,
+        source_code: str,
+        target_database: str,
+        new_code: Optional[str] = None,
+        new_name: Optional[str] = None
+    ) -> Dict:
+        """Copy an activity from one database to another."""
+        try:
+            # Get source activity
+            source_activity = bd.get_activity((source_database, source_code))
+
+            # Ensure target database exists
+            if target_database not in bd.databases:
+                raise ValueError(f"Target database '{target_database}' does not exist")
+
+            target_db = bd.Database(target_database)
+
+            # Generate new code if not provided
+            if new_code is None:
+                new_code = source_code
+
+            # Check if activity with this code already exists in target
+            if (target_database, new_code) in bd.mapping:
+                raise ValueError(f"Activity with code '{new_code}' already exists in '{target_database}'")
+
+            # Create new activity data
+            activity_data = dict(source_activity.as_dict())
+            activity_data['code'] = new_code
+            activity_data['database'] = target_database
+
+            if new_name:
+                activity_data['name'] = new_name
+
+            # Copy exchanges
+            exchanges = []
+            for exc in source_activity.exchanges():
+                exc_data = {
+                    'amount': exc.get('amount', 0),
+                    'type': exc.get('type', 'technosphere'),
+                    'input': exc.input.key if exc.input else None,
+                    'unit': exc.get('unit', ''),
+                }
+
+                # Copy other relevant fields
+                for field in ['uncertainty type', 'loc', 'scale', 'shape', 'minimum', 'maximum', 'formula']:
+                    if field in exc:
+                        exc_data[field] = exc[field]
+
+                exchanges.append(exc_data)
+
+            # Write the activity
+            target_db.write({
+                (target_database, new_code): activity_data
+            })
+
+            # Add exchanges
+            new_activity = bd.get_activity((target_database, new_code))
+            for exc_data in exchanges:
+                new_activity.new_exchange(**exc_data).save()
+
+            new_activity.save()
+
+            logger.info(f"Copied activity from ({source_database}, {source_code}) to ({target_database}, {new_code})")
+
+            return {
+                "success": True,
+                "source": {"database": source_database, "code": source_code},
+                "target": {"database": target_database, "code": new_code},
+                "message": "Activity copied successfully"
+            }
+        except Exception as e:
+            logger.error(f"Failed to copy activity: {e}")
+            raise
+
+    def create_activity(
+        self,
+        database_name: str,
+        code: str,
+        name: str,
+        unit: str = "kilogram",
+        location: str = "GLO",
+        comment: str = ""
+    ) -> Dict:
+        """Create a new empty activity in a database."""
+        try:
+            if database_name not in bd.databases:
+                raise ValueError(f"Database '{database_name}' does not exist")
+
+            # Check if activity already exists
+            if (database_name, code) in bd.mapping:
+                raise ValueError(f"Activity with code '{code}' already exists in '{database_name}'")
+
+            db = bd.Database(database_name)
+
+            # Create the activity using new_activity() method
+            # This properly adds a new activity without overwriting existing ones
+            activity = db.new_activity(
+                code=code,
+                name=name,
+                unit=unit,
+                location=location
+            )
+
+            if comment:
+                activity['comment'] = comment
+
+            activity.save()
+
+            # Add production exchange
+            activity.new_exchange(
+                amount=1.0,
+                type='production',
+                input=activity.key,
+                unit=unit
+            ).save()
+
+            logger.info(f"Created new activity: ({database_name}, {code})")
+
+            return {
+                "success": True,
+                "database": database_name,
+                "code": code,
+                "message": f"Activity '{name}' created successfully"
+            }
+        except Exception as e:
+            logger.error(f"Failed to create activity: {e}")
+            raise
+
+    def add_exchange_to_activity(
+        self,
+        target_database: str,
+        target_code: str,
+        input_database: str,
+        input_code: str,
+        amount: float = 1.0,
+        exchange_type: str = "technosphere"
+    ) -> Dict:
+        """Add an exchange (sub-activity) to an existing activity."""
+        try:
+            # Get target activity
+            target_activity = bd.get_activity((target_database, target_code))
+
+            # Get input activity
+            input_activity = bd.get_activity((input_database, input_code))
+
+            # Add the exchange
+            target_activity.new_exchange(
+                amount=amount,
+                type=exchange_type,
+                input=input_activity.key,
+                unit=input_activity.get('unit', '')
+            ).save()
+
+            target_activity.save()
+
+            logger.info(f"Added exchange from ({input_database}, {input_code}) to ({target_database}, {target_code})")
+
+            return {
+                "success": True,
+                "message": f"Added {input_activity.get('name', input_code)} as sub-activity",
+                "target": {"database": target_database, "code": target_code},
+                "input": {"database": input_database, "code": input_code, "name": input_activity.get('name', '')},
+                "amount": amount
+            }
+        except Exception as e:
+            logger.error(f"Failed to add exchange: {e}")
+            raise
+
 
 # Global service instance for single-user mode
 brightway_service = BrightwayService()
