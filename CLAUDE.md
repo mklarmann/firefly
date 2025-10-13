@@ -75,6 +75,9 @@ source venv/bin/activate  # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 
 # Run development server
+# IMPORTANT: Always use uvicorn, NOT `python app/main.py`
+# Running directly with python will fail with "ModuleNotFoundError: No module named 'app'"
+# because the app package requires the parent directory to be in PYTHONPATH
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 # Run tests
