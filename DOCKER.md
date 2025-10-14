@@ -218,7 +218,7 @@ SECRET_KEY=your-secure-secret-key-here
 BACKEND_CORS_ORIGINS=https://yourdomain.com,https://www.yourdomain.com
 
 # Brightway
-BRIGHTWAY_DIR=/root/.local/share/Brightway3
+BRIGHTWAY2_DIR=/root/.local/share/Brightway3
 ```
 
 Generate a secure secret key:

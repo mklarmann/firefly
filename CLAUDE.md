@@ -549,7 +549,7 @@ cd frontend && npm run dev
 - **Implementation Status**: `IMPLEMENTATION_STATUS.md` - Current project status and completed phases
 - **Full Implementation Plan**: `IMPROVED-IMPLEMENTATION-PLAN.md` - Detailed architecture and roadmap
 - **Development Rules**: `rules.md` - Coding standards and testing guidelines
-- **Multi-user Implementation**: `MULTI_USER_IMPLEMENTATION.md` - Comprehensive multi-user architecture with single BRIGHTWAY_DIR and SQLite permissions
+- **Multi-user Implementation**: `MULTI_USER_IMPLEMENTATION.md` - Comprehensive multi-user architecture with single BRIGHTWAY2_DIR and SQLite permissions
 - **Backend Documentation**: `backend/README.md` - API details and backend setup
 - **Frontend Documentation**: `frontend/README.md` - Component structure and state management
 - **E2E Testing Guide**: `frontend/e2e/README.md` - Playwright test documentation

@@ -1,14 +1,20 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useAppStore } from './stores/appStore'
+import { useAuthStore } from './stores/authStore'
+import { useUI } from './contexts/UIContext'
 import { api } from './services/api'
 import type { Activity, ActivityDetail, Method, LCAResponse } from './types/api'
 import Fuse from 'fuse.js'
+import { LogOut, User, Sparkles } from 'lucide-react'
+import { Button } from './components/ui/button'
 import './index.css'
 
 type TabType = 'projects' | 'databases' | 'lca-setup' | 'parameters'
 
 function App() {
   const { projects, currentProject, databases, fetchProjects, switchProject, isLoading, error } = useAppStore()
+  const { user, logout } = useAuthStore()
+  const { toggleUI } = useUI()
   const [activeTab, setActiveTab] = useState<TabType>('projects')
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
   const [allActivities, setAllActivities] = useState<Activity[]>([])
@@ -87,11 +93,11 @@ function App() {
   }, [selectedDatabase])
 
   const loadAllActivities = async () => {
-    if (!selectedDatabase) return
+    if (!selectedDatabase || !currentProject) return
 
     setLoadingActivities(true)
     try {
-      const result = await api.getActivities(selectedDatabase, 0, 10000)
+      const result = await api.getActivities(currentProject.name, selectedDatabase, 0, 10000)
       setAllActivities(result.activities)
       setCurrentPage(1)
       setSearch('')
@@ -150,9 +156,10 @@ function App() {
   }, [search])
 
   const handleActivityClick = async (activity: Activity) => {
+    if (!currentProject) return
     setLoadingDetail(true)
     try {
-      const detail = await api.getActivity(activity.database, activity.code)
+      const detail = await api.getActivity(currentProject.name, activity.database, activity.code)
       setSelectedActivity(detail)
     } catch (err) {
       console.error('Failed to load activity detail:', err)
@@ -167,9 +174,14 @@ function App() {
       return
     }
 
+    if (!currentProject) {
+      alert('No project selected')
+      return
+    }
+
     setIsCreatingDatabase(true)
     try {
-      await api.createDatabase(newDatabaseName)
+      await api.createDatabase(currentProject.name, newDatabaseName)
       alert(`Database "${newDatabaseName}" created successfully!`)
       setNewDatabaseName('')
       setShowCreateDatabaseModal(false)
@@ -189,9 +201,15 @@ function App() {
       return
     }
 
+    if (!currentProject) {
+      alert('No project selected')
+      return
+    }
+
     setIsCopyingActivity(true)
     try {
       await api.copyActivity(
+        currentProject.name,
         selectedActivity.database,
         selectedActivity.code,
         copyTargetDatabase,
@@ -245,8 +263,14 @@ function App() {
       return
     }
 
+    if (!currentProject) {
+      alert('No project selected')
+      return
+    }
+
     try {
       await api.copyActivity(
+        currentProject.name,
         draggedActivity.database,
         draggedActivity.code,
         targetDbName
@@ -471,13 +495,51 @@ function App() {
     <div className="h-screen flex flex-col bg-gray-50">
       {/* Header */}
       <header className="bg-white shadow-sm border-b flex-shrink-0">
-        <div className="px-6 py-4">
-          <h1 className="text-2xl font-bold text-gray-900">Web Activity Browser</h1>
-          {currentProject && (
-            <p className="text-sm text-gray-600 mt-1">
-              Current Project: <span className="font-medium">{currentProject.name}</span>
-            </p>
-          )}
+        <div className="px-6 py-4 flex items-start justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Web Activity Browser</h1>
+            {currentProject && (
+              <p className="text-sm text-gray-600 mt-1">
+                Current Project: <span className="font-medium">{currentProject.name}</span>
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            {/* UI Switcher Button */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={toggleUI}
+              data-testid="ui-switcher-button"
+              title="Switch to Modern UI"
+              className="border-purple-200 hover:bg-purple-50 hover:border-purple-300"
+            >
+              <Sparkles className="h-4 w-4 text-purple-600" />
+              <span className="ml-2 text-purple-700">Modern UI</span>
+            </Button>
+
+            {user && (
+              <>
+                <div className="h-6 w-px bg-gray-300" />
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                    <User className="h-4 w-4" />
+                    <span>{user.username}</span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={logout}
+                    data-testid="logout-button"
+                    title="Logout"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span className="ml-2">Logout</span>
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
