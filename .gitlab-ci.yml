@@ -566,10 +566,7 @@ release:publish:
     - export VERSION=$(cat package.json | grep '"version"' | head -1 | cut -d'"' -f4)
     - export TAG="v${VERSION}"
     - cd ..
-
-    - echo "Release version: ${TAG}"
-
-    # Create release using GitLab Release API
+    - echo "Release version - ${TAG}"
     - |
       curl --request POST \
         --header "PRIVATE-TOKEN: ${CI_JOB_TOKEN}" \
