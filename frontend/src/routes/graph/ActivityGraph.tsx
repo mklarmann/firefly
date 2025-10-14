@@ -304,7 +304,8 @@ export function ActivityGraph() {
 
       setPendingConnection(null)
     },
-    [pendingConnection, nodes, selectedActivity, setNodes, handleConnectExistingNodes, buildGraph, handleToggleCollapse, handleNodeClick]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pendingConnection, nodes, selectedActivity, setNodes, handleConnectExistingNodes, handleToggleCollapse, handleNodeClick]
   )
 
   // Handle creating new activity from dialog
