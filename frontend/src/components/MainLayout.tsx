@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
-import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, LogOut, User, Target } from 'lucide-react'
+import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, LogOut, User, Target, Shield } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
@@ -312,6 +312,22 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
+
+                  {/* Project Permissions - Only for project owners */}
+                  {currentProject?.permission === 'owner' && (
+                    <SidebarMenuItem>
+                      <SidebarMenuButton
+                        asChild
+                        tooltip="Project Permissions"
+                        isActive={location.pathname.startsWith('/permissions')}
+                      >
+                        <Link to={`/permissions/${currentProject.name}`} data-testid="permissions-link">
+                          <Shield className="h-4 w-4" />
+                          <span>Project Permissions</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
                 </SidebarMenu>
               </SidebarGroup>
             </SidebarContent>
