@@ -81,7 +81,8 @@
       "Bash(npm config:*)",
       "Bash(npm run:*)",
       "Bash(npm view:*)",
-      "Bash(npm cache clean:*)"
+      "Bash(npm cache clean:*)",
+      "Bash(timeout 5 npm run dev)"
     ],
     "deny": [],
     "ask": [

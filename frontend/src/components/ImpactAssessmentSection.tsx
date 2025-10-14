@@ -3,15 +3,32 @@
  *
  * Features:
  * - Auto-calculates LCA on mount using useAutoCalculateLCA hook
+ * - Searchable method selector (combobox) for filtering many methods
  * - Shows loading skeleton while calculating
  * - Large number display format
  * - Collapsible with chevron icon
- * - Grid of impact cards
+ * - Displays top contributing processes
  */
 
-import { ChevronRight, Zap, AlertCircle } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronRight, Zap, AlertCircle, Check, ChevronsUpDown } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Button } from '@/components/ui/button'
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 import { useAutoCalculateLCA } from '@/hooks/useAutoCalculateLCA'
 import type { Activity } from '@/types/api'
 
@@ -26,7 +43,18 @@ export function ImpactAssessmentSection({
   isCollapsed,
   onToggle
 }: ImpactAssessmentSectionProps) {
-  const { results, loading, error, selectedMethod } = useAutoCalculateLCA(activity)
+  const [selectedMethodName, setSelectedMethodName] = useState<string | undefined>(undefined)
+  const [open, setOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("")
+  const { results, loading, error, selectedMethod, availableMethods } = useAutoCalculateLCA(
+    activity,
+    selectedMethodName
+  )
+
+  // Filter methods based on search query
+  const filteredMethods = availableMethods.filter((method) =>
+    method.display_name.toLowerCase().includes(searchQuery.toLowerCase())
+  )
 
   return (
     <Card>
@@ -80,19 +108,90 @@ export function ImpactAssessmentSection({
                 </div>
               </div>
 
-              {/* Method Information */}
+              {/* Method Selection - Searchable Combobox */}
               <div className="space-y-2">
                 <div className="text-sm font-medium text-muted-foreground">
                   Assessment Method
                 </div>
-                <div className="bg-muted/30 rounded-lg p-4">
-                  <div className="font-medium">{selectedMethod.display_name}</div>
-                  {selectedMethod.description && (
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {selectedMethod.description}
-                    </p>
-                  )}
-                </div>
+                <Popover
+                  open={open}
+                  onOpenChange={(isOpen) => {
+                    setOpen(isOpen)
+                    if (!isOpen) {
+                      setSearchQuery("") // Reset search when closing
+                    }
+                  }}
+                >
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={open}
+                      className="w-full justify-between"
+                      disabled={loading || availableMethods.length === 0}
+                      data-testid="impact-method-select"
+                    >
+                      <span className="truncate">
+                        {selectedMethod
+                          ? selectedMethod.display_name
+                          : "Select method..."}
+                      </span>
+                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                    <Command className="h-auto" shouldFilter={false}>
+                      <CommandInput
+                        placeholder="Search methods..."
+                        value={searchQuery}
+                        onValueChange={setSearchQuery}
+                      />
+                      <CommandList className="max-h-[300px] overflow-y-auto overscroll-contain">
+                        {filteredMethods.length === 0 ? (
+                          <CommandEmpty>No method found.</CommandEmpty>
+                        ) : (
+                          <CommandGroup>
+                            {filteredMethods.map((method) => {
+                            const methodKey = JSON.stringify(method.name)
+                            const isSelected = selectedMethod && JSON.stringify(selectedMethod.name) === methodKey
+                            return (
+                              <CommandItem
+                                key={methodKey}
+                                value={method.display_name}
+                                onSelect={() => {
+                                  setSelectedMethodName(methodKey)
+                                  setOpen(false)
+                                }}
+                                data-testid={`impact-method-option-${method.display_name}`}
+                              >
+                                <Check
+                                  className={cn(
+                                    "mr-2 h-4 w-4",
+                                    isSelected ? "opacity-100" : "opacity-0"
+                                  )}
+                                />
+                                <div className="flex flex-col flex-1 min-w-0">
+                                  <span className="font-medium truncate">
+                                    {method.display_name}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">
+                                    {method.unit}
+                                  </span>
+                                </div>
+                              </CommandItem>
+                            )
+                          })}
+                          </CommandGroup>
+                        )}
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+                {selectedMethod?.description && (
+                  <p className="text-sm text-muted-foreground">
+                    {selectedMethod.description}
+                  </p>
+                )}
               </div>
 
               {/* Top Contributors Summary */}
