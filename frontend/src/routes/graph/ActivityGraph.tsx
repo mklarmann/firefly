@@ -215,65 +215,53 @@ export function ActivityGraph() {
           }
         }
 
-        // Fetch activity details to get production exchanges
+        // Fetch consumers (activities that use this as an input)
         try {
-          console.log(`Fetching activity details for outputs: ${activity.database}::${activity.code}`)
-          const detail: ActivityDetail = await api.getActivity(activity.database, activity.code)
-          console.log(`Activity detail for outputs ${activity.database}::${activity.code}:`, detail)
+          console.log(`Fetching consumers for: ${activity.database}::${activity.code}`)
+          const consumers: Activity[] = await api.getConsumers(activity.database, activity.code, 50)
+          console.log(`Found ${consumers.length} consumers for ${activity.database}::${activity.code}`)
 
-          // For outputs, we need to find activities that consume this one
-          // This is more complex because we need to search for activities that have this as an input
-          // For now, we'll show production exchanges as outputs
-          if (detail.exchanges.production && currentDepth <= outputDepth) {
-            console.log(`Found ${detail.exchanges.production.length} production exchanges for ${activity.database}::${activity.code}`)
-            // Production exchanges show what this activity produces
-            for (const exchange of detail.exchanges.production.slice(0, 3)) {
-              if (exchange.input_key) {
-                const [outputDb, outputCode] = exchange.input_key
-                const outputNodeId = createNodeId(outputDb, outputCode)
+          if (consumers.length > 0 && currentDepth < outputDepth) {
+            for (const consumer of consumers) {
+              const outputNodeId = createNodeId(consumer.database, consumer.code)
 
-                if (!visitedNodes.has(outputNodeId)) {
-                  visitedNodes.add(outputNodeId)
+              if (!visitedNodes.has(outputNodeId)) {
+                visitedNodes.add(outputNodeId)
 
-                  if (!outputLayers[currentDepth + 1].includes(outputNodeId)) {
-                    outputLayers[currentDepth + 1].push(outputNodeId)
-                    nodePositions.set(outputNodeId, {
-                      depth: currentDepth + 1,
-                      index: outputLayers[currentDepth + 1].length - 1,
-                      direction: 'output',
-                    })
-                  }
-
-                  // Add edge from current to output (left to right)
-                  newEdges.push({
-                    id: `${nodeId}->${outputNodeId}`,
-                    source: nodeId,
-                    target: outputNodeId,
-                    label: `${exchange.amount.toFixed(2)} ${exchange.unit}`,
-                    type: 'smoothstep',
-                    animated: false,
-                    data: {
-                      amount: exchange.amount,
-                      unit: exchange.unit,
-                    },
+                if (!outputLayers[currentDepth + 1].includes(outputNodeId)) {
+                  outputLayers[currentDepth + 1].push(outputNodeId)
+                  nodePositions.set(outputNodeId, {
+                    depth: currentDepth + 1,
+                    index: outputLayers[currentDepth + 1].length - 1,
+                    direction: 'output',
                   })
-
-                  const outputActivity: Activity = {
-                    key: [outputDb, outputCode],
-                    name: exchange.input_name,
-                    code: outputCode,
-                    unit: exchange.unit,
-                    location: exchange.input_location,
-                    database: outputDb,
-                  }
-
-                  await traverseOutputs(outputActivity, currentDepth + 1)
                 }
+
+                // The consumer response includes exchange_amount and exchange_unit from the backend
+                const amount = (consumer as any).exchange_amount || 1
+                const unit = (consumer as any).exchange_unit || consumer.unit
+
+                // Add edge from current to consumer (left to right)
+                newEdges.push({
+                  id: `${nodeId}->${outputNodeId}`,
+                  source: nodeId,
+                  target: outputNodeId,
+                  label: `${amount.toFixed(2)} ${unit}`,
+                  type: 'smoothstep',
+                  animated: false,
+                  data: {
+                    amount: amount,
+                    unit: unit,
+                  },
+                })
+
+                // Recursively traverse this consumer's outputs
+                await traverseOutputs(consumer, currentDepth + 1)
               }
             }
           }
         } catch (err) {
-          console.error(`Failed to load outputs for ${activity.name}:`, err)
+          console.error(`Failed to load consumers for ${activity.name}:`, err)
         }
       }
 

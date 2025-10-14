@@ -158,6 +158,16 @@ export const api = {
     )
     return response.data
   },
+
+  async getConsumers(database: string, code: string, limit: number = 50): Promise<Activity[]> {
+    const params = new URLSearchParams()
+    params.append('limit', limit.toString())
+
+    const response = await apiClient.get<Activity[]>(
+      `/activities/${database}/${code}/consumers?${params}`
+    )
+    return response.data
+  },
 }
 
 // Export for testing/mocking
