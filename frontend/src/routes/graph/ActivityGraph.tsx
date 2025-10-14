@@ -659,11 +659,16 @@ function ActivityGraphInner() {
     // Calculate positions
     const levels = Array.from(nodesByLevel.keys()).sort((a, b) => a - b)
     const levelXPositions = new Map<number, number>()
-    let currentX = 100
 
+    // Calculate max level to determine total width
+    const maxLevel = Math.max(...levels)
+    const totalWidth = maxLevel * 400 + 100 // Total canvas width needed
+
+    // Assign X positions in reverse order (higher levels = more left, level 0 = rightmost)
     levels.forEach((level) => {
-      levelXPositions.set(level, currentX)
-      currentX += 400 // Horizontal spacing between levels
+      // Flip: level 0 (center) should be rightmost, higher levels further left
+      const xPos = totalWidth - (level * 400)
+      levelXPositions.set(level, xPos)
     })
 
     const viewportHeight = 2000
