@@ -49,6 +49,7 @@ import {
 } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import ActivityNode from '@/components/graph/ActivityNode'
+import EditableEdge from '@/components/graph/EditableEdge'
 
 interface GraphNode extends Node {
   data: {
@@ -74,9 +75,13 @@ interface GraphEdge extends Edge {
 const VERTICAL_SPACING = 120
 const HORIZONTAL_SPACING = 300
 
-// Register custom node types
+// Register custom node and edge types
 const nodeTypes = {
   activity: ActivityNode,
+}
+
+const edgeTypes = {
+  editable: EditableEdge,
 }
 
 export function ActivityGraph() {
@@ -117,6 +122,53 @@ export function ActivityGraph() {
   const handleNodeClick = useCallback((nodeId: string, nodeData: any) => {
     setSelectedNode({ id: nodeId, data: nodeData })
   }, [])
+
+  // Handle edge amount change
+  const handleAmountChange = useCallback(
+    async (edgeId: string, newAmount: number) => {
+      console.log(`Updating edge ${edgeId} amount to ${newAmount}`)
+
+      // Parse edge ID to get source and target node IDs
+      // Format: "sourceDb::sourceCode->targetDb::targetCode"
+      const [sourceNodeId, targetNodeId] = edgeId.split('->')
+      const [sourceDb, sourceCode] = sourceNodeId.split('::')
+      const [targetDb, targetCode] = targetNodeId.split('::')
+
+      try {
+        // Update the edge amount in the backend
+        await api.updateExchange(
+          targetDb,
+          targetCode,
+          sourceDb,
+          sourceCode,
+          { amount: newAmount }
+        )
+
+        // Update the edge in the local state
+        setEdges((eds) =>
+          eds.map((edge) => {
+            if (edge.id === edgeId) {
+              return {
+                ...edge,
+                label: `${newAmount.toFixed(2)} ${edge.data.unit}`,
+                data: {
+                  ...edge.data,
+                  amount: newAmount,
+                },
+              }
+            }
+            return edge
+          })
+        )
+
+        console.log(`Successfully updated edge ${edgeId}`)
+      } catch (err) {
+        console.error(`Failed to update edge ${edgeId}:`, err)
+        // TODO: Show error toast to user
+      }
+    },
+    [setEdges]
+  )
 
   // Fetch projects on mount
   useEffect(() => {
@@ -201,25 +253,16 @@ export function ActivityGraph() {
                   id: `${inputNodeId}->${nodeId}`,
                   source: inputNodeId,
                   target: nodeId,
-                  label: `${exchange.amount.toFixed(2)} ${exchange.unit}`,
-                  type: 'smoothstep',
+                  type: 'editable', // Use custom editable edge
                   animated: false,
                   style: {
                     stroke: '#94a3b8',
                     strokeWidth: 2,
                   },
-                  labelStyle: {
-                    fontSize: 11,
-                    fill: '#64748b',
-                    fontWeight: 500,
-                  },
-                  labelBgStyle: {
-                    fill: '#f8fafc',
-                    fillOpacity: 0.9,
-                  },
                   data: {
                     amount: exchange.amount,
                     unit: exchange.unit,
+                    onAmountChange: handleAmountChange,
                   },
                 })
 
@@ -337,7 +380,7 @@ export function ActivityGraph() {
     } finally {
       setLoadingGraph(false)
     }
-  }, [inputDepth, activities, setNodes, setEdges])
+  }, [inputDepth, activities, setNodes, setEdges, handleAmountChange])
 
   const handleActivitySelect = (activityCode: string) => {
     const activity = activities.find(a => a.code === activityCode)
@@ -539,6 +582,7 @@ export function ActivityGraph() {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
             fitView
             attributionPosition="bottom-left"
             panOnScroll={true}
