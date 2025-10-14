@@ -10,6 +10,7 @@ import { useState, useEffect } from 'react'
 import { RouterProvider } from 'react-router-dom'
 import AppClassic from './AppClassic'
 import { router } from './router'
+import { BackendSettings } from './components/BackendSettings'
 import './index.css'
 
 function App() {
@@ -31,6 +32,9 @@ function App() {
 
   return (
     <div className="relative">
+      {/* Backend Settings Dialog */}
+      <BackendSettings />
+
       {/* UI Switcher Button - Fixed position at top right */}
       <button
         onClick={toggleUI}

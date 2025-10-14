@@ -1,7 +1,7 @@
 // Prevents additional console window on Windows in release
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use tauri::{Manager, menu::*};
+use tauri::{Emitter, Manager, menu::*};
 use tauri_plugin_shell::ShellExt;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use std::sync::{Arc, Mutex};
@@ -156,11 +156,11 @@ fn main() {
             app.on_menu_event(|app, event| {
                 match event.id().as_ref() {
                     "preferences" => {
-                        println!("[Menu] Preferences clicked");
-                        app.dialog()
-                            .message("Backend Configuration:\n\n• Bundled Backend: Use the Python backend bundled with the app\n• Localhost Server: Connect to manually started backend on localhost:8000\n• Remote Server: Connect to a remote Brightway server\n\nChange backend mode from Settings menu.")
-                            .title("Activity Browser Preferences")
-                            .blocking_show();
+                        println!("[Menu] Preferences clicked - opening backend settings dialog");
+                        // Emit event to frontend to open settings dialog
+                        if let Err(e) = app.emit("open-backend-settings", ()) {
+                            eprintln!("[Menu] Failed to emit open-backend-settings event: {}", e);
+                        }
                     }
                     "backend-bundled" => {
                         let config = BackendConfig {
@@ -172,10 +172,7 @@ fn main() {
                             eprintln!("[Menu] Failed to save config: {}", e);
                         } else {
                             println!("[Menu] Switched to bundled backend");
-                            app.dialog()
-                                .message("Backend mode changed to Bundled.\n\nThe app will use the Python backend bundled with the application.\n\nPlease restart the application.")
-                                .title("Restart Required")
-                                .blocking_show();
+                            app.restart();
                         }
                     }
                     "backend-localhost" => {
@@ -188,20 +185,15 @@ fn main() {
                             eprintln!("[Menu] Failed to save config: {}", e);
                         } else {
                             println!("[Menu] Switched to localhost backend");
-                            app.dialog()
-                                .message("Backend mode changed to Localhost.\n\nThe app will connect to http://localhost:8000\n\nMake sure you start the backend manually:\ncd backend && uv run python app/main.py\n\nPlease restart the application.")
-                                .title("Restart Required")
-                                .blocking_show();
+                            app.restart();
                         }
                     }
                     "backend-remote" => {
-                        // Will be handled by frontend with a prompt dialog
-                        println!("[Menu] Remote backend selected");
-                        // Frontend will call set_remote_backend() after getting URL from user
-                        app.dialog()
-                            .message("To configure a remote backend:\n\n1. The app will show a prompt to enter the server URL\n2. Enter the full URL (e.g., https://brightway.company.com)\n3. The app will restart after configuration\n\nClick OK to continue, then enter the URL in the prompt.")
-                            .title("Remote Backend Configuration")
-                            .blocking_show();
+                        println!("[Menu] Remote backend selected - opening settings dialog");
+                        // Emit event to frontend to open settings dialog
+                        if let Err(e) = app.emit("open-backend-settings", ()) {
+                            eprintln!("[Menu] Failed to emit open-backend-settings event: {}", e);
+                        }
                     }
                     _ => {}
                 }
