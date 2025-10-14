@@ -71,7 +71,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     set({ isLoading: true, error: null })
     try {
-      const databases = await api.getDatabases(currentProject.name)
+      const databases = await api.getDatabases()
       set({ databases, isLoading: false })
     } catch (error) {
       set({

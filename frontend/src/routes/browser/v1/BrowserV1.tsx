@@ -38,7 +38,7 @@ export function BrowserV1() {
 
     setLoadingActivities(true)
     try {
-      const result = await api.getActivities(currentProject.name, selectedDatabase, 0, 10000)
+      const result = await api.getActivities(selectedDatabase, 0, 10000)
       setAllActivities(result.activities)
     } catch (err) {
       console.error('Failed to load activities:', err)
@@ -57,7 +57,7 @@ export function BrowserV1() {
     if (!currentProject) return
     setLoadingDetail(true)
     try {
-      const detail = await api.getActivity(currentProject.name, activity.database, activity.code)
+      const detail = await api.getActivity(activity.database, activity.code)
       setSelectedActivity(detail)
     } catch (err) {
       console.error('Failed to load activity detail:', err)

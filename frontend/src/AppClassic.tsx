@@ -97,7 +97,7 @@ function App() {
 
     setLoadingActivities(true)
     try {
-      const result = await api.getActivities(currentProject.name, selectedDatabase, 0, 10000)
+      const result = await api.getActivities(selectedDatabase, 0, 10000)
       setAllActivities(result.activities)
       setCurrentPage(1)
       setSearch('')
@@ -159,7 +159,7 @@ function App() {
     if (!currentProject) return
     setLoadingDetail(true)
     try {
-      const detail = await api.getActivity(currentProject.name, activity.database, activity.code)
+      const detail = await api.getActivity(activity.database, activity.code)
       setSelectedActivity(detail)
     } catch (err) {
       console.error('Failed to load activity detail:', err)
@@ -181,7 +181,7 @@ function App() {
 
     setIsCreatingDatabase(true)
     try {
-      await api.createDatabase(currentProject.name, newDatabaseName)
+      await api.createDatabase(newDatabaseName)
       alert(`Database "${newDatabaseName}" created successfully!`)
       setNewDatabaseName('')
       setShowCreateDatabaseModal(false)
@@ -209,7 +209,6 @@ function App() {
     setIsCopyingActivity(true)
     try {
       await api.copyActivity(
-        currentProject.name,
         selectedActivity.database,
         selectedActivity.code,
         copyTargetDatabase,
@@ -270,7 +269,6 @@ function App() {
 
     try {
       await api.copyActivity(
-        currentProject.name,
         draggedActivity.database,
         draggedActivity.code,
         targetDbName
@@ -417,7 +415,7 @@ function App() {
     setIsLoadingMethods(true)
     setLcaError(null)
     try {
-      const methods = await api.getMethods(currentProject.name)
+      const methods = await api.getMethods()
       setLcaMethods(methods)
       if (methods.length > 0) {
         setSelectedMethod(methods[0].display_name)
@@ -445,7 +443,7 @@ function App() {
         throw new Error('Selected method not found')
       }
 
-      const results = await api.calculateLCA(currentProject.name, {
+      const results = await api.calculateLCA({
         activity_database: lcaActivity.database,
         activity_code: lcaActivity.code,
         amount: lcaAmount,

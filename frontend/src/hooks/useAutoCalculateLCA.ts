@@ -10,16 +10,18 @@
 
 import { useEffect, useState } from 'react'
 import { api } from '@/services/api'
+import { useAppStore } from '@/stores/appStore'
 import type { Activity, Method, LCAResponse } from '@/types/api'
 
 export function useAutoCalculateLCA(activity: Activity | null) {
+  const { currentProject } = useAppStore()
   const [results, setResults] = useState<LCAResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [selectedMethod, setSelectedMethod] = useState<Method | null>(null)
 
   useEffect(() => {
-    if (!activity) {
+    if (!activity || !currentProject) {
       setResults(null)
       setError(null)
       setSelectedMethod(null)
@@ -68,7 +70,7 @@ export function useAutoCalculateLCA(activity: Activity | null) {
     }
 
     calculate()
-  }, [activity])
+  }, [activity, currentProject])
 
   return { results, loading, error, selectedMethod }
 }

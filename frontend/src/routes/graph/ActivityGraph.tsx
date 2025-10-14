@@ -142,7 +142,7 @@ function ActivityGraphInner() {
     if (!currentProject) return
     try {
       const [database, code] = nodeId.split('::')
-      const detail = await api.getActivity(currentProject.name, database, code)
+      const detail = await api.getActivity(database, code)
       setSelectedNodeDetail(detail)
       setDetailSheetOpen(true)
     } catch (error) {
@@ -165,12 +165,11 @@ function ActivityGraphInner() {
         if (!currentProject) return
         // Update the edge amount in the backend
         await api.updateExchange(
-          currentProject.name,
           targetDb,
           targetCode,
           sourceDb,
           sourceCode,
-          { amount: newAmount }
+          newAmount
         )
 
         // Update the edge in the local state
@@ -212,7 +211,7 @@ function ActivityGraphInner() {
       try {
         if (!currentProject) return
         // Delete exchange in backend
-        await api.deleteExchange(currentProject.name, targetDb, targetCode, sourceDb, sourceCode)
+        await api.deleteExchange(targetDb, targetCode, sourceDb, sourceCode)
 
         // Remove edge from graph
         setEdges((eds) => eds.filter((edge) => edge.id !== edgeId))
@@ -246,12 +245,7 @@ function ActivityGraphInner() {
 
         // Add exchange in backend (source is input to target)
         if (!currentProject) return
-        await api.addExchange(currentProject.name, targetDb, targetCode, {
-          input_database: sourceDb,
-          input_code: sourceCode,
-          amount: 0, // Initialize with zero
-          type: 'technosphere',
-        })
+        await api.addExchange(targetDb, targetCode, sourceDb, sourceCode, 0, 'technosphere')
 
         // Add edge to graph
         const newEdge: GraphEdge = {
@@ -325,7 +319,7 @@ function ActivityGraphInner() {
         // Fetch activity details to add to graph
         try {
           if (!currentProject) return
-          const activity = await api.getActivity(currentProject.name, database, code)
+          const activity = await api.getActivity(database, code)
 
           // Calculate position for new node (place it to the right of the target)
           const targetNode = nodes.find(n => n.id === targetNodeId)
@@ -378,7 +372,7 @@ function ActivityGraphInner() {
       try {
         if (!currentProject) return
         // Create activity in backend
-        await api.createActivity(currentProject.name, database, code, name, unit, location)
+        await api.createActivity(database, code, name, unit, location)
 
         // Now add it as input
         await handleSelectExistingActivity(database, code)
@@ -791,7 +785,7 @@ function ActivityGraphInner() {
 
       setLoadingActivities(true)
       try {
-        const result = await api.getActivities(currentProject.name, selectedDatabase, 0, 50000)
+        const result = await api.getActivities(selectedDatabase, 0, 50000)
         setActivities(result.activities)
       } catch (err) {
         console.error('Failed to load activities:', err)
@@ -849,7 +843,7 @@ function ActivityGraphInner() {
         try {
           if (!currentProject) return
           console.log(`Fetching activity details for: ${activity.database}::${activity.code}`)
-          const detail: ActivityDetail = await api.getActivity(currentProject.name, activity.database, activity.code)
+          const detail: ActivityDetail = await api.getActivity(activity.database, activity.code)
           console.log(`Activity detail for ${activity.database}::${activity.code}:`, detail)
 
           // Store production exchange amount (typically there's only one)
