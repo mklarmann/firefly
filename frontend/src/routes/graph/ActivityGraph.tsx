@@ -353,7 +353,7 @@ export function ActivityGraph() {
 
       setLoadingActivities(true)
       try {
-        const result = await api.getActivities(selectedDatabase, 0, 1000)
+        const result = await api.getActivities(selectedDatabase, 0, 50000)
         setActivities(result.activities)
       } catch (err) {
         console.error('Failed to load activities:', err)
@@ -695,7 +695,7 @@ export function ActivityGraph() {
                   <CommandList>
                     <CommandEmpty>No activities found.</CommandEmpty>
                     <CommandGroup>
-                      {activities.slice(0, 100).map((activity) => (
+                      {activities.map((activity) => (
                         <CommandItem
                           key={`${activity.database}-${activity.code}`}
                           value={`${activity.name} ${activity.location} ${activity.code}`}
