@@ -34,11 +34,17 @@ export function BrowserV1() {
   }, [fetchProjects])
 
   const loadAllActivities = useCallback(async () => {
-    if (!selectedDatabase) return
+    console.log('Loading activities for database:', selectedDatabase);
+    if (!selectedDatabase) {
+      console.log('No database selected, skipping activity load');
+      return;
+    }
 
     setLoadingActivities(true)
     try {
+      console.log('Fetching activities from API...');
       const result = await api.getActivities(selectedDatabase, 0, 10000)
+      console.log(`Loaded ${result.activities.length} activities:`, result);
       setAllActivities(result.activities)
     } catch (err) {
       console.error('Failed to load activities:', err)
@@ -69,6 +75,26 @@ export function BrowserV1() {
     setSelectedActivity(null)
   }
 
+  // Define hooks BEFORE any conditional returns to follow React Rules of Hooks
+  const handleDatabaseCreated = useCallback(() => {
+    // Refresh the databases list
+    fetchProjects();
+  }, [fetchProjects]);
+  
+  const handleActivityAdded = useCallback(() => {
+    // Reload activities for the selected database
+    console.log('Activity added, refreshing activities for database:', selectedDatabase);
+    
+    // Force refresh activities by clearing the current list first
+    setAllActivities([]);
+    
+    // Then load all activities again
+    setTimeout(() => {
+      loadAllActivities();
+    }, 100);
+    
+  }, [loadAllActivities, selectedDatabase]);
+
   // Loading and error states
   if (isLoading) {
     return (
@@ -92,24 +118,22 @@ export function BrowserV1() {
     <>
       <div className="space-y-6">
         {/* Databases Panel */}
-        {currentProject && (
-          <DatabasesPanel
-            databases={databases}
-            selectedDatabase={selectedDatabase}
-            onSelectDatabase={setSelectedDatabase}
-          />
-        )}
+        <DatabasesPanel
+          databases={databases}
+          selectedDatabase={selectedDatabase}
+          onSelectDatabase={setSelectedDatabase}
+          onDatabaseCreated={handleDatabaseCreated}
+        />
 
         {/* Activities Panel */}
-        {selectedDatabase && (
-          <ActivitiesPanel
-            activities={allActivities}
-            selectedDatabase={selectedDatabase}
-            searchQuery={searchQuery}
-            isLoading={loadingActivities}
-            onActivityClick={handleActivityClick}
-          />
-        )}
+        <ActivitiesPanel
+          activities={allActivities}
+          selectedDatabase={selectedDatabase}
+          searchQuery={searchQuery}
+          isLoading={loadingActivities}
+          onActivityClick={handleActivityClick}
+          onActivityAdded={handleActivityAdded}
+        />
       </div>
 
       {/* Activity Detail Sheet (Side Panel) */}

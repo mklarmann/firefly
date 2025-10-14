@@ -12,8 +12,10 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  PlusCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AddActivityDialog } from '@/components/AddActivityDialog'
 
 interface ActivitiesPanelProps {
   activities: Activity[]
@@ -21,6 +23,7 @@ interface ActivitiesPanelProps {
   searchQuery: string
   isLoading: boolean
   onActivityClick: (activity: Activity) => void
+  onActivityAdded?: () => void
 }
 
 export function ActivitiesPanel({
@@ -29,9 +32,11 @@ export function ActivitiesPanel({
   searchQuery,
   isLoading,
   onActivityClick,
+  onActivityAdded
 }: ActivitiesPanelProps) {
   const [currentPage, setCurrentPage] = useState(1)
   const itemsPerPage = 50
+  const [addActivityOpen, setAddActivityOpen] = useState(false)
 
   // Fuzzy search setup
   const fuse = new Fuse(activities, {
@@ -62,6 +67,15 @@ export function ActivitiesPanel({
   const goToNextPage = () => setCurrentPage((prev) => Math.min(totalPages, prev + 1))
   const goToLastPage = () => setCurrentPage(totalPages)
 
+  const handleActivityAdded = () => {
+    console.log('Activity added in ActivitiesPanel, calling parent callback');
+    if (onActivityAdded) {
+      onActivityAdded();
+    } else {
+      console.error('No onActivityAdded callback provided to ActivitiesPanel');
+    }
+  };
+
   if (!selectedDatabase) {
     return (
       <div className="rounded-lg border border-border bg-card">
@@ -74,13 +88,33 @@ export function ActivitiesPanel({
 
   return (
     <div className="rounded-lg border border-border bg-card">
-      <div className="border-b border-border p-4">
-        <h2 className="text-lg font-semibold">Activities</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          {filteredActivities.length} activit{filteredActivities.length !== 1 ? 'ies' : 'y'}
-          {searchQuery && ` matching "${searchQuery}"`}
-        </p>
-      </div>
+      <div className="border-b border-border p-4 flex justify-between items-center">
+        <div>
+          <h2 className="text-lg font-semibold">Activities</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            {filteredActivities.length} activit{filteredActivities.length !== 1 ? 'ies' : 'y'}
+            {searchQuery && ` matching "${searchQuery}"`}
+          </p>
+        </div>
+          <Button 
+            variant="outline" 
+            size="sm"
+            className="flex items-center gap-1"
+            onClick={() => setAddActivityOpen(true)}
+            data-testid="add-activity-button"
+          >
+            <PlusCircle className="h-4 w-4" />
+            <span>Add Activity</span>
+          </Button>
+        </div>
+      
+      {/* Add Activity Dialog */}
+      <AddActivityDialog
+        open={addActivityOpen}
+        onOpenChange={setAddActivityOpen}
+        targetDatabase={selectedDatabase}
+        onActivityAdded={handleActivityAdded}
+      />
 
       <div className="p-4">
         {isLoading ? (
