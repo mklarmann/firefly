@@ -4,7 +4,7 @@
  * Displays activities table with pagination and search
  */
 
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import Fuse from 'fuse.js'
 import type { Activity } from '@/types/api'
 import {
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AddActivityDialog } from '@/components/AddActivityDialog'
+import type { FilterOptions } from './ActivityFilterForm'
 
 interface ActivitiesPanelProps {
   activities: Activity[]
@@ -24,6 +25,7 @@ interface ActivitiesPanelProps {
   isLoading: boolean
   onActivityClick: (activity: Activity) => void
   onActivityAdded?: () => void
+  filterOptions?: FilterOptions
 }
 
 export function ActivitiesPanel({
@@ -32,7 +34,8 @@ export function ActivitiesPanel({
   searchQuery,
   isLoading,
   onActivityClick,
-  onActivityAdded
+  onActivityAdded,
+  filterOptions
 }: ActivitiesPanelProps) {
   const [currentPage, setCurrentPage] = useState(1)
   const itemsPerPage = 50
@@ -40,15 +43,51 @@ export function ActivitiesPanel({
 
   // Fuzzy search setup
   const fuse = new Fuse(activities, {
-    keys: ['name', 'code'],
+    keys: ['name', 'code', 'location', 'unit'],
     threshold: 0.3,
     includeScore: true,
   })
 
-  // Filter activities by search
-  const filteredActivities = searchQuery
-    ? fuse.search(searchQuery).map((result) => result.item)
-    : activities
+  // Reset to page 1 when search or filters change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchQuery, filterOptions])
+
+  // Apply all filters to activities
+  const filteredActivities = activities.filter(activity => {
+    // First apply search query with fuse.js
+    if (searchQuery) {
+      const searchResults = fuse.search(searchQuery)
+      const matchedIds = new Set(searchResults.map(result => 
+        `${result.item.database}-${result.item.code}`
+      ))
+      const activityId = `${activity.database}-${activity.code}`
+      if (!matchedIds.has(activityId)) {
+        return false
+      }
+    }
+    
+    // Apply additional filters if provided
+    if (filterOptions) {
+      // Filter by location
+      if (filterOptions.location && activity.location !== filterOptions.location) {
+        return false
+      }
+      
+      // Filter by unit
+      if (filterOptions.unit && activity.unit !== filterOptions.unit) {
+        return false
+      }
+      
+      // Filter for activities with exchanges
+      if (filterOptions.onlyWithExchanges) {
+        // This would require additional API calls or data, for now we'll skip
+        // In a real implementation, we'd need to check if the activity has exchanges
+      }
+    }
+    
+    return true
+  })
 
   // Pagination
   const totalPages = Math.ceil(filteredActivities.length / itemsPerPage)

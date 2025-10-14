@@ -6,9 +6,10 @@
  * - Search functionality
  * - Databases grid
  * - Activities table
+ * - Advanced filtering for activities
  */
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useAppStore } from '@/stores/appStore'
 import { useSearch } from '@/contexts/SearchContext'
 import { api } from '@/services/api'
@@ -16,13 +17,23 @@ import type { Activity, ActivityDetail } from '@/types/api'
 import { DatabasesPanel } from '@/components/DatabasesPanel'
 import { ActivitiesPanel } from '@/components/ActivitiesPanel'
 import { ActivityDetailSheet } from '@/components/ActivityDetailSheet'
+import { ActivityFilterForm } from '@/components/ActivityFilterForm'
+import type { FilterOptions } from '@/components/ActivityFilterForm'
 
 export function BrowserV1() {
-  const { currentProject, databases, fetchProjects, isLoading, error } = useAppStore()
+  const { databases, fetchProjects, isLoading, error } = useAppStore()
   const { searchQuery } = useSearch()
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
   const [allActivities, setAllActivities] = useState<Activity[]>([])
   const [loadingActivities, setLoadingActivities] = useState(false)
+  
+  // Advanced filter state
+  const [filterOptions, setFilterOptions] = useState<FilterOptions>({
+    searchQuery: searchQuery || '',
+    location: undefined,
+    unit: undefined,
+    onlyWithExchanges: false
+  })
 
   // Activity detail modal state
   const [selectedActivity, setSelectedActivity] = useState<ActivityDetail | null>(null)
@@ -53,11 +64,45 @@ export function BrowserV1() {
     }
   }, [selectedDatabase])
 
+  // Update search query in filter options when it changes in the search context
+  useEffect(() => {
+    setFilterOptions(prev => ({
+      ...prev,
+      searchQuery: searchQuery || ''
+    }))
+  }, [searchQuery])
+
   useEffect(() => {
     if (selectedDatabase) {
       loadAllActivities()
     }
   }, [selectedDatabase, loadAllActivities])
+  
+  // Extract available locations and units for filters
+  const availableLocations = useMemo(() => {
+    const locations = new Set<string>()
+    allActivities.forEach(activity => {
+      if (activity.location) {
+        locations.add(activity.location)
+      }
+    })
+    return Array.from(locations).sort()
+  }, [allActivities])
+  
+  const availableUnits = useMemo(() => {
+    const units = new Set<string>()
+    allActivities.forEach(activity => {
+      if (activity.unit) {
+        units.add(activity.unit)
+      }
+    })
+    return Array.from(units).sort()
+  }, [allActivities])
+  
+  // Handle filter changes
+  const handleFilterChange = useCallback((newFilters: FilterOptions) => {
+    setFilterOptions(newFilters)
+  }, [])
 
   const handleActivityClick = async (activity: Activity) => {
     setLoadingDetail(true)
@@ -125,14 +170,26 @@ export function BrowserV1() {
           onDatabaseCreated={handleDatabaseCreated}
         />
 
+        {/* Advanced Filter Panel - only show when database is selected */}
+        {selectedDatabase && (
+          <div className="rounded-lg border border-border bg-card p-4">
+            <ActivityFilterForm
+              onFilterChange={handleFilterChange}
+              availableLocations={availableLocations}
+              availableUnits={availableUnits}
+            />
+          </div>
+        )}
+
         {/* Activities Panel */}
         <ActivitiesPanel
           activities={allActivities}
           selectedDatabase={selectedDatabase}
-          searchQuery={searchQuery}
+          searchQuery={filterOptions.searchQuery}
           isLoading={loadingActivities}
           onActivityClick={handleActivityClick}
           onActivityAdded={handleActivityAdded}
+          filterOptions={filterOptions}
         />
       </div>
 
