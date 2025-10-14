@@ -1,4 +1,5 @@
 """Main FastAPI application."""
+
 import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,8 +10,7 @@ from app.services.brightway_service import brightway_service
 
 # Configure logging
 logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
 
@@ -21,7 +21,7 @@ app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
     description="REST API for Brightway LCA Activity Browser",
-    openapi_url=f"{settings.API_V1_STR}/openapi.json"
+    openapi_url=f"{settings.API_V1_STR}/openapi.json",
 )
 
 # Configure CORS
@@ -63,11 +63,7 @@ async def shutdown_event():
 @app.get("/health")
 async def health_check():
     """Health check endpoint."""
-    return {
-        "status": "healthy",
-        "version": settings.VERSION,
-        "project": settings.PROJECT_NAME
-    }
+    return {"status": "healthy", "version": settings.VERSION, "project": settings.PROJECT_NAME}
 
 
 @app.get("/")
@@ -77,7 +73,7 @@ async def root():
         "message": f"Welcome to {settings.PROJECT_NAME}",
         "version": settings.VERSION,
         "docs": "/docs",
-        "health": "/health"
+        "health": "/health",
     }
 
 
@@ -87,12 +83,12 @@ if __name__ == "__main__":
 
     # When run as a sidecar (bundled executable), disable reload
     # Check if we're running from PyInstaller bundle
-    is_bundled = getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS')
+    is_bundled = getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS")
 
     uvicorn.run(
         "app.main:app" if not is_bundled else app,
         host="127.0.0.1",  # Use localhost for sidecar mode
         port=8000,
         reload=False if is_bundled else True,  # No reload in production
-        log_level="info"
+        log_level="info",
     )

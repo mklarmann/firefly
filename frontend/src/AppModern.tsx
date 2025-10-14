@@ -8,7 +8,7 @@
  * - Modern responsive design
  */
 
-import { useEffect, useState, useMemo, useCallback } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useAppStore } from './stores/appStore'
 import { api } from './services/api'
 import type { Activity, ActivityDetail, LCAResponse } from './types/api'

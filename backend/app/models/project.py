@@ -1,10 +1,12 @@
 """Pydantic models for projects."""
+
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import List
 
 
 class Project(BaseModel):
     """Project model."""
+
     name: str
     current: bool
     num_databases: int
@@ -13,6 +15,7 @@ class Project(BaseModel):
 
 class ProjectSwitch(BaseModel):
     """Response model for project switch."""
+
     success: bool
     project: str
     num_databases: int

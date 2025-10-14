@@ -32,16 +32,12 @@ interface AddExchangeDrawerProps {
   isOpen: boolean
   onClose: () => void
   onAdd: (exchange: ExchangeCreate) => Promise<void>
-  activityDatabase: string
-  activityCode: string
 }
 
 export function AddExchangeDrawer({
   isOpen,
   onClose,
   onAdd,
-  activityDatabase,
-  activityCode
 }: AddExchangeDrawerProps) {
   const [searchTerm, setSearchTerm] = useState('')
   const [searchResults, setSearchResults] = useState<Activity[]>([])

@@ -6,12 +6,7 @@ from fastapi import APIRouter, HTTPException
 from typing import List
 import logging
 
-from ..models.lca import (
-    Method,
-    LCARequest,
-    LCAResponse,
-    ActivityExchangesSummary
-)
+from ..models.lca import Method, LCARequest, LCAResponse, ActivityExchangesSummary
 from ..services.lca_service import lca_service
 
 logger = logging.getLogger(__name__)
@@ -38,10 +33,7 @@ async def list_methods():
         return methods
     except Exception as e:
         logger.error(f"Failed to get methods: {e}", exc_info=True)
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get LCIA methods: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to get LCIA methods: {str(e)}")
 
 
 @router.post("/lca", response_model=LCAResponse)
@@ -80,7 +72,9 @@ async def calculate_lca(request: LCARequest):
         ```
     """
     try:
-        logger.info(f"Starting LCA calculation for {request.activity_database}/{request.activity_code}")
+        logger.info(
+            f"Starting LCA calculation for {request.activity_database}/{request.activity_code}"
+        )
         logger.info(f"Method: {' - '.join(request.method)}, Amount: {request.amount}")
 
         # Convert to tuples for Brightway
@@ -92,33 +86,28 @@ async def calculate_lca(request: LCARequest):
             activity_key=activity_key,
             amount=request.amount,
             method=method_tuple,
-            top_contributions=request.top_contributions
+            top_contributions=request.top_contributions,
         )
 
-        logger.info(f"LCA calculation completed successfully. Score: {result['results']['total_score']}")
+        logger.info(
+            f"LCA calculation completed successfully. Score: {result['results']['total_score']}"
+        )
         return result
 
     except KeyError as e:
         logger.error(f"Activity or method not found: {e}")
-        raise HTTPException(
-            status_code=404,
-            detail=f"Activity or method not found: {str(e)}"
-        )
+        raise HTTPException(status_code=404, detail=f"Activity or method not found: {str(e)}")
     except ValueError as e:
         logger.error(f"Invalid input: {e}")
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid input: {str(e)}"
-        )
+        raise HTTPException(status_code=400, detail=f"Invalid input: {str(e)}")
     except Exception as e:
         logger.error(f"LCA calculation failed: {e}", exc_info=True)
-        raise HTTPException(
-            status_code=500,
-            detail=f"LCA calculation failed: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"LCA calculation failed: {str(e)}")
 
 
-@router.get("/activities/{database}/{code}/exchanges-summary", response_model=ActivityExchangesSummary)
+@router.get(
+    "/activities/{database}/{code}/exchanges-summary", response_model=ActivityExchangesSummary
+)
 async def get_activity_exchanges_summary(database: str, code: str):
     """
     Get summary of activity exchanges for LCA setup.
@@ -139,13 +128,7 @@ async def get_activity_exchanges_summary(database: str, code: str):
         summary = lca_service.get_activity_exchanges_summary(activity_key)
         return summary
     except KeyError:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Activity not found: ({database}, {code})"
-        )
+        raise HTTPException(status_code=404, detail=f"Activity not found: ({database}, {code})")
     except Exception as e:
         logger.error(f"Failed to get exchanges summary: {e}", exc_info=True)
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get exchanges summary: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to get exchanges summary: {str(e)}")

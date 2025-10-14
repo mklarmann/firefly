@@ -7,7 +7,6 @@
 import { useState } from 'react'
 import type { Database } from '@/types/api'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import {
   Command,

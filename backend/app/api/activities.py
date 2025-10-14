@@ -1,4 +1,5 @@
 """Activity management API endpoints."""
+
 from fastapi import APIRouter, HTTPException, Query
 from typing import Optional, List
 from pydantic import BaseModel
@@ -11,6 +12,7 @@ router = APIRouter(prefix="/activities", tags=["activities"])
 
 class CreateActivityRequest(BaseModel):
     """Request model for creating a new activity."""
+
     database: str
     code: str
     name: str
@@ -21,6 +23,7 @@ class CreateActivityRequest(BaseModel):
 
 class AddExchangeRequest(BaseModel):
     """Request model for adding an exchange to an activity."""
+
     target_database: str
     target_code: str
     input_database: str
@@ -31,6 +34,7 @@ class AddExchangeRequest(BaseModel):
 
 class UpdateExchangeRequest(BaseModel):
     """Request model for updating an exchange amount."""
+
     target_database: str
     target_code: str
     input_database: str
@@ -43,22 +47,14 @@ async def list_activities(
     database_name: str,
     offset: int = Query(0, ge=0, description="Pagination offset"),
     limit: int = Query(100, ge=1, le=50000, description="Items per page"),
-    search: Optional[str] = Query(None, description="Search term for name/code")
+    search: Optional[str] = Query(None, description="Search term for name/code"),
 ):
     """List activities in database with pagination and search."""
     try:
-        result = brightway_service.get_activities(
-            database_name,
-            offset,
-            limit,
-            search
-        )
+        result = brightway_service.get_activities(database_name, offset, limit, search)
         return result
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get activities: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to get activities: {str(e)}")
 
 
 @router.get("/{database}/{code}", response_model=ActivityDetail)
@@ -68,10 +64,7 @@ async def get_activity(database: str, code: str):
         activity = brightway_service.get_activity_detail(database, code)
         return activity
     except Exception as e:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Activity not found: {str(e)}"
-        )
+        raise HTTPException(status_code=404, detail=f"Activity not found: {str(e)}")
 
 
 @router.post("/")
@@ -84,16 +77,13 @@ async def create_activity(request: CreateActivityRequest):
             name=request.name,
             unit=request.unit,
             location=request.location,
-            comment=request.comment
+            comment=request.comment,
         )
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to create activity: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to create activity: {str(e)}")
 
 
 @router.post("/add-exchange")
@@ -106,16 +96,13 @@ async def add_exchange(request: AddExchangeRequest):
             input_database=request.input_database,
             input_code=request.input_code,
             amount=request.amount,
-            exchange_type=request.exchange_type
+            exchange_type=request.exchange_type,
         )
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to add exchange: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to add exchange: {str(e)}")
 
 
 @router.put("/update-exchange")
@@ -127,64 +114,50 @@ async def update_exchange(request: UpdateExchangeRequest):
             target_code=request.target_code,
             input_database=request.input_database,
             input_code=request.input_code,
-            new_amount=request.amount
+            new_amount=request.amount,
         )
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to update exchange: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to update exchange: {str(e)}")
 
 
 @router.delete("/{database}/{code}/exchanges/{input_database}/{input_code}")
-async def delete_exchange(
-    database: str,
-    code: str,
-    input_database: str,
-    input_code: str
-):
+async def delete_exchange(database: str, code: str, input_database: str, input_code: str):
     """Delete an exchange from an activity."""
     try:
         result = brightway_service.delete_exchange(
             target_database=database,
             target_code=code,
             input_database=input_database,
-            input_code=input_code
+            input_code=input_code,
         )
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to delete exchange: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to delete exchange: {str(e)}")
 
 
 @router.get("/search", response_model=List[Activity])
 async def search_activities(
     q: str = Query(..., description="Search term for activity name or code"),
-    limit: int = Query(50, ge=1, le=500, description="Maximum results")
+    limit: int = Query(50, ge=1, le=500, description="Maximum results"),
 ):
     """Search activities across all databases for adding as exchanges."""
     try:
         results = brightway_service.search_activities_for_exchange(q, limit)
         return results
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Search failed: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
 
 @router.get("/{database}/{code}/consumers", response_model=List[Activity])
 async def get_consumers(
     database: str,
     code: str,
-    limit: int = Query(50, ge=1, le=500, description="Maximum consumers to return")
+    limit: int = Query(50, ge=1, le=500, description="Maximum consumers to return"),
 ):
     """
     Get activities that consume this activity (downstream consumers).
@@ -197,7 +170,4 @@ async def get_consumers(
         consumers = brightway_service.get_consumers(database, code, limit)
         return consumers
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to find consumers: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to find consumers: {str(e)}")

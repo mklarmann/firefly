@@ -1,4 +1,5 @@
 """Database management API endpoints."""
+
 from fastapi import APIRouter, HTTPException
 from typing import List
 from pydantic import BaseModel
@@ -11,11 +12,13 @@ router = APIRouter(prefix="/databases", tags=["databases"])
 
 class CreateDatabaseRequest(BaseModel):
     """Request model for creating a new database."""
+
     name: str
 
 
 class CopyActivityRequest(BaseModel):
     """Request model for copying an activity."""
+
     source_database: str
     source_code: str
     target_database: str
@@ -30,10 +33,7 @@ async def list_databases():
         databases = brightway_service.get_databases()
         return databases
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get databases: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to get databases: {str(e)}")
 
 
 @router.post("/")
@@ -45,10 +45,7 @@ async def create_database(request: CreateDatabaseRequest):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to create database: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to create database: {str(e)}")
 
 
 @router.post("/copy-activity")
@@ -60,13 +57,10 @@ async def copy_activity(request: CopyActivityRequest):
             source_code=request.source_code,
             target_database=request.target_database,
             new_code=request.new_code,
-            new_name=request.new_name
+            new_name=request.new_name,
         )
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to copy activity: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to copy activity: {str(e)}")

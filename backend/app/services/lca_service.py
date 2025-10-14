@@ -11,7 +11,7 @@ Supports:
 
 import bw2data as bd
 import bw2calc as bc
-from typing import Dict, List, Tuple, Optional
+from typing import Dict, List, Tuple
 import logging
 
 logger = logging.getLogger(__name__)
@@ -39,13 +39,15 @@ class LCACalculationService:
                     method_obj = bd.Method(method)
                     metadata = method_obj.metadata
 
-                    methods.append({
-                        "name": list(method),  # Convert tuple to list for JSON serialization
-                        "display_name": " - ".join(method),
-                        "unit": metadata.get("unit", "unknown"),
-                        "description": metadata.get("description", ""),
-                        "abbreviation": metadata.get("abbreviation", "")
-                    })
+                    methods.append(
+                        {
+                            "name": list(method),  # Convert tuple to list for JSON serialization
+                            "display_name": " - ".join(method),
+                            "unit": metadata.get("unit", "unknown"),
+                            "description": metadata.get("description", ""),
+                            "abbreviation": metadata.get("abbreviation", ""),
+                        }
+                    )
                 except Exception as e:
                     logger.warning(f"Could not load method {method}: {e}")
                     continue
@@ -62,7 +64,7 @@ class LCACalculationService:
         activity_key: Tuple[str, str],
         amount: float,
         method: Tuple[str, ...],
-        top_contributions: int = 10
+        top_contributions: int = 10,
     ) -> Dict:
         """
         Perform LCA calculation for given functional unit and method.
@@ -93,7 +95,9 @@ class LCACalculationService:
             method_metadata = method_obj.metadata
             unit = method_metadata.get("unit", "unknown")
 
-            logger.info(f"Preparing LCA calculation for {amount} {activity.get('unit', '')} of {activity.get('name', '')}")
+            logger.info(
+                f"Preparing LCA calculation for {amount} {activity.get('unit', '')} of {activity.get('name', '')}"
+            )
             logger.info(f"Using method: {' - '.join(method)}")
 
             # Create LCA object and calculate
@@ -115,31 +119,23 @@ class LCACalculationService:
                     "activity": list(activity_key),  # Convert tuple to list for JSON
                     "activity_name": activity.get("name", ""),
                     "amount": amount,
-                    "unit": activity.get("unit", "")
+                    "unit": activity.get("unit", ""),
                 },
                 "method": {
                     "name": list(method),  # Convert tuple to list for JSON
                     "display_name": " - ".join(method),
                     "unit": unit,
-                    "description": method_metadata.get("description", "")
+                    "description": method_metadata.get("description", ""),
                 },
-                "results": {
-                    "total_score": float(total_score),
-                    "unit": unit
-                },
-                "contributions": contributions
+                "results": {"total_score": float(total_score), "unit": unit},
+                "contributions": contributions,
             }
 
         except Exception as e:
             logger.error(f"LCA calculation failed: {e}", exc_info=True)
             raise
 
-    def _calculate_contributions(
-        self,
-        lca,
-        total_score: float,
-        top_n: int = 10
-    ) -> List[Dict]:
+    def _calculate_contributions(self, lca, total_score: float, top_n: int = 10) -> List[Dict]:
         """
         Calculate top N contributing activities.
 
@@ -180,19 +176,26 @@ class LCACalculationService:
                         activity_name = activity.get("name", "Unknown")
                         location = activity.get("location", "")
                         database = activity_key[0] if isinstance(activity_key, tuple) else ""
-                    except:
+                    except Exception as e:
+                        logger.warning(f"Could not get activity details for {activity_key}: {e}")
                         activity_name = f"Activity {activity_key}"
                         location = ""
                         database = ""
 
-                    contributions.append({
-                        "activity_key": list(activity_key) if isinstance(activity_key, tuple) else activity_key,
-                        "activity_name": activity_name,
-                        "database": database,
-                        "location": location,
-                        "contribution": float(contribution),
-                        "contribution_percent": 0.0  # Will be calculated below
-                    })
+                    contributions.append(
+                        {
+                            "activity_key": (
+                                list(activity_key)
+                                if isinstance(activity_key, tuple)
+                                else activity_key
+                            ),
+                            "activity_name": activity_name,
+                            "database": database,
+                            "location": location,
+                            "contribution": float(contribution),
+                            "contribution_percent": 0.0,  # Will be calculated below
+                        }
+                    )
 
                 except Exception as e:
                     logger.warning(f"Could not process activity at index {activity_index}: {e}")
@@ -216,10 +219,7 @@ class LCACalculationService:
             logger.error(f"Failed to calculate contributions: {e}", exc_info=True)
             return []
 
-    def get_activity_exchanges_summary(
-        self,
-        activity_key: Tuple[str, str]
-    ) -> Dict:
+    def get_activity_exchanges_summary(self, activity_key: Tuple[str, str]) -> Dict:
         """
         Get a summary of activity exchanges for LCA setup.
 
@@ -232,11 +232,7 @@ class LCACalculationService:
         try:
             activity = bd.get_activity(activity_key)
 
-            exchanges_by_type = {
-                "production": 0,
-                "technosphere": 0,
-                "biosphere": 0
-            }
+            exchanges_by_type = {"production": 0, "technosphere": 0, "biosphere": 0}
 
             for exc in activity.exchanges():
                 exc_type = exc.get("type", "technosphere")
@@ -247,7 +243,7 @@ class LCACalculationService:
                 "activity": list(activity_key),
                 "name": activity.get("name", ""),
                 "exchanges": exchanges_by_type,
-                "total_exchanges": sum(exchanges_by_type.values())
+                "total_exchanges": sum(exchanges_by_type.values()),
             }
 
         except Exception as e:

@@ -70,7 +70,10 @@
       "Bash(npm --version)",
       "Bash(nvm alias:*)",
       "Bash(nvm use:*)",
-      "Read(//Users/mklarmann/.config/activity-browser/**)"
+      "Read(//Users/mklarmann/.config/activity-browser/**)",
+      "Bash(npm run lint)",
+      "Bash(flake8:*)",
+      "Bash(black:*)"
     ],
     "deny": [],
     "ask": []

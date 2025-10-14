@@ -1,4 +1,5 @@
 """Project management API endpoints."""
+
 from fastapi import APIRouter, HTTPException
 from typing import List
 
@@ -15,10 +16,7 @@ async def list_projects():
         projects = brightway_service.get_projects()
         return projects
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get projects: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to get projects: {str(e)}")
 
 
 @router.post("/{project_name}/switch", response_model=ProjectSwitch)
@@ -28,7 +26,4 @@ async def switch_project(project_name: str):
         result = brightway_service.switch_project(project_name)
         return result
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to switch project: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to switch project: {str(e)}")
