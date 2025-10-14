@@ -1,7 +1,15 @@
 """Core Brightway service for LCA operations (single-user mode)."""
-import bw2data as bd
+import os
 from typing import List, Dict, Optional
 import logging
+
+# IMPORTANT: Set BRIGHTWAY2_DIR environment variable BEFORE importing bw2data
+# This must happen before any brightway imports
+from app.core.config import get_settings
+settings = get_settings()
+os.environ['BRIGHTWAY2_DIR'] = settings.BRIGHTWAY_DIR
+
+import bw2data as bd
 
 logger = logging.getLogger(__name__)
 
