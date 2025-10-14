@@ -187,7 +187,16 @@ export function ActivityGraph() {
       const [sourceDb, sourceCode] = sourceNodeId.split('::')
       const [targetDb, targetCode] = targetNodeId.split('::')
 
+      const edgeId = `${sourceNodeId}->${targetNodeId}`
+
       try {
+        // Check if edge already exists
+        const existingEdge = edges.find(e => e.id === edgeId)
+        if (existingEdge) {
+          console.log('Edge already exists, skipping creation')
+          return
+        }
+
         // Add exchange in backend (source is input to target)
         await api.addExchange(targetDb, targetCode, {
           input_database: sourceDb,
@@ -198,7 +207,7 @@ export function ActivityGraph() {
 
         // Add edge to graph
         const newEdge: GraphEdge = {
-          id: `${sourceNodeId}->${targetNodeId}`,
+          id: edgeId,
           source: sourceNodeId,
           target: targetNodeId,
           type: 'editable',
@@ -221,7 +230,7 @@ export function ActivityGraph() {
         // TODO: Show error toast
       }
     },
-    [setEdges, handleAmountChange]
+    [edges, setEdges, handleAmountChange]
   )
 
   // Handle connection between nodes
@@ -268,11 +277,16 @@ export function ActivityGraph() {
         try {
           const activity = await api.getActivity(database, code)
 
-          // Add node to graph (position will be calculated)
+          // Calculate position for new node (place it to the right of the target)
+          const targetNode = nodes.find(n => n.id === targetNodeId)
+          const newX = targetNode ? targetNode.position.x + HORIZONTAL_SPACING : HORIZONTAL_SPACING
+          const newY = targetNode ? targetNode.position.y : 0
+
+          // Add node to graph
           const newNode: GraphNode = {
             id: inputNodeId,
             type: 'activity',
-            position: { x: 0, y: 0 }, // Will be repositioned
+            position: { x: newX, y: newY },
             data: {
               label: activity.name,
               name: activity.name,
@@ -293,10 +307,8 @@ export function ActivityGraph() {
           // Add exchange and edge
           await handleConnectExistingNodes(inputNodeId, targetNodeId)
 
-          // Trigger graph rebuild to recalculate positions
-          if (selectedActivity) {
-            buildGraph(selectedActivity)
-          }
+          // Note: We don't rebuild the entire graph to avoid duplicate edges
+          // The user can manually adjust node positions if needed
         } catch (err) {
           console.error('Failed to add activity:', err)
         }
