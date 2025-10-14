@@ -163,8 +163,8 @@ class ProcessManager:
                 f"User does not have '{required_permission}' permission for project '{project_name}'"
             )
 
-        if project_name not in self.workers:
-            raise ValueError(f"Worker not found for project: {project_name}")
+        # Ensure worker exists (create if needed)
+        await self.get_or_create_worker(project_name, user_id)
 
         request_id = str(uuid.uuid4())
         request = {
