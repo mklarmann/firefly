@@ -130,14 +130,8 @@ export function BrowserV1() {
     // Reload activities for the selected database
     console.log('Activity added, refreshing activities for database:', selectedDatabase);
     
-    // Force refresh activities by clearing the current list first
-    setAllActivities([]);
-    
-    // Then load all activities again
-    setTimeout(() => {
-      loadAllActivities();
-    }, 100);
-    
+    // Directly reload activities - no timeout needed
+    loadAllActivities();
   }, [loadAllActivities, selectedDatabase]);
 
   // Loading and error states

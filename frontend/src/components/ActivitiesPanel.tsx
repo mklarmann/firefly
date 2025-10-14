@@ -48,46 +48,46 @@ export function ActivitiesPanel({
     includeScore: true,
   })
 
-  // Reset to page 1 when search or filters change
+  // Reset to page 1 when search, filters, or activities change
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, filterOptions])
+  }, [searchQuery, filterOptions, activities])
 
   // Apply all filters to activities
-  const filteredActivities = activities.filter(activity => {
+  const filteredActivities = (() => {
+    let result = activities;
+    
     // First apply search query with fuse.js
-    if (searchQuery) {
-      const searchResults = fuse.search(searchQuery)
-      const matchedIds = new Set(searchResults.map(result => 
-        `${result.item.database}-${result.item.code}`
-      ))
-      const activityId = `${activity.database}-${activity.code}`
-      if (!matchedIds.has(activityId)) {
-        return false
-      }
+    if (searchQuery && searchQuery.trim()) {
+      const searchResults = fuse.search(searchQuery);
+      result = searchResults.map(r => r.item);
     }
     
-    // Apply additional filters if provided
+    // Then apply additional filters if provided
     if (filterOptions) {
-      // Filter by location
-      if (filterOptions.location && activity.location !== filterOptions.location) {
-        return false
-      }
-      
-      // Filter by unit
-      if (filterOptions.unit && activity.unit !== filterOptions.unit) {
-        return false
-      }
-      
-      // Filter for activities with exchanges
-      if (filterOptions.onlyWithExchanges) {
-        // This would require additional API calls or data, for now we'll skip
-        // In a real implementation, we'd need to check if the activity has exchanges
-      }
+      result = result.filter(activity => {
+        // Filter by location
+        if (filterOptions.location && activity.location !== filterOptions.location) {
+          return false;
+        }
+        
+        // Filter by unit
+        if (filterOptions.unit && activity.unit !== filterOptions.unit) {
+          return false;
+        }
+        
+        // Filter for activities with exchanges
+        if (filterOptions.onlyWithExchanges) {
+          // This would require additional API calls or data, for now we'll skip
+          // In a real implementation, we'd need to check if the activity has exchanges
+        }
+        
+        return true;
+      });
     }
     
-    return true
-  })
+    return result;
+  })()
 
   // Pagination
   const totalPages = Math.ceil(filteredActivities.length / itemsPerPage)

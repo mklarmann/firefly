@@ -44,16 +44,61 @@ export function AddActivityDialog({
   const [newCode, setNewCode] = useState('');
   const [newName, setNewName] = useState('');
 
+  const fetchDatabases = async () => {
+    try {
+      console.log('Fetching databases...');
+      const data = await api.getDatabases();
+      console.log('All databases:', data);
+      // Filter out the target database as we don't want to copy from the same database
+      const filteredDatabases = data.filter(db => db.name !== targetDatabase);
+      console.log('Filtered databases (excluding target):', filteredDatabases);
+      setDatabases(filteredDatabases);
+    } catch (error) {
+      console.error('Failed to fetch databases:', error);
+      toast.error('Failed to load databases');
+    }
+  };
+
+  const loadActivitiesFromDatabase = async () => {
+    if (!sourceDatabase) return;
+    
+    console.log('Loading activities from database:', sourceDatabase);
+    setIsLoading(true);
+    try {
+      const result = await api.getActivities(sourceDatabase, 0, 1000);
+      console.log(`Loaded ${result.activities.length} activities from ${sourceDatabase}`);
+      setActivities(result.activities);
+    } catch (error) {
+      console.error('Failed to load activities:', error);
+      toast.error('Failed to load activities from database');
+      setActivities([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   // Fetch databases when dialog opens
   useEffect(() => {
     if (open) {
+      console.log('Dialog opened, target database:', targetDatabase);
       fetchDatabases();
     }
-  }, [open]);
+  }, [open, targetDatabase]);
+
+  // Load activities when source database changes
+  useEffect(() => {
+    if (sourceDatabase) {
+      console.log('Source database changed to:', sourceDatabase);
+      loadActivitiesFromDatabase();
+    } else {
+      setActivities([]);
+    }
+  }, [sourceDatabase]);
 
   // Reset form when dialog closes
   useEffect(() => {
     if (!open) {
+      console.log('Dialog closed, resetting form');
       setSourceDatabase('');
       setSearchTerm('');
       setActivities([]);
@@ -63,35 +108,38 @@ export function AddActivityDialog({
     }
   }, [open]);
 
-  const fetchDatabases = async () => {
-    try {
-      const data = await api.getDatabases();
-      // Filter out the target database as we don't want to copy from the same database
-      const filteredDatabases = data.filter(db => db.name !== targetDatabase);
-      setDatabases(filteredDatabases);
-    } catch (error) {
-      console.error('Failed to fetch databases:', error);
-      toast.error('Failed to load databases');
+  const handleSearch = () => {
+    if (!searchTerm.trim()) {
+      // If search is empty, reload all activities
+      loadActivitiesFromDatabase();
+      return;
     }
-  };
-
-  const handleSearch = async () => {
-    if (!sourceDatabase || !searchTerm.trim()) return;
     
+    // Filter the already loaded activities
     setIsLoading(true);
-    try {
-      // Search for activities in the selected database
-      const result = await api.searchActivities(searchTerm);
-      const filteredActivities = result.filter(
-        activity => activity.database === sourceDatabase
-      );
-      setActivities(filteredActivities);
-    } catch (error) {
-      console.error('Failed to search activities:', error);
-      toast.error('Failed to search activities');
-    } finally {
-      setIsLoading(false);
-    }
+    const searchLower = searchTerm.toLowerCase();
+    
+    // Get all activities again and filter
+    api.getActivities(sourceDatabase, 0, 1000)
+      .then(result => {
+        const filteredActivities = result.activities.filter(
+          activity => 
+            activity.name.toLowerCase().includes(searchLower) ||
+            activity.code.toLowerCase().includes(searchLower)
+        );
+        setActivities(filteredActivities);
+        
+        if (filteredActivities.length === 0) {
+          toast.info('No activities found matching your search');
+        }
+      })
+      .catch(error => {
+        console.error('Failed to search activities:', error);
+        toast.error('Failed to search activities');
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
   };
 
   const handleActivitySelect = (activity: Activity) => {
@@ -107,7 +155,7 @@ export function AddActivityDialog({
     
     setIsSubmitting(true);
     try {
-      await api.copyActivity(
+      const result = await api.copyActivity(
         sourceDatabase,
         selectedActivity.code,
         targetDatabase,
@@ -115,9 +163,17 @@ export function AddActivityDialog({
         newName || undefined
       );
       
+      console.log('Activity copied successfully:', result);
+      
+      // Show success message and close dialog
       toast.success('Activity copied successfully');
       onOpenChange(false);
-      onActivityAdded();
+      
+      // Wait a moment before triggering the reload
+      setTimeout(() => {
+        console.log('Calling onActivityAdded callback after successful copy');
+        onActivityAdded();
+      }, 300);
     } catch (error) {
       console.error('Failed to copy activity:', error);
       toast.error('Failed to copy activity. Please try again.');
@@ -141,22 +197,31 @@ export function AddActivityDialog({
                 Source Database
               </Label>
               <div className="col-span-3">
-                <Select 
-                  value={sourceDatabase} 
-                  onValueChange={setSourceDatabase}
-                  disabled={isSubmitting}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select a database" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {databases.map(db => (
-                      <SelectItem key={db.name} value={db.name}>
-                        {db.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {databases.length === 0 ? (
+                  <div className="text-sm text-muted-foreground">
+                    No other databases available. Please create or select a different database first.
+                  </div>
+                ) : (
+                  <Select 
+                    value={sourceDatabase} 
+                    onValueChange={(value) => {
+                      console.log('Source database selected:', value);
+                      setSourceDatabase(value);
+                    }}
+                    disabled={isSubmitting}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder={`Select from ${databases.length} database(s)`} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {databases.map(db => (
+                        <SelectItem key={db.name} value={db.name}>
+                          {db.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
             </div>
             

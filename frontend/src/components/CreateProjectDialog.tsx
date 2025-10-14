@@ -55,7 +55,16 @@ export function CreateProjectDialog({
       onProjectCreated();
     } catch (error) {
       console.error('Failed to create project:', error);
-      toast.error('Failed to create project. Please try again.');
+      // Show more specific error message
+      const errorMessage = error instanceof Error 
+        ? error.message 
+        : 'Failed to create project. Please try again.';
+      toast.error(errorMessage);
+      
+      // If project already exists, show specific error
+      if (errorMessage.includes('already exists')) {
+        setNameError('A project with this name already exists');
+      }
     } finally {
       setIsSubmitting(false);
     }
