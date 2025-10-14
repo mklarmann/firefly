@@ -582,7 +582,7 @@ release:publish:
         "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/releases"
 
     - echo "Release ${TAG} created successfully!"
-    - echo "View it at: ${CI_PROJECT_URL}/-/releases/${TAG}"
+    - echo "View it at - ${CI_PROJECT_URL}/-/releases/${TAG}"
   artifacts:
     paths:
       - frontend/src-tauri/target/release/bundle/**/*
