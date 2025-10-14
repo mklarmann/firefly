@@ -17,6 +17,10 @@ import type {
   ExchangeUpdate,
   ExchangeDeleteResponse,
   Activity,
+  ProjectPermissionsResponse,
+  PermissionGrantRequest,
+  PermissionResponse,
+  UserSearchResponse,
 } from '@/types/api'
 
 // Check if running in Tauri
@@ -314,6 +318,44 @@ export const api = {
 
     const response = await apiClient.get<Activity[]>(
       `/activities/${database}/${code}/consumers?${params}`
+    )
+    return response.data
+  },
+
+  /**
+   * Permissions API
+   */
+  async getProjectPermissions(projectName: string): Promise<ProjectPermissionsResponse> {
+    const response = await apiClient.get<ProjectPermissionsResponse>(
+      `/permissions/projects/${projectName}`
+    )
+    return response.data
+  },
+
+  async grantPermission(
+    projectName: string,
+    request: PermissionGrantRequest
+  ): Promise<PermissionResponse> {
+    const response = await apiClient.post<PermissionResponse>(
+      `/permissions/projects/${projectName}`,
+      request
+    )
+    return response.data
+  },
+
+  async revokePermission(
+    projectName: string,
+    userId: number
+  ): Promise<PermissionResponse> {
+    const response = await apiClient.delete<PermissionResponse>(
+      `/permissions/projects/${projectName}/users/${userId}`
+    )
+    return response.data
+  },
+
+  async searchUsers(query: string): Promise<UserSearchResponse> {
+    const response = await apiClient.get<UserSearchResponse>(
+      `/permissions/users/search?q=${encodeURIComponent(query)}`
     )
     return response.data
   },

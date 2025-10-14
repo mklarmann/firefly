@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
 from app.core.process_manager import get_process_manager
 from app.core.init_permissions import initialize_permissions_db
-from app.api import projects, databases, activities, calculations, auth
+from app.api import projects, databases, activities, calculations, auth, permissions
 from app.services.brightway_service import brightway_service
 
 # Configure logging
@@ -42,6 +42,7 @@ app.include_router(projects.router, prefix=settings.API_V1_STR)
 app.include_router(databases.router, prefix=settings.API_V1_STR)
 app.include_router(activities.router, prefix=settings.API_V1_STR)
 app.include_router(calculations.router, prefix=settings.API_V1_STR)
+app.include_router(permissions.router, prefix=settings.API_V1_STR)
 
 
 @app.on_event("startup")
