@@ -52,13 +52,16 @@
       "Bash(lsof:*)",
       "Bash(xargs kill:*)",
       "Bash(git fetch:*)",
+      "Bash(git merge:*)",
+      "Bash(git rebase:*)",
       "WebFetch(domain:tauri.app)",
       "Bash(npm run tauri init:*)",
       "Bash(npm run tauri:*)",
       "Bash(cargo build:*)",
       "Bash(npx @tauri-apps/cli icon:*)",
       "Bash(sips:*)",
-      "Bash(open:*)"
+      "Bash(open:*)",
+      "Read(//home/hfinger/code/eaternity/test-react-eos/app/dashboard/**)"
     ],
     "deny": [],
     "ask": []

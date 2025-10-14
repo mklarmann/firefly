@@ -15,6 +15,7 @@ import {
   useEdgesState,
   Panel,
   BackgroundVariant,
+  PanOnScrollMode,
   type Node,
   type Edge,
 } from '@xyflow/react'
@@ -47,6 +48,11 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
+import ActivityNode from '@/components/graph/ActivityNode'
+import EditableEdge from '@/components/graph/EditableEdge'
+import { AddInputDialog } from '@/components/graph/AddInputDialog'
+import { ActivityDetailSheet } from '@/components/ActivityDetailSheet'
+import type { Connection } from '@xyflow/react'
 
 interface GraphNode extends Node {
   data: {
@@ -59,6 +65,7 @@ interface GraphNode extends Node {
     isCenter: boolean
     depth: number
     direction: 'input' | 'output' | 'center'
+    productionAmount?: number
   }
 }
 
@@ -72,6 +79,15 @@ interface GraphEdge extends Edge {
 const VERTICAL_SPACING = 120
 const HORIZONTAL_SPACING = 300
 
+// Register custom node and edge types
+const nodeTypes = {
+  activity: ActivityNode,
+}
+
+const edgeTypes = {
+  editable: EditableEdge,
+}
+
 export function ActivityGraph() {
   const { currentProject, databases, fetchProjects, isLoading, error } = useAppStore()
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
@@ -82,10 +98,284 @@ export function ActivityGraph() {
   const [open, setOpen] = useState(false)
 
   // Depth controls
-  const [inputDepth, setInputDepth] = useState<number>(2)
+  const [inputDepth, setInputDepth] = useState<number>(1)
+
+  // Collapsed nodes tracking
+  const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(new Set())
+
+  // Selected node for detail sheet
+  const [selectedNodeDetail, setSelectedNodeDetail] = useState<ActivityDetail | null>(null)
+  const [detailSheetOpen, setDetailSheetOpen] = useState(false)
+
+  // Add input dialog state
+  const [addInputDialogOpen, setAddInputDialogOpen] = useState(false)
+  const [pendingConnection, setPendingConnection] = useState<{
+    sourceNodeId: string
+    targetNodeId: string | null
+  } | null>(null)
 
   const [nodes, setNodes, onNodesChange] = useNodesState<GraphNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<GraphEdge>([])
+
+  // Handle node collapse/expand
+  const handleToggleCollapse = useCallback((nodeId: string) => {
+    setCollapsedNodes((prev) => {
+      const newSet = new Set(prev)
+      if (newSet.has(nodeId)) {
+        newSet.delete(nodeId)
+      } else {
+        newSet.add(nodeId)
+      }
+      return newSet
+    })
+  }, [])
+
+  // Handle node click for detail sheet
+  const handleNodeClick = useCallback(async (nodeId: string, nodeData: any) => {
+    try {
+      const [database, code] = nodeId.split('::')
+      const detail = await api.getActivity(database, code)
+      setSelectedNodeDetail(detail)
+      setDetailSheetOpen(true)
+    } catch (error) {
+      console.error('Failed to load activity detail:', error)
+    }
+  }, [])
+
+  // Handle edge amount change
+  const handleAmountChange = useCallback(
+    async (edgeId: string, newAmount: number) => {
+      console.log(`Updating edge ${edgeId} amount to ${newAmount}`)
+
+      // Parse edge ID to get source and target node IDs
+      // Format: "sourceDb::sourceCode->targetDb::targetCode"
+      const [sourceNodeId, targetNodeId] = edgeId.split('->')
+      const [sourceDb, sourceCode] = sourceNodeId.split('::')
+      const [targetDb, targetCode] = targetNodeId.split('::')
+
+      try {
+        // Update the edge amount in the backend
+        await api.updateExchange(
+          targetDb,
+          targetCode,
+          sourceDb,
+          sourceCode,
+          { amount: newAmount }
+        )
+
+        // Update the edge in the local state
+        setEdges((eds) =>
+          eds.map((edge) => {
+            if (edge.id === edgeId) {
+              return {
+                ...edge,
+                label: `${newAmount.toFixed(2)} ${edge.data.unit}`,
+                data: {
+                  ...edge.data,
+                  amount: newAmount,
+                },
+              }
+            }
+            return edge
+          })
+        )
+
+        console.log(`Successfully updated edge ${edgeId}`)
+      } catch (err) {
+        console.error(`Failed to update edge ${edgeId}:`, err)
+        // TODO: Show error toast to user
+      }
+    },
+    [setEdges]
+  )
+
+  // Handle edge deletion
+  const handleEdgeDelete = useCallback(
+    async (edgeId: string) => {
+      console.log(`Deleting edge ${edgeId}`)
+
+      // Parse edge ID to get source and target node IDs
+      const [sourceNodeId, targetNodeId] = edgeId.split('->')
+      const [sourceDb, sourceCode] = sourceNodeId.split('::')
+      const [targetDb, targetCode] = targetNodeId.split('::')
+
+      try {
+        // Delete exchange in backend
+        await api.deleteExchange(targetDb, targetCode, sourceDb, sourceCode)
+
+        // Remove edge from graph
+        setEdges((eds) => eds.filter((edge) => edge.id !== edgeId))
+
+        console.log(`Successfully deleted edge ${edgeId}`)
+      } catch (err) {
+        console.error(`Failed to delete edge ${edgeId}:`, err)
+        // TODO: Show error toast to user
+      }
+    },
+    [setEdges]
+  )
+
+  // Handle connecting two existing nodes
+  const handleConnectExistingNodes = useCallback(
+    async (sourceNodeId: string, targetNodeId: string) => {
+      console.log(`Connecting existing nodes: ${sourceNodeId} -> ${targetNodeId}`)
+
+      const [sourceDb, sourceCode] = sourceNodeId.split('::')
+      const [targetDb, targetCode] = targetNodeId.split('::')
+
+      const edgeId = `${sourceNodeId}->${targetNodeId}`
+
+      try {
+        // Check if edge already exists
+        const existingEdge = edges.find(e => e.id === edgeId)
+        if (existingEdge) {
+          console.log('Edge already exists, skipping creation')
+          return
+        }
+
+        // Add exchange in backend (source is input to target)
+        await api.addExchange(targetDb, targetCode, {
+          input_database: sourceDb,
+          input_code: sourceCode,
+          amount: 0, // Initialize with zero
+          type: 'technosphere',
+        })
+
+        // Add edge to graph
+        const newEdge: GraphEdge = {
+          id: edgeId,
+          source: sourceNodeId,
+          target: targetNodeId,
+          type: 'editable',
+          animated: false,
+          style: {
+            stroke: '#94a3b8',
+            strokeWidth: 2,
+          },
+          data: {
+            amount: 0,
+            unit: 'unit', // Will be updated when user edits
+            onAmountChange: handleAmountChange,
+            onDelete: handleEdgeDelete,
+          },
+        }
+
+        setEdges((eds) => [...eds, newEdge])
+        console.log('Successfully connected nodes and added exchange')
+      } catch (err) {
+        console.error('Failed to connect nodes:', err)
+        // TODO: Show error toast
+      }
+    },
+    [edges, setEdges, handleAmountChange, handleEdgeDelete]
+  )
+
+  // Handle connection between nodes
+  const onConnect = useCallback(
+    (connection: Connection) => {
+      if (!connection.source || !connection.target) return
+
+      console.log('Connection created:', connection)
+
+      // Check if target node exists (connecting to existing node)
+      const targetNode = nodes.find(n => n.id === connection.target)
+
+      if (targetNode) {
+        // Connecting two existing nodes
+        handleConnectExistingNodes(connection.source, connection.target)
+      } else {
+        // Dragging to empty space - open dialog
+        setPendingConnection({
+          sourceNodeId: connection.source,
+          targetNodeId: null,
+        })
+        setAddInputDialogOpen(true)
+      }
+    },
+    [nodes, handleConnectExistingNodes]
+  )
+
+  // Handle selecting existing activity from dialog
+  const handleSelectExistingActivity = useCallback(
+    async (database: string, code: string) => {
+      if (!pendingConnection) return
+
+      const inputNodeId = `${database}::${code}`
+      const targetNodeId = pendingConnection.sourceNodeId
+
+      // Check if node already exists in graph
+      const existingNode = nodes.find(n => n.id === inputNodeId)
+
+      if (existingNode) {
+        // Node exists, just add the edge
+        await handleConnectExistingNodes(inputNodeId, targetNodeId)
+      } else {
+        // Fetch activity details to add to graph
+        try {
+          const activity = await api.getActivity(database, code)
+
+          // Calculate position for new node (place it to the right of the target)
+          const targetNode = nodes.find(n => n.id === targetNodeId)
+          const newX = targetNode ? targetNode.position.x + HORIZONTAL_SPACING : HORIZONTAL_SPACING
+          const newY = targetNode ? targetNode.position.y : 0
+
+          // Add node to graph
+          const newNode: GraphNode = {
+            id: inputNodeId,
+            type: 'activity',
+            position: { x: newX, y: newY },
+            data: {
+              label: activity.name,
+              name: activity.name,
+              location: activity.location || 'Unknown',
+              database: database,
+              code: code,
+              unit: activity.unit || '',
+              isCenter: false,
+              depth: 0,
+              direction: 'input',
+              onToggleCollapse: handleToggleCollapse,
+              onNodeClick: handleNodeClick,
+            },
+          }
+
+          setNodes((nds) => [...nds, newNode])
+
+          // Add exchange and edge
+          await handleConnectExistingNodes(inputNodeId, targetNodeId)
+
+          // Note: We don't rebuild the entire graph to avoid duplicate edges
+          // The user can manually adjust node positions if needed
+        } catch (err) {
+          console.error('Failed to add activity:', err)
+        }
+      }
+
+      setPendingConnection(null)
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pendingConnection, nodes, selectedActivity, setNodes, handleConnectExistingNodes, handleToggleCollapse, handleNodeClick]
+  )
+
+  // Handle creating new activity from dialog
+  const handleCreateNewActivity = useCallback(
+    async (database: string, code: string, name: string, unit: string, location: string) => {
+      if (!pendingConnection) return
+
+      try {
+        // Create activity in backend
+        await api.createActivity(database, code, name, unit, location)
+
+        // Now add it as input
+        await handleSelectExistingActivity(database, code)
+      } catch (err) {
+        console.error('Failed to create activity:', err)
+        // TODO: Show error toast
+      }
+    },
+    [pendingConnection, handleSelectExistingActivity]
+  )
+
 
   // Fetch projects on mount
   useEffect(() => {
@@ -99,7 +389,7 @@ export function ActivityGraph() {
 
       setLoadingActivities(true)
       try {
-        const result = await api.getActivities(selectedDatabase, 0, 1000)
+        const result = await api.getActivities(selectedDatabase, 0, 50000)
         setActivities(result.activities)
       } catch (err) {
         console.error('Failed to load activities:', err)
@@ -119,7 +409,10 @@ export function ActivityGraph() {
     const newNodes: GraphNode[] = []
     const newEdges: GraphEdge[] = []
     const visitedNodes = new Set<string>()
+    const visitedEdges = new Set<string>() // Track edges to prevent duplicates
     const nodePositions = new Map<string, { depth: number; index: number; direction: 'input' | 'output' | 'center' }>()
+    const activityInfoMap = new Map<string, Activity>()
+    const productionAmounts = new Map<string, number>() // Track production amounts per node
 
     try {
       // Track nodes at each depth for positioning
@@ -156,6 +449,13 @@ export function ActivityGraph() {
           const detail: ActivityDetail = await api.getActivity(activity.database, activity.code)
           console.log(`Activity detail for ${activity.database}::${activity.code}:`, detail)
 
+          // Store production exchange amount (typically there's only one)
+          if (detail.exchanges.production && detail.exchanges.production.length > 0) {
+            const productionExchange = detail.exchanges.production[0]
+            productionAmounts.set(nodeId, productionExchange.amount)
+            console.log(`Production amount for ${nodeId}: ${productionExchange.amount}`)
+          }
+
           // Process technosphere inputs (these are the upstream dependencies)
           if (detail.exchanges.technosphere && currentDepth <= inputDepth) {
             console.log(`Found ${detail.exchanges.technosphere.length} technosphere exchanges for ${activity.database}::${activity.code}`)
@@ -163,20 +463,31 @@ export function ActivityGraph() {
               if (exchange.input_key) {
                 const [inputDb, inputCode] = exchange.input_key
                 const inputNodeId = createNodeId(inputDb, inputCode)
+                const edgeId = `${inputNodeId}->${nodeId}`
 
-                // Add edge from input to current (left to right)
-                newEdges.push({
-                  id: `${inputNodeId}->${nodeId}`,
-                  source: inputNodeId,
-                  target: nodeId,
-                  label: `${exchange.amount.toFixed(2)} ${exchange.unit}`,
-                  type: 'smoothstep',
-                  animated: false,
-                  data: {
-                    amount: exchange.amount,
-                    unit: exchange.unit,
-                  },
-                })
+                // Only add edge if it doesn't already exist
+                if (!visitedEdges.has(edgeId)) {
+                  visitedEdges.add(edgeId)
+
+                  // Add edge from input to current (left to right)
+                  newEdges.push({
+                    id: edgeId,
+                    source: inputNodeId,
+                    target: nodeId,
+                    type: 'editable', // Use custom editable edge
+                    animated: false,
+                    style: {
+                      stroke: '#94a3b8',
+                      strokeWidth: 2,
+                    },
+                    data: {
+                      amount: exchange.amount,
+                      unit: exchange.unit,
+                      onAmountChange: handleAmountChange,
+                      onDelete: handleEdgeDelete,
+                    },
+                  })
+                }
 
                 // Recursively traverse this input
                 const inputActivity: Activity = {
@@ -187,6 +498,9 @@ export function ActivityGraph() {
                   location: exchange.input_location,
                   database: inputDb,
                 }
+
+                // Store activity info for later use
+                activityInfoMap.set(inputNodeId, inputActivity)
 
                 await traverseInputs(inputActivity, currentDepth + 1, nodeId)
               }
@@ -214,14 +528,17 @@ export function ActivityGraph() {
       // Now mark center as visited to prevent duplicate processing
       visitedNodes.add(centerNodeId)
 
+      // Store center activity info
+      activityInfoMap.set(centerNodeId, centerActivity)
+
       // Create nodes with calculated positions
       for (const [nodeId, position] of nodePositions.entries()) {
         const [db, code] = nodeId.split('::')
 
-        // Find activity info
-        let activityInfo = activities.find(a => a.database === db && a.code === code)
-        if (!activityInfo && db === centerActivity.database && code === centerActivity.code) {
-          activityInfo = centerActivity
+        // Find activity info - first check our map, then fall back to the activities array
+        let activityInfo = activityInfoMap.get(nodeId)
+        if (!activityInfo) {
+          activityInfo = activities.find(a => a.database === db && a.code === code)
         }
 
         let x = 0
@@ -237,14 +554,17 @@ export function ActivityGraph() {
           const totalInLayer = layerNodes.length
           const verticalOffset = (position.index - (totalInLayer - 1) / 2) * VERTICAL_SPACING
 
-          x = -position.depth * HORIZONTAL_SPACING
+          // FLIPPED: Inputs flow from RIGHT to LEFT (inputs on right side)
+          // Inputs have POSITIVE X (they're on the right)
+          // Higher depth = further right
+          x = position.depth * HORIZONTAL_SPACING
 
           y = verticalOffset
         }
 
         newNodes.push({
           id: nodeId,
-          type: 'default',
+          type: 'activity', // Use custom activity node
           position: { x, y },
           data: {
             label: activityInfo?.name || code,
@@ -256,13 +576,8 @@ export function ActivityGraph() {
             isCenter: nodeId === centerNodeId,
             depth: position.depth,
             direction: position.direction,
+            productionAmount: productionAmounts.get(nodeId),
           },
-          style: nodeId === centerNodeId ? {
-            backgroundColor: '#3b82f6',
-            color: 'white',
-            fontWeight: 'bold',
-            border: '3px solid #1e40af',
-          } : undefined,
         })
       }
 
@@ -271,15 +586,25 @@ export function ActivityGraph() {
       console.log(`Graph building complete. Nodes: ${newNodes.length}, Edges: ${newEdges.length}`)
       console.log('Final nodes:', newNodes)
       console.log('Final edges:', newEdges)
-      
-      setNodes(newNodes)
+
+      // Add handlers to all nodes
+      const nodesWithHandlers = newNodes.map(node => ({
+        ...node,
+        data: {
+          ...node.data,
+          onToggleCollapse: handleToggleCollapse,
+          onNodeClick: handleNodeClick,
+        },
+      }))
+
+      setNodes(nodesWithHandlers)
       setEdges(newEdges)
     } catch (err) {
       console.error('Failed to build graph:', err)
     } finally {
       setLoadingGraph(false)
     }
-  }, [inputDepth, activities, setNodes, setEdges])
+  }, [inputDepth, activities, setNodes, setEdges, handleAmountChange, handleEdgeDelete])
 
   const handleActivitySelect = (activityCode: string) => {
     const activity = activities.find(a => a.code === activityCode)
@@ -295,6 +620,43 @@ export function ActivityGraph() {
       buildGraph(selectedActivity)
     }
   }, [selectedActivity, inputDepth, buildGraph])
+
+  // Filter nodes and edges based on collapsed state
+  useEffect(() => {
+    if (nodes.length === 0) return
+
+    // Find all nodes that should be hidden (descendants of collapsed nodes)
+    const hiddenNodeIds = new Set<string>()
+
+    const findDescendants = (nodeId: string) => {
+      edges.forEach((edge) => {
+        if (edge.source === nodeId && !hiddenNodeIds.has(edge.target)) {
+          hiddenNodeIds.add(edge.target)
+          findDescendants(edge.target)
+        }
+      })
+    }
+
+    collapsedNodes.forEach((nodeId) => {
+      findDescendants(nodeId)
+    })
+
+    // Update node visibility
+    setNodes((nds) =>
+      nds.map((node) => ({
+        ...node,
+        hidden: hiddenNodeIds.has(node.id),
+      }))
+    )
+
+    // Update edge visibility
+    setEdges((eds) =>
+      eds.map((edge) => ({
+        ...edge,
+        hidden: hiddenNodeIds.has(edge.source) || hiddenNodeIds.has(edge.target),
+      }))
+    )
+  }, [collapsedNodes, setNodes, setEdges])
 
   // Loading and error states
   if (isLoading) {
@@ -324,20 +686,26 @@ export function ActivityGraph() {
         <h1 className="text-2xl font-bold">Activity Graph Visualization</h1>
       </div>
 
-      {/* Database Selection */}
-      {currentProject && (
-        <DatabasesPanel
-          databases={databases}
-          selectedDatabase={selectedDatabase}
-          onSelectDatabase={setSelectedDatabase}
-        />
-      )}
+      {/* Controls Row - Side by Side */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Database Selection */}
+        {currentProject && (
+          <div className="bg-card p-4 rounded-lg border">
+            <Label className="text-sm font-medium mb-2 block">Database</Label>
+            <DatabasesPanel
+              databases={databases}
+              selectedDatabase={selectedDatabase}
+              onSelectDatabase={setSelectedDatabase}
+            />
+          </div>
+        )}
 
-      {/* Activity Selection */}
-      {selectedDatabase && (
-        <div className="bg-card p-4 rounded-lg border space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="activity-select">Select Activity</Label>
+        {/* Activity Selection */}
+        {selectedDatabase && (
+          <div className="bg-card p-4 rounded-lg border">
+            <Label htmlFor="activity-select" className="text-sm font-medium mb-2 block">
+              Select Activity
+            </Label>
             <Popover open={open} onOpenChange={setOpen}>
               <PopoverTrigger asChild>
                 <Button
@@ -364,7 +732,7 @@ export function ActivityGraph() {
                   <CommandList>
                     <CommandEmpty>No activities found.</CommandEmpty>
                     <CommandGroup>
-                      {activities.slice(0, 100).map((activity) => (
+                      {activities.map((activity) => (
                         <CommandItem
                           key={`${activity.database}-${activity.code}`}
                           value={`${activity.name} ${activity.location} ${activity.code}`}
@@ -391,28 +759,14 @@ export function ActivityGraph() {
               </PopoverContent>
             </Popover>
           </div>
+        )}
 
-          {selectedActivity && (
-            <div className="p-3 bg-blue-50 dark:bg-blue-950 rounded border border-blue-200 dark:border-blue-800">
-              <div className="text-sm font-medium text-blue-900 dark:text-blue-100">
-                Selected Activity:
-              </div>
-              <div className="font-semibold text-blue-900 dark:text-blue-100">
-                {selectedActivity.name}
-              </div>
-              <div className="text-sm text-blue-700 dark:text-blue-300">
-                {selectedActivity.location} • {selectedActivity.unit}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Depth Controls */}
-      {selectedActivity && (
-        <div className="bg-card p-4 rounded-lg border">
-          <div className="space-y-2">
-            <Label htmlFor="input-depth">Input Depth (Upstream)</Label>
+        {/* Depth Controls */}
+        {selectedActivity && (
+          <div className="bg-card p-4 rounded-lg border">
+            <Label htmlFor="input-depth" className="text-sm font-medium mb-2 block">
+              Input Depth (Upstream)
+            </Label>
             <Select
               value={inputDepth.toString()}
               onValueChange={(val) => setInputDepth(parseInt(val))}
@@ -428,30 +782,38 @@ export function ActivityGraph() {
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">
-              How many levels of inputs (upstream dependencies) to show
+            <p className="text-xs text-muted-foreground mt-1">
+              Levels of upstream dependencies
             </p>
           </div>
+        )}
+      </div>
 
-          {loadingGraph && (
-            <div className="flex items-center justify-center p-4 text-muted-foreground mt-4">
-              <Loader2 className="h-4 w-4 animate-spin mr-2" />
-              Building Graph...
-            </div>
-          )}
+      {/* Loading indicator */}
+      {loadingGraph && (
+        <div className="flex items-center justify-center p-4 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
+          <Loader2 className="h-4 w-4 animate-spin mr-2 text-blue-700 dark:text-blue-300" />
+          <span className="text-blue-700 dark:text-blue-300">Building Graph...</span>
         </div>
       )}
 
       {/* React Flow Graph */}
       {selectedActivity && nodes.length > 0 && (
-        <div className="h-[700px] border rounded-lg bg-background" data-testid="activity-graph">
+        <div className="h-[700px] border rounded-lg bg-background relative" data-testid="activity-graph">
           <ReactFlow
             nodes={nodes}
             edges={edges}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
             fitView
             attributionPosition="bottom-left"
+            panOnScroll={true}
+            panOnScrollMode={PanOnScrollMode.Free}
+            zoomOnScroll={false}
+            zoomOnPinch={true}
           >
             <Background variant={BackgroundVariant.Dots} gap={12} size={1} />
             <Controls />
@@ -469,12 +831,33 @@ export function ActivityGraph() {
                 <div><strong>Input Depth:</strong> {inputDepth}</div>
               </div>
               <div className="pt-2 border-t text-xs text-muted-foreground">
-                <div>← Inputs (Upstream Dependencies)</div>
+                <div>Inputs (Upstream) →</div>
+                <div className="text-xs text-muted-foreground mt-1">
+                  Scroll to pan • Pinch to zoom
+                </div>
               </div>
             </Panel>
           </ReactFlow>
         </div>
       )}
+
+      {/* Activity Detail Sheet */}
+      <ActivityDetailSheet
+        activity={selectedNodeDetail}
+        isOpen={detailSheetOpen}
+        onClose={() => {
+          setDetailSheetOpen(false)
+          setSelectedNodeDetail(null)
+        }}
+        onActivityUpdate={(updated) => {
+          setSelectedNodeDetail(updated)
+          // Optionally rebuild graph to reflect changes
+          if (selectedActivity) {
+            buildGraph(selectedActivity)
+          }
+        }}
+      />
+
 
       {/* Empty state */}
       {!selectedDatabase && (
@@ -496,6 +879,20 @@ export function ActivityGraph() {
           </p>
         </div>
       )}
+
+      {/* Add Input Dialog */}
+      <AddInputDialog
+        open={addInputDialogOpen}
+        onClose={() => {
+          setAddInputDialogOpen(false)
+          setPendingConnection(null)
+        }}
+        onSelectExisting={handleSelectExistingActivity}
+        onCreateNew={handleCreateNewActivity}
+        databases={databases}
+        activities={activities}
+        sourceNodeId={pendingConnection?.sourceNodeId || null}
+      />
     </div>
   )
 }
