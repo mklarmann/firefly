@@ -430,6 +430,46 @@ class BrightwayService:
             logger.error(f"Failed to update exchange amount: {e}")
             raise
 
+    def delete_exchange(
+        self,
+        target_database: str,
+        target_code: str,
+        input_database: str,
+        input_code: str
+    ) -> Dict:
+        """Delete an exchange from an activity."""
+        try:
+            # Get target activity
+            target_activity = bd.get_activity((target_database, target_code))
+
+            # Find and delete the exchange
+            exchange_found = False
+            for exc in target_activity.exchanges():
+                if exc.input and exc.input.key == (input_database, input_code):
+                    # Don't delete production exchanges
+                    if exc.get("type") == "production":
+                        raise ValueError("Cannot delete production exchange")
+                    exc.delete()
+                    exchange_found = True
+                    break
+
+            if not exchange_found:
+                raise ValueError(f"Exchange from ({input_database}, {input_code}) not found in ({target_database}, {target_code})")
+
+            target_activity.save()
+
+            logger.info(f"Deleted exchange from ({input_database}, {input_code}) in ({target_database}, {target_code})")
+
+            return {
+                "success": True,
+                "message": "Exchange deleted successfully",
+                "target": {"database": target_database, "code": target_code},
+                "input": {"database": input_database, "code": input_code}
+            }
+        except Exception as e:
+            logger.error(f"Failed to delete exchange: {e}")
+            raise
+
     def get_consumers(
         self,
         database: str,

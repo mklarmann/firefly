@@ -139,6 +139,31 @@ async def update_exchange(request: UpdateExchangeRequest):
         )
 
 
+@router.delete("/{database}/{code}/exchanges/{input_database}/{input_code}")
+async def delete_exchange(
+    database: str,
+    code: str,
+    input_database: str,
+    input_code: str
+):
+    """Delete an exchange from an activity."""
+    try:
+        result = brightway_service.delete_exchange(
+            target_database=database,
+            target_code=code,
+            input_database=input_database,
+            input_code=input_code
+        )
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to delete exchange: {str(e)}"
+        )
+
+
 # Note: search_activities endpoint commented out - service method not yet implemented
 # @router.get("/search", response_model=List[Activity])
 # async def search_activities(
