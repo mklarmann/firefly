@@ -189,6 +189,32 @@ export function ActivityGraph() {
     [setEdges]
   )
 
+  // Handle edge deletion
+  const handleEdgeDelete = useCallback(
+    async (edgeId: string) => {
+      console.log(`Deleting edge ${edgeId}`)
+
+      // Parse edge ID to get source and target node IDs
+      const [sourceNodeId, targetNodeId] = edgeId.split('->')
+      const [sourceDb, sourceCode] = sourceNodeId.split('::')
+      const [targetDb, targetCode] = targetNodeId.split('::')
+
+      try {
+        // Delete exchange in backend
+        await api.deleteExchange(targetDb, targetCode, sourceDb, sourceCode)
+
+        // Remove edge from graph
+        setEdges((eds) => eds.filter((edge) => edge.id !== edgeId))
+
+        console.log(`Successfully deleted edge ${edgeId}`)
+      } catch (err) {
+        console.error(`Failed to delete edge ${edgeId}:`, err)
+        // TODO: Show error toast to user
+      }
+    },
+    [setEdges]
+  )
+
   // Handle connecting two existing nodes
   const handleConnectExistingNodes = useCallback(
     async (sourceNodeId: string, targetNodeId: string) => {
@@ -230,6 +256,7 @@ export function ActivityGraph() {
             amount: 0,
             unit: 'unit', // Will be updated when user edits
             onAmountChange: handleAmountChange,
+            onDelete: handleEdgeDelete,
           },
         }
 
@@ -240,7 +267,7 @@ export function ActivityGraph() {
         // TODO: Show error toast
       }
     },
-    [edges, setEdges, handleAmountChange]
+    [edges, setEdges, handleAmountChange, handleEdgeDelete]
   )
 
   // Handle connection between nodes
@@ -457,6 +484,7 @@ export function ActivityGraph() {
                       amount: exchange.amount,
                       unit: exchange.unit,
                       onAmountChange: handleAmountChange,
+                      onDelete: handleEdgeDelete,
                     },
                   })
                 }
@@ -576,7 +604,7 @@ export function ActivityGraph() {
     } finally {
       setLoadingGraph(false)
     }
-  }, [inputDepth, activities, setNodes, setEdges, handleAmountChange])
+  }, [inputDepth, activities, setNodes, setEdges, handleAmountChange, handleEdgeDelete])
 
   const handleActivitySelect = (activityCode: string) => {
     const activity = activities.find(a => a.code === activityCode)

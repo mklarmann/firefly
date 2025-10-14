@@ -10,12 +10,13 @@ import {
   getBezierPath,
   type EdgeProps,
 } from '@xyflow/react'
-import { Check, X, Pencil } from 'lucide-react'
+import { Check, X, Pencil, Trash2 } from 'lucide-react'
 
 interface EditableEdgeData {
   amount: number
   unit: string
   onAmountChange?: (edgeId: string, newAmount: number) => void
+  onDelete?: (edgeId: string) => void
 }
 
 export function EditableEdge({
@@ -69,6 +70,13 @@ export function EditableEdge({
     setIsEditing(false)
   }, [data?.amount])
 
+  const handleDelete = useCallback(() => {
+    if (data?.onDelete && window.confirm('Delete this exchange? This action cannot be undone.')) {
+      data.onDelete(id)
+    }
+    setIsEditing(false)
+  }, [data, id])
+
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key === 'Enter') {
@@ -107,22 +115,34 @@ export function EditableEdge({
                 data-testid={`edge-amount-input-${id}`}
               />
               <span className="text-xs text-muted-foreground">{data?.unit}</span>
-              <button
-                onClick={handleSave}
-                className="p-0.5 hover:bg-green-100 dark:hover:bg-green-900 rounded transition-colors"
-                title="Save (Enter)"
-                data-testid={`edge-amount-save-${id}`}
-              >
-                <Check className="h-3 w-3 text-green-600 dark:text-green-400" />
-              </button>
-              <button
-                onClick={handleCancel}
-                className="p-0.5 hover:bg-red-100 dark:hover:bg-red-900 rounded transition-colors"
-                title="Cancel (Esc)"
-                data-testid={`edge-amount-cancel-${id}`}
-              >
-                <X className="h-3 w-3 text-red-600 dark:text-red-400" />
-              </button>
+              <div className="flex items-center gap-0.5 border-l pl-1 ml-0.5">
+                <button
+                  onClick={handleSave}
+                  className="p-0.5 hover:bg-green-100 dark:hover:bg-green-900 rounded transition-colors"
+                  title="Save (Enter)"
+                  data-testid={`edge-amount-save-${id}`}
+                >
+                  <Check className="h-3 w-3 text-green-600 dark:text-green-400" />
+                </button>
+                <button
+                  onClick={handleCancel}
+                  className="p-0.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors"
+                  title="Cancel (Esc)"
+                  data-testid={`edge-amount-cancel-${id}`}
+                >
+                  <X className="h-3 w-3 text-gray-600 dark:text-gray-400" />
+                </button>
+                {data?.onDelete && (
+                  <button
+                    onClick={handleDelete}
+                    className="p-0.5 hover:bg-red-100 dark:hover:bg-red-900 rounded transition-colors"
+                    title="Delete Exchange"
+                    data-testid={`edge-delete-${id}`}
+                  >
+                    <Trash2 className="h-3 w-3 text-red-600 dark:text-red-400" />
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             // Display mode
