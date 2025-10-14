@@ -54,7 +54,11 @@
       "Bash(git fetch:*)",
       "WebFetch(domain:tauri.app)",
       "Bash(npm run tauri init:*)",
-      "Bash(npm run tauri:*)"
+      "Bash(npm run tauri:*)",
+      "Bash(cargo build:*)",
+      "Bash(npx @tauri-apps/cli icon:*)",
+      "Bash(sips:*)",
+      "Bash(open:*)"
     ],
     "deny": [],
     "ask": []

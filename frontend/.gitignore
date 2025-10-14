@@ -27,3 +27,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Tauri build artifacts
+src-tauri/target/
+src-tauri/Cargo.lock
+
+# Temporary icon source files (keep only generated icons)
+src-tauri/icons/firefly.png
+src-tauri/icons/firefly-3.png
+src-tauri/icons/firefly-4.png
