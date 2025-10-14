@@ -63,7 +63,8 @@
       "Bash(open:*)",
       "Read(//home/hfinger/code/eaternity/test-react-eos/app/dashboard/**)",
       "Bash(git rm:*)",
-      "Bash(git ls-tree:*)"
+      "Bash(git ls-tree:*)",
+      "Bash(git remote add:*)"
     ],
     "deny": [],
     "ask": []
