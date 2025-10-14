@@ -37,21 +37,27 @@ export function BackendSettings() {
 
   // Listen for settings dialog open event from native menu
   useEffect(() => {
+    console.log('[BackendSettings] Setting up event listener for open-backend-settings')
+
     const unlisten = listen('open-backend-settings', async () => {
+      console.log('[BackendSettings] Received open-backend-settings event!')
       try {
         // Load current config when dialog opens
         const currentConfig = await invoke<BackendConfig>('get_backend_config')
+        console.log('[BackendSettings] Loaded config:', currentConfig)
         setConfig(currentConfig)
         setRemoteUrl(currentConfig.remote_url || '')
         setError(null)
         setOpen(true)
+        console.log('[BackendSettings] Dialog opened')
       } catch (err) {
-        console.error('Failed to load backend config:', err)
+        console.error('[BackendSettings] Failed to load backend config:', err)
         setError('Failed to load backend configuration')
       }
     })
 
     return () => {
+      console.log('[BackendSettings] Cleaning up event listener')
       unlisten.then(fn => fn())
     }
   }, [])

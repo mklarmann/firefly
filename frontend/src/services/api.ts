@@ -45,26 +45,40 @@ async function getBackendUrl(): Promise<string> {
   return import.meta.env.VITE_API_URL || 'http://localhost:8000'
 }
 
-// Initialize backend URL (will be set on first API call)
-let API_BASE_URL = 'http://localhost:8000'
+// Initialize backend URL once at app startup
+let backendUrlPromise: Promise<string> | null = null
 
-// Initialize the backend URL
-if (isTauri) {
-  getBackendUrl().then(url => {
-    API_BASE_URL = url
-    apiClient.defaults.baseURL = `${url}/api/v1`
-    console.log('[API] Backend URL configured:', apiClient.defaults.baseURL)
-  })
+function initializeBackendUrl(): Promise<string> {
+  if (!backendUrlPromise) {
+    backendUrlPromise = getBackendUrl()
+    backendUrlPromise.then(url => {
+      console.log('[API] Backend URL initialized:', url)
+    })
+  }
+  return backendUrlPromise
 }
 
 // Create axios instance with default config
 const apiClient = axios.create({
-  baseURL: `${API_BASE_URL}/api/v1`,
+  baseURL: '/api/v1', // Will be set dynamically by interceptor
   headers: {
     'Content-Type': 'application/json',
   },
   timeout: 30000, // 30 seconds
 })
+
+// Request interceptor to set the backend URL dynamically
+apiClient.interceptors.request.use(
+  async (config) => {
+    const backendUrl = await initializeBackendUrl()
+    // Update baseURL for this request
+    config.baseURL = `${backendUrl}/api/v1`
+    return config
+  },
+  (error) => {
+    return Promise.reject(error)
+  }
+)
 
 // Error handling interceptor
 apiClient.interceptors.response.use(

@@ -149,7 +149,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             // Create and set menu
-            let menu = create_menu(&app.handle())?;
+            let menu = create_menu(&app.app_handle())?;
             app.set_menu(menu)?;
 
             // Menu event handler
@@ -172,7 +172,25 @@ fn main() {
                             eprintln!("[Menu] Failed to save config: {}", e);
                         } else {
                             println!("[Menu] Switched to bundled backend");
-                            app.restart();
+
+                            // Update menu checkmarks
+                            if let Ok(new_menu) = create_menu(&app.app_handle()) {
+                                if let Err(e) = app.set_menu(new_menu) {
+                                    eprintln!("[Menu] Failed to update menu: {}", e);
+                                }
+                            }
+
+                            // Reload the webview window
+                            if let Some(window) = app.get_webview_window("main") {
+                                println!("[Menu] Reloading webview...");
+                                if let Err(e) = window.eval("window.location.reload()") {
+                                    eprintln!("[Menu] Failed to reload window: {}", e);
+                                } else {
+                                    println!("[Menu] Webview reload initiated");
+                                }
+                            } else {
+                                eprintln!("[Menu] Could not find main window");
+                            }
                         }
                     }
                     "backend-localhost" => {
@@ -185,7 +203,25 @@ fn main() {
                             eprintln!("[Menu] Failed to save config: {}", e);
                         } else {
                             println!("[Menu] Switched to localhost backend");
-                            app.restart();
+
+                            // Update menu checkmarks
+                            if let Ok(new_menu) = create_menu(&app.app_handle()) {
+                                if let Err(e) = app.set_menu(new_menu) {
+                                    eprintln!("[Menu] Failed to update menu: {}", e);
+                                }
+                            }
+
+                            // Reload the webview window
+                            if let Some(window) = app.get_webview_window("main") {
+                                println!("[Menu] Reloading webview...");
+                                if let Err(e) = window.eval("window.location.reload()") {
+                                    eprintln!("[Menu] Failed to reload window: {}", e);
+                                } else {
+                                    println!("[Menu] Webview reload initiated");
+                                }
+                            } else {
+                                eprintln!("[Menu] Could not find main window");
+                            }
                         }
                     }
                     "backend-remote" => {
