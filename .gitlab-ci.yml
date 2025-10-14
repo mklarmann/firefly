@@ -373,7 +373,7 @@ release:backend:
     - test -f backend/uv.lock || (echo "ERROR - backend/uv.lock not found!" && exit 1)
     - test -d backend/app || (echo "ERROR - backend/app/ directory not found!" && exit 1)
     - echo "Backend structure validated successfully"
-    - echo "Note: Tauri will bundle the backend/ directory with the application"
+    - echo "Note - Tauri will bundle the backend/ directory with the application"
   artifacts:
     paths:
       - backend/
