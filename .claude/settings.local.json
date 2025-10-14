@@ -69,7 +69,10 @@
       "Read(//Users/mklarmann/.config/activity-browser/**)",
       "Bash(npm run lint)",
       "Bash(flake8:*)",
-      "Bash(black:*)"
+      "Bash(black:*)",
+      "WebFetch(domain:www.rowsncolumns.app)",
+      "WebFetch(domain:www.npmjs.com)",
+      "WebFetch(domain:rowsncolumns.github.io)"
     ],
     "deny": [],
     "ask": [
