@@ -83,7 +83,6 @@ export function ActivityGraph() {
 
   // Depth controls
   const [inputDepth, setInputDepth] = useState<number>(2)
-  const [outputDepth, setOutputDepth] = useState<number>(1)
 
   const [nodes, setNodes, onNodesChange] = useNodesState<GraphNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<GraphEdge>([])
@@ -125,7 +124,6 @@ export function ActivityGraph() {
     try {
       // Track nodes at each depth for positioning
       const inputLayers: string[][] = Array.from({ length: inputDepth + 1 }, () => [])
-      const outputLayers: string[][] = Array.from({ length: outputDepth + 1 }, () => [])
 
       const createNodeId = (db: string, code: string) => `${db}::${code}`
 
@@ -199,75 +197,10 @@ export function ActivityGraph() {
         }
       }
 
-      // Recursive function to traverse outputs (downstream consumers)
-      const traverseOutputs = async (
-        activity: Activity,
-        currentDepth: number
-      ): Promise<void> => {
-        if (currentDepth > outputDepth) return
-
-        const nodeId = createNodeId(activity.database, activity.code)
-
-        if (currentDepth === 0) {
-          // Don't mark center as visited yet for outputs
-          if (!outputLayers[currentDepth].includes(nodeId)) {
-            outputLayers[currentDepth].push(nodeId)
-          }
-        }
-
-        // Fetch consumers (activities that use this as an input)
-        try {
-          console.log(`Fetching consumers for: ${activity.database}::${activity.code}`)
-          const consumers: Activity[] = await api.getConsumers(activity.database, activity.code, 50)
-          console.log(`Found ${consumers.length} consumers for ${activity.database}::${activity.code}`)
-
-          if (consumers.length > 0 && currentDepth < outputDepth) {
-            for (const consumer of consumers) {
-              const outputNodeId = createNodeId(consumer.database, consumer.code)
-
-              if (!visitedNodes.has(outputNodeId)) {
-                visitedNodes.add(outputNodeId)
-
-                if (!outputLayers[currentDepth + 1].includes(outputNodeId)) {
-                  outputLayers[currentDepth + 1].push(outputNodeId)
-                  nodePositions.set(outputNodeId, {
-                    depth: currentDepth + 1,
-                    index: outputLayers[currentDepth + 1].length - 1,
-                    direction: 'output',
-                  })
-                }
-
-                // The consumer response includes exchange_amount and exchange_unit from the backend
-                const amount = (consumer as any).exchange_amount || 1
-                const unit = (consumer as any).exchange_unit || consumer.unit
-
-                // Add edge from current to consumer (left to right)
-                newEdges.push({
-                  id: `${nodeId}->${outputNodeId}`,
-                  source: nodeId,
-                  target: outputNodeId,
-                  label: `${amount.toFixed(2)} ${unit}`,
-                  type: 'smoothstep',
-                  animated: false,
-                  data: {
-                    amount: amount,
-                    unit: unit,
-                  },
-                })
-
-                // Recursively traverse this consumer's outputs
-                await traverseOutputs(consumer, currentDepth + 1)
-              }
-            }
-          }
-        } catch (err) {
-          console.error(`Failed to load consumers for ${activity.name}:`, err)
-        }
-      }
 
       // Start traversal from center activity
       const centerNodeId = createNodeId(centerActivity.database, centerActivity.code)
-      
+
       // Add center node to positioning (it will be positioned at center regardless of layers)
       nodePositions.set(centerNodeId, {
         depth: 0,
@@ -277,9 +210,6 @@ export function ActivityGraph() {
 
       // Traverse inputs (upstream) - start from depth 0 to process center activity's inputs
       await traverseInputs(centerActivity, 0, null)
-
-      // Traverse outputs (downstream) - start from depth 0 to process center activity's outputs
-      await traverseOutputs(centerActivity, 0)
 
       // Now mark center as visited to prevent duplicate processing
       visitedNodes.add(centerNodeId)
@@ -302,17 +232,13 @@ export function ActivityGraph() {
           x = 0
           y = 0
         } else {
-          const layerNodes = position.direction === 'input'
-            ? inputLayers[position.depth]
-            : outputLayers[position.depth]
+          const layerNodes = inputLayers[position.depth]
 
           const totalInLayer = layerNodes.length
           const verticalOffset = (position.index - (totalInLayer - 1) / 2) * VERTICAL_SPACING
 
-          x = position.direction === 'input'
-            ? -position.depth * HORIZONTAL_SPACING
-            : position.depth * HORIZONTAL_SPACING
-          
+          x = -position.depth * HORIZONTAL_SPACING
+
           y = verticalOffset
         }
 
@@ -353,7 +279,7 @@ export function ActivityGraph() {
     } finally {
       setLoadingGraph(false)
     }
-  }, [inputDepth, outputDepth, activities, setNodes, setEdges])
+  }, [inputDepth, activities, setNodes, setEdges])
 
   const handleActivitySelect = (activityCode: string) => {
     const activity = activities.find(a => a.code === activityCode)
@@ -368,7 +294,7 @@ export function ActivityGraph() {
     if (selectedActivity) {
       buildGraph(selectedActivity)
     }
-  }, [selectedActivity, inputDepth, outputDepth, buildGraph])
+  }, [selectedActivity, inputDepth, buildGraph])
 
   // Loading and error states
   if (isLoading) {
@@ -485,54 +411,30 @@ export function ActivityGraph() {
       {/* Depth Controls */}
       {selectedActivity && (
         <div className="bg-card p-4 rounded-lg border">
-          <div className="grid grid-cols-2 gap-4 mb-4">
-            <div className="space-y-2">
-              <Label htmlFor="input-depth">Input Depth (Upstream)</Label>
-              <Select
-                value={inputDepth.toString()}
-                onValueChange={(val) => setInputDepth(parseInt(val))}
-              >
-                <SelectTrigger id="input-depth" data-testid="input-depth-select">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[0, 1, 2, 3, 4, 5].map((depth) => (
-                    <SelectItem key={depth} value={depth.toString()}>
-                      {depth} level{depth !== 1 ? 's' : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                How many levels of inputs (left) to show
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="output-depth">Output Depth (Downstream)</Label>
-              <Select
-                value={outputDepth.toString()}
-                onValueChange={(val) => setOutputDepth(parseInt(val))}
-              >
-                <SelectTrigger id="output-depth" data-testid="output-depth-select">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[0, 1, 2, 3, 4, 5].map((depth) => (
-                    <SelectItem key={depth} value={depth.toString()}>
-                      {depth} level{depth !== 1 ? 's' : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                How many levels of outputs (right) to show
-              </p>
-            </div>
+          <div className="space-y-2">
+            <Label htmlFor="input-depth">Input Depth (Upstream)</Label>
+            <Select
+              value={inputDepth.toString()}
+              onValueChange={(val) => setInputDepth(parseInt(val))}
+            >
+              <SelectTrigger id="input-depth" data-testid="input-depth-select">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[0, 1, 2, 3, 4, 5].map((depth) => (
+                  <SelectItem key={depth} value={depth.toString()}>
+                    {depth} level{depth !== 1 ? 's' : ''}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              How many levels of inputs (upstream dependencies) to show
+            </p>
           </div>
 
           {loadingGraph && (
-            <div className="flex items-center justify-center p-4 text-muted-foreground">
+            <div className="flex items-center justify-center p-4 text-muted-foreground mt-4">
               <Loader2 className="h-4 w-4 animate-spin mr-2" />
               Building Graph...
             </div>
@@ -565,11 +467,9 @@ export function ActivityGraph() {
                 <div><strong>Nodes:</strong> {nodes.length}</div>
                 <div><strong>Edges:</strong> {edges.length}</div>
                 <div><strong>Input Depth:</strong> {inputDepth}</div>
-                <div><strong>Output Depth:</strong> {outputDepth}</div>
               </div>
               <div className="pt-2 border-t text-xs text-muted-foreground">
-                <div>← Inputs (Upstream)</div>
-                <div>→ Outputs (Downstream)</div>
+                <div>← Inputs (Upstream Dependencies)</div>
               </div>
             </Panel>
           </ReactFlow>
