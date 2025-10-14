@@ -7,7 +7,7 @@
 
 import { useEffect } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
-import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder } from 'lucide-react'
+import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Network } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
@@ -15,7 +15,6 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarHeader,
-  SidebarInset,
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
@@ -43,7 +42,6 @@ import { useAppStore } from '@/stores/appStore'
 import { SearchProvider, useSearch } from '@/contexts/SearchContext'
 
 export function MainLayout() {
-  const location = useLocation()
   const { projects, currentProject, fetchProjects, switchProject } = useAppStore()
 
   useEffect(() => {
@@ -175,11 +173,11 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                           <SidebarMenuSubItem>
                             <SidebarMenuSubButton
                               asChild
-                              isActive={location.pathname === '/browser/v2'}
+                              isActive={location.pathname === '/graph'}
                             >
-                              <Link to="/browser/v2">
+                              <Link to="/graph">
                                 <LayoutGrid className="h-4 w-4" />
-                                <span>Browser v2</span>
+                                <span>Graph Browser</span>
                                 <SidebarMenuBadge className="bg-green-500 text-white hover:bg-green-600 ml-auto">
                                   New
                                 </SidebarMenuBadge>
