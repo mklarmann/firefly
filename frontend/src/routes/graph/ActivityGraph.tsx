@@ -5,7 +5,7 @@
  * with configurable depth for upstream and downstream traversal
  */
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import {
   ReactFlow,
   Controls,
@@ -16,10 +16,13 @@ import {
   Panel,
   BackgroundVariant,
   PanOnScrollMode,
+  useReactFlow,
+  ReactFlowProvider,
   type Node,
   type Edge,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
+import * as d3 from 'd3-force'
 import { useAppStore } from '@/stores/appStore'
 import { api } from '@/services/api'
 import type { Activity, ActivityDetail } from '@/types/api'
@@ -88,8 +91,9 @@ const edgeTypes = {
   editable: EditableEdge,
 }
 
-export function ActivityGraph() {
+function ActivityGraphInner() {
   const { currentProject, databases, fetchProjects, isLoading, error } = useAppStore()
+  const { fitView } = useReactFlow()
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
   const [activities, setActivities] = useState<Activity[]>([])
   const [, setLoadingActivities] = useState(false)
@@ -102,6 +106,9 @@ export function ActivityGraph() {
 
   // Collapsed nodes tracking
   const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(new Set())
+
+  // Layout controls
+  const [activeLayout, setActiveLayout] = useState<string>('default')
 
   // Selected node for detail sheet
   const [selectedNodeDetail, setSelectedNodeDetail] = useState<ActivityDetail | null>(null)
@@ -376,6 +383,394 @@ export function ActivityGraph() {
     [pendingConnection, handleSelectExistingActivity]
   )
 
+
+  // ============================================================================
+  // AUTOLAYOUT FUNCTIONS
+  // ============================================================================
+
+  // Apply enhanced force layout with D3.js physics simulation
+  const applyEnhancedForceLayout = useCallback(
+    (
+      layoutNodes: GraphNode[],
+      layoutEdges: GraphEdge[],
+      options?: {
+        iterations?: number
+        strength?: number
+        distance?: number
+        collisionRadius?: number
+      }
+    ): GraphNode[] => {
+      // Default options
+      const iterations = options?.iterations || 300
+      const strength = options?.strength || -1500
+      const distance = options?.distance || 300
+      const collisionRadius = options?.collisionRadius || 200
+
+      // Create a copy of the nodes to avoid mutating the original
+      const nodesCopy = layoutNodes.map((node) => ({
+        ...node,
+        position: { ...node.position },
+        data: { ...node.data }
+      }))
+
+      // Calculate node sizes for collision detection
+      const nodeSizes = nodesCopy.map((node) => {
+        const width = 250
+        const height = 150
+        return Math.max(width, height) / 2 + 50 // Add 50px padding
+      })
+
+      // Create D3 nodes with size information FIRST
+      // IMPORTANT: D3 force simulation mutates these objects, adding vx, vy, etc.
+      const d3Nodes: any[] = nodesCopy.map((node, i) => ({
+        id: node.id,
+        x: node.position.x || 0,
+        y: node.position.y || 0,
+        radius: nodeSizes[i],
+        type: node.type,
+        originalNode: node,
+        index: i, // Add index for array lookup
+      }))
+
+      console.log('D3 nodes created:', d3Nodes.length)
+      console.log('Sample d3Node:', d3Nodes[0])
+      console.log('D3 nodes are objects?', typeof d3Nodes[0] === 'object')
+      console.log('D3 nodes have id property?', d3Nodes[0].hasOwnProperty('id'))
+
+      // First phase: Strong separation to eliminate overlaps
+      const initialSimulation = d3
+        .forceSimulation(d3Nodes)
+        .force('charge', d3.forceManyBody().strength(-3000).distanceMax(1000))
+        .force(
+          'collision',
+          d3
+            .forceCollide()
+            .radius((d: any) => d.radius || 150)
+            .strength(1)
+        )
+        .force('x', d3.forceX(500).strength(0.1))
+        .force('y', d3.forceY(500).strength(0.1))
+
+      // Run initial separation phase
+      for (let i = 0; i < 100; i++) {
+        initialSimulation.tick()
+      }
+
+      // Second phase: Layout with links
+      const mainSimulation = d3
+        .forceSimulation(d3Nodes)
+        .force(
+          'link',
+          d3
+            .forceLink()
+            .id((d: any) => d.id)
+            .distance(distance)
+            .strength(0.3)
+        )
+        .force('charge', d3.forceManyBody().strength(strength).distanceMax(800))
+        .force('center', d3.forceCenter(500, 500))
+        .force(
+          'collision',
+          d3
+            .forceCollide()
+            .radius((d: any) => {
+              // Find the node by index or id
+              const nodeIndex = typeof d.index === 'number' ? d.index : d3Nodes.findIndex(n => n.id === d.id)
+              return nodeSizes[nodeIndex] || 150
+            })
+            .strength(1)
+        )
+        .force('x', d3.forceX(500).strength(0.05))
+        .force('y', d3.forceY(500).strength(0.05))
+
+      // Create links with node references, not just IDs
+      // D3 will replace string IDs with actual node references
+      const d3Links = layoutEdges.map((edge) => {
+        const sourceNode = d3Nodes.find(n => n.id === edge.source)
+        const targetNode = d3Nodes.find(n => n.id === edge.target)
+
+        if (!sourceNode || !targetNode) {
+          console.warn(`Could not find nodes for edge ${edge.source} -> ${edge.target}`)
+          return null
+        }
+
+        return {
+          source: sourceNode,
+          target: targetNode,
+        }
+      }).filter(Boolean) // Remove null links
+
+      console.log('D3 links created:', d3Links.length)
+      console.log('Sample d3Link:', d3Links[0])
+
+      // Set the links for the simulation
+      ;(mainSimulation.force('link') as d3.ForceLink<any, any>).links(d3Links)
+
+      // Run the main simulation
+      for (let i = 0; i < iterations; i++) {
+        mainSimulation.tick()
+      }
+
+      // Update the positions of the original nodes
+      d3Nodes.forEach((d3Node: any) => {
+        const node = d3Node.originalNode
+        node.position = {
+          x: d3Node.x,
+          y: d3Node.y,
+        }
+      })
+
+      // Final pass: ensure no overlaps by checking and adjusting positions
+      const nodePositions = d3Nodes.map((node) => ({
+        id: node.id,
+        x: node.x,
+        y: node.y,
+        radius: node.radius,
+      }))
+
+      // Simple overlap resolution
+      for (let i = 0; i < nodePositions.length; i++) {
+        for (let j = i + 1; j < nodePositions.length; j++) {
+          const nodeA = nodePositions[i]
+          const nodeB = nodePositions[j]
+
+          const dx = nodeB.x - nodeA.x
+          const dy = nodeB.y - nodeA.y
+          const distance = Math.sqrt(dx * dx + dy * dy)
+          const minDistance = nodeA.radius + nodeB.radius
+
+          // If nodes overlap
+          if (distance < minDistance) {
+            const overlap = minDistance - distance
+
+            if (distance > 0) {
+              const moveX = (dx / distance) * overlap * 0.55
+              const moveY = (dy / distance) * overlap * 0.55
+
+              nodesCopy[i].position.x -= moveX
+              nodesCopy[i].position.y -= moveY
+              nodesCopy[j].position.x += moveX
+              nodesCopy[j].position.y += moveY
+            } else {
+              // If nodes are exactly on top of each other, move in random direction
+              const angle = Math.random() * Math.PI * 2
+              nodesCopy[i].position.x -= Math.cos(angle) * minDistance * 0.5
+              nodesCopy[i].position.y -= Math.sin(angle) * minDistance * 0.5
+              nodesCopy[j].position.x += Math.cos(angle) * minDistance * 0.5
+              nodesCopy[j].position.y += Math.sin(angle) * minDistance * 0.5
+            }
+          }
+        }
+      }
+
+      return nodesCopy
+    },
+    []
+  )
+
+  // Apply force-directed layout
+  const applyForceDirectedLayout = useCallback(
+    (layoutNodes: GraphNode[], layoutEdges: GraphEdge[], iterations = 200): GraphNode[] => {
+      return applyEnhancedForceLayout(layoutNodes, layoutEdges, {
+        iterations,
+        strength: -1200,
+        distance: 250,
+        collisionRadius: 180,
+      })
+    },
+    [applyEnhancedForceLayout]
+  )
+
+  // Apply hierarchical layout
+  const applyHierarchicalLayout = useCallback((layoutNodes: GraphNode[]): GraphNode[] => {
+    if (layoutNodes.length === 0) return layoutNodes
+
+    // Create a copy of the nodes to avoid mutation issues
+    const newNodes = layoutNodes.map((node) => ({
+      ...node,
+      position: { ...node.position },
+      data: { ...node.data }
+    }))
+
+    // Build a graph representation for traversal
+    const graph: Record<string, string[]> = {}
+    const incomingEdges: Record<string, number> = {}
+
+    // Initialize graph and count incoming edges
+    newNodes.forEach((node) => {
+      graph[node.id] = []
+      incomingEdges[node.id] = 0
+    })
+
+    // Populate graph with edges using the edges array
+    edges.forEach((edge) => {
+      const sourceId = edge.source
+      const targetId = edge.target
+
+      if (graph[sourceId] && newNodes.some((n) => n.id === targetId)) {
+        if (!graph[sourceId].includes(targetId)) {
+          graph[sourceId].push(targetId)
+          incomingEdges[targetId] = (incomingEdges[targetId] || 0) + 1
+        }
+      }
+    })
+
+    // Find root nodes (nodes with no incoming edges)
+    const rootNodes = newNodes.filter((node) => incomingEdges[node.id] === 0)
+    const rootsToUse = rootNodes.length > 0 ? rootNodes : [newNodes[0]]
+
+    // Assign levels (columns) using BFS
+    const nodeLevels: Record<string, number> = {}
+    const queue: { id: string; level: number }[] = rootsToUse.map((node) => ({
+      id: node.id,
+      level: 0,
+    }))
+
+    while (queue.length > 0) {
+      const current = queue.shift()
+      if (!current) continue
+
+      const { id, level } = current
+
+      // If we've already assigned a level to this node, skip it
+      if (nodeLevels[id] !== undefined) continue
+
+      // Assign level
+      nodeLevels[id] = level
+
+      // Add children to queue with next level
+      if (graph[id]) {
+        graph[id].forEach((childId) => {
+          queue.push({ id: childId, level: level + 1 })
+        })
+      }
+    }
+
+    // Organize nodes by level (column)
+    const nodesByLevel = new Map<number, GraphNode[]>()
+    newNodes.forEach((node) => {
+      const level = nodeLevels[node.id] !== undefined ? nodeLevels[node.id] : 0
+      if (!nodesByLevel.has(level)) {
+        nodesByLevel.set(level, [])
+      }
+      nodesByLevel.get(level)?.push(node)
+    })
+
+    // Calculate positions
+    const levels = Array.from(nodesByLevel.keys()).sort((a, b) => a - b)
+    const levelXPositions = new Map<number, number>()
+
+    // Calculate max level to determine total width
+    const maxLevel = Math.max(...levels)
+    const totalWidth = maxLevel * 400 + 100 // Total canvas width needed
+
+    // Assign X positions in reverse order (higher levels = more left, level 0 = rightmost)
+    levels.forEach((level) => {
+      // Flip: level 0 (center) should be rightmost, higher levels further left
+      const xPos = totalWidth - (level * 400)
+      levelXPositions.set(level, xPos)
+    })
+
+    const viewportHeight = 2000
+    const verticalPadding = 100
+    const availableHeight = viewportHeight - verticalPadding * 2
+
+    // Position each level
+    levels.forEach((level) => {
+      const nodesInLevel = nodesByLevel.get(level) || []
+      const nodeCount = nodesInLevel.length
+      const nodeHeight = 150
+      let verticalSpacing = 80
+
+      if (nodeCount > 1) {
+        const totalHeight = nodeCount * nodeHeight
+        const availableSpaceForSpacing = availableHeight - totalHeight
+        const calculatedSpacing = availableSpaceForSpacing / (nodeCount - 1)
+        verticalSpacing = Math.max(60, Math.min(150, calculatedSpacing))
+      }
+
+      const totalHeight = nodeCount * nodeHeight + (nodeCount - 1) * verticalSpacing
+      const startY = Math.max(verticalPadding, (viewportHeight - totalHeight) / 2)
+      let currentY = startY
+
+      nodesInLevel.forEach((node) => {
+        node.position = {
+          x: levelXPositions.get(level)!,
+          y: currentY,
+        }
+        currentY += nodeHeight + verticalSpacing
+      })
+    })
+
+    return newNodes
+  }, [edges])
+
+  // ============================================================================
+  // END AUTOLAYOUT FUNCTIONS
+  // ============================================================================
+
+  // Apply layout based on selected type
+  const applyLayout = useCallback((layoutType: string) => {
+    if (nodes.length === 0) {
+      console.warn('No nodes to layout')
+      return
+    }
+
+    console.log('=== Applying layout ===')
+    console.log('Layout type:', layoutType)
+    console.log('Current nodes:', nodes.length)
+    console.log('Sample node before layout:', nodes[0])
+
+    let layoutedNodes: GraphNode[] = []
+
+    switch (layoutType) {
+      case 'force':
+        console.log('Applying force-directed layout')
+        layoutedNodes = applyForceDirectedLayout(nodes as GraphNode[], edges as GraphEdge[])
+        break
+      case 'hierarchical':
+        console.log('Applying hierarchical layout')
+        layoutedNodes = applyHierarchicalLayout(nodes as GraphNode[])
+        break
+      case 'default':
+      default:
+        // Keep current positions (do nothing)
+        setActiveLayout(layoutType)
+        return
+    }
+
+    console.log('Layout complete. Layouted nodes:', layoutedNodes.length)
+
+    if (layoutedNodes.length === 0) {
+      console.error('ERROR: Layout returned no nodes!')
+      return
+    }
+
+    // Log sample node after layout
+    console.log('Sample node after layout:', layoutedNodes[0])
+    console.log('Sample node has type?', layoutedNodes[0].type)
+    console.log('Sample node has id?', layoutedNodes[0].id)
+    console.log('Sample node has position?', layoutedNodes[0].position)
+    console.log('Sample node has data?', layoutedNodes[0].data)
+
+    // Update nodes
+    console.log('Calling setNodes with', layoutedNodes.length, 'nodes')
+    setNodes(layoutedNodes)
+    setActiveLayout(layoutType)
+
+    // Fit viewport to show all nodes after layout
+    setTimeout(() => {
+      fitView({ padding: 0.2, duration: 400 })
+      console.log('Called fitView to adjust viewport')
+    }, 50)
+
+    console.log('=== Layout application complete ===')
+  }, [nodes, edges, applyForceDirectedLayout, applyHierarchicalLayout, setNodes, fitView])
+
+  // Handle layout change
+  const handleLayoutChange = useCallback((layoutType: string) => {
+    applyLayout(layoutType)
+  }, [applyLayout])
 
   // Fetch projects on mount
   useEffect(() => {
@@ -680,14 +1075,8 @@ export function ActivityGraph() {
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-center gap-2">
-        <Network className="h-6 w-6" />
-        <h1 className="text-2xl font-bold">Activity Graph Visualization</h1>
-      </div>
-
       {/* Controls Row - Side by Side */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
         {/* Database Selection */}
         {currentProject && (
           <div className="bg-card p-4 rounded-lg border">
@@ -784,6 +1173,31 @@ export function ActivityGraph() {
             </Select>
             <p className="text-xs text-muted-foreground mt-1">
               Levels of upstream dependencies
+            </p>
+          </div>
+        )}
+
+        {/* Layout Controls */}
+        {selectedActivity && nodes.length > 0 && (
+          <div className="bg-card p-4 rounded-lg border">
+            <Label htmlFor="layout-select" className="text-sm font-medium mb-2 block">
+              Graph Layout
+            </Label>
+            <Select
+              value={activeLayout}
+              onValueChange={handleLayoutChange}
+            >
+              <SelectTrigger id="layout-select" data-testid="layout-select">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="default">Default (Manual)</SelectItem>
+                <SelectItem value="hierarchical">Hierarchical</SelectItem>
+                <SelectItem value="force">Force-Directed</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground mt-1">
+              Automatic graph layout algorithm
             </p>
           </div>
         )}
@@ -894,6 +1308,15 @@ export function ActivityGraph() {
         sourceNodeId={pendingConnection?.sourceNodeId || null}
       />
     </div>
+  )
+}
+
+// Wrapper component that provides ReactFlowProvider
+export function ActivityGraph() {
+  return (
+    <ReactFlowProvider>
+      <ActivityGraphInner />
+    </ReactFlowProvider>
   )
 }
 
