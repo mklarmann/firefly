@@ -8,6 +8,13 @@ import type {
   ActivityList,
   ActivityDetail,
   ProjectSwitchResponse,
+  Method,
+  LCARequest,
+  LCAResponse,
+  ExchangeCreate,
+  ExchangeUpdate,
+  ExchangeDeleteResponse,
+  Activity,
 } from '@/types/api'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
@@ -77,6 +84,77 @@ export const api = {
   async getActivity(database: string, code: string): Promise<ActivityDetail> {
     const response = await apiClient.get<ActivityDetail>(
       `/activities/${database}/${code}`
+    )
+    return response.data
+  },
+
+  /**
+   * LCA Calculations API
+   */
+  async getMethods(): Promise<Method[]> {
+    const response = await apiClient.get<Method[]>('/calculations/methods')
+    return response.data
+  },
+
+  async calculateLCA(request: LCARequest): Promise<LCAResponse> {
+    const response = await apiClient.post<LCAResponse>(
+      '/calculations/lca',
+      request,
+      {
+        timeout: 60000, // LCA calculations can take longer - 60 seconds
+      }
+    )
+    return response.data
+  },
+
+  /**
+   * Exchange Management API
+   */
+  async addExchange(
+    database: string,
+    code: string,
+    exchange: ExchangeCreate
+  ): Promise<ActivityDetail> {
+    const response = await apiClient.post<ActivityDetail>(
+      `/activities/${database}/${code}/exchanges`,
+      exchange
+    )
+    return response.data
+  },
+
+  async deleteExchange(
+    database: string,
+    code: string,
+    inputDatabase: string,
+    inputCode: string
+  ): Promise<ExchangeDeleteResponse> {
+    const response = await apiClient.delete<ExchangeDeleteResponse>(
+      `/activities/${database}/${code}/exchanges/${inputDatabase}/${inputCode}`
+    )
+    return response.data
+  },
+
+  async updateExchange(
+    database: string,
+    code: string,
+    inputDatabase: string,
+    inputCode: string,
+    exchange: ExchangeUpdate
+  ): Promise<ActivityDetail> {
+    const response = await apiClient.put<ActivityDetail>(
+      `/activities/${database}/${code}/exchanges/${inputDatabase}/${inputCode}`,
+      exchange
+    )
+    return response.data
+  },
+
+  async searchActivities(searchTerm: string, limit: number = 50): Promise<Activity[]> {
+    const params = new URLSearchParams()
+    params.append('q', searchTerm)
+    params.append('limit', limit.toString())
+
+    const response = await apiClient.get<Activity[]>(
+      `/activities/search?${params}`
     )
     return response.data
   },

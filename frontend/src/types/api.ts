@@ -75,3 +75,80 @@ export interface ProjectSwitchResponse {
   project: string
   num_databases: number
 }
+
+// LCA Calculation Types
+
+export interface Method {
+  name: string[]  // Method tuple as array
+  display_name: string
+  unit: string
+  description: string
+  abbreviation: string
+}
+
+export interface LCARequest {
+  activity_database: string
+  activity_code: string
+  amount: number
+  method: string[]  // Method tuple as array
+  top_contributions?: number
+}
+
+export interface FunctionalUnit {
+  activity: string[]  // [database, code]
+  activity_name: string
+  amount: number
+  unit: string
+}
+
+export interface MethodInfo {
+  name: string[]
+  display_name: string
+  unit: string
+  description: string
+}
+
+export interface LCAResults {
+  total_score: number
+  unit: string
+}
+
+export interface Contribution {
+  activity_key: string[]  // [database, code]
+  activity_name: string
+  database: string
+  location: string
+  contribution: number
+  contribution_percent: number
+}
+
+export interface LCAResponse {
+  functional_unit: FunctionalUnit
+  method: MethodInfo
+  results: LCAResults
+  contributions: Contribution[]
+}
+
+// Exchange Management Types
+
+export interface ExchangeCreate {
+  input_database: string
+  input_code: string
+  amount: number
+  type: 'technosphere' | 'biosphere' | 'production'
+  unit?: string
+  formula?: string
+  uncertainty_type?: number
+}
+
+export interface ExchangeUpdate {
+  amount?: number
+  formula?: string
+  uncertainty_type?: number
+}
+
+export interface ExchangeDeleteResponse {
+  success: boolean
+  message: string
+  exchanges_remaining: number
+}

@@ -57,3 +57,28 @@ class ActivityDetail(BaseModel):
     database: str
     exchanges: ExchangesByType
     metadata: Dict[str, str]
+
+
+class ExchangeCreate(BaseModel):
+    """Request model for creating a new exchange."""
+    input_database: str
+    input_code: str
+    amount: float
+    type: str  # 'technosphere', 'biosphere', 'production'
+    unit: Optional[str] = None
+    formula: Optional[str] = None
+    uncertainty_type: Optional[int] = 0
+
+
+class ExchangeUpdate(BaseModel):
+    """Request model for updating an exchange."""
+    amount: Optional[float] = None
+    formula: Optional[str] = None
+    uncertainty_type: Optional[int] = None
+
+
+class ExchangeDeleteResponse(BaseModel):
+    """Response model for exchange deletion."""
+    success: bool
+    message: str
+    exchanges_remaining: int
