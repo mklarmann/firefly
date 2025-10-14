@@ -5,9 +5,9 @@
  * Proper hierarchy: SidebarProvider > Header + (Sidebar + Content)
  */
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
-import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Network } from 'lucide-react'
+import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Check, ChevronsUpDown } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
@@ -37,6 +37,21 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
 } from '@/components/ui/breadcrumb'
+import { Button } from '@/components/ui/button'
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 import { SearchForm } from '@/components/SearchForm'
 import { useAppStore } from '@/stores/appStore'
 import { SearchProvider, useSearch } from '@/contexts/SearchContext'
@@ -73,6 +88,12 @@ interface MainLayoutContentProps {
 function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: MainLayoutContentProps) {
   const location = useLocation()
   const { searchQuery, setSearchQuery } = useSearch()
+  const [projectDropdownOpen, setProjectDropdownOpen] = useState(false)
+
+  const handleProjectSelect = (projectName: string) => {
+    handleProjectSwitch(projectName)
+    setProjectDropdownOpen(false)
+  }
 
   // Generate breadcrumb text from current path
   const pathSegments = location.pathname.split('/').filter(Boolean)
@@ -104,41 +125,68 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
             </SidebarHeader>
 
             <SidebarContent>
+              {/* Projects Section */}
+              <SidebarGroup>
+                <SidebarGroupLabel>Project</SidebarGroupLabel>
+                <div className="px-2">
+                  <Popover open={projectDropdownOpen} onOpenChange={setProjectDropdownOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={projectDropdownOpen}
+                        className="w-full justify-between"
+                        data-testid="project-select-button"
+                      >
+                        {currentProject ? (
+                          <span className="truncate flex items-center gap-2">
+                            <Folder className="h-4 w-4" />
+                            {currentProject.name}
+                          </span>
+                        ) : (
+                          <span className="flex items-center gap-2">
+                            <Folder className="h-4 w-4" />
+                            Select project...
+                          </span>
+                        )}
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[240px] p-0" align="start">
+                      <Command>
+                        <CommandInput placeholder="Search projects..." />
+                        <CommandList>
+                          <CommandEmpty>No projects found.</CommandEmpty>
+                          <CommandGroup>
+                            {projects.map((project) => (
+                              <CommandItem
+                                key={project.name}
+                                value={project.name}
+                                onSelect={() => handleProjectSelect(project.name)}
+                                data-testid={`project-option-${project.name}`}
+                              >
+                                <Check
+                                  className={cn(
+                                    "mr-2 h-4 w-4",
+                                    project.current ? "opacity-100" : "opacity-0"
+                                  )}
+                                />
+                                <Folder className="mr-2 h-4 w-4" />
+                                <span className="truncate">{project.name}</span>
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+              </SidebarGroup>
+
               {/* Navigation Section */}
               <SidebarGroup>
                 <SidebarGroupLabel>Navigation</SidebarGroupLabel>
                 <SidebarMenu>
-                  {/* Projects Section */}
-                  <Collapsible
-                    asChild
-                    defaultOpen={false}
-                    className="group/collapsible"
-                  >
-                    <SidebarMenuItem>
-                      <CollapsibleTrigger asChild>
-                        <SidebarMenuButton tooltip="Projects">
-                          <Folder className="h-4 w-4" />
-                          <span>Projects</span>
-                          <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                        </SidebarMenuButton>
-                      </CollapsibleTrigger>
-                      <CollapsibleContent>
-                        <SidebarMenuSub>
-                          {projects.map((project) => (
-                            <SidebarMenuSubItem key={project.name}>
-                              <SidebarMenuSubButton
-                                onClick={() => handleProjectSwitch(project.name)}
-                                isActive={project.current}
-                              >
-                                <Folder className="h-4 w-4" />
-                                <span className="truncate">{project.name}</span>
-                              </SidebarMenuSubButton>
-                            </SidebarMenuSubItem>
-                          ))}
-                        </SidebarMenuSub>
-                      </CollapsibleContent>
-                    </SidebarMenuItem>
-                  </Collapsible>
 
                   {/* Activity Browser Section */}
                   <Collapsible
