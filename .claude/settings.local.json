@@ -51,7 +51,8 @@
       "Bash(killall:*)",
       "Bash(lsof:*)",
       "Bash(xargs kill:*)",
-      "Bash(git fetch:*)"
+      "Bash(git fetch:*)",
+      "Read(//home/hfinger/code/eaternity/test-react-eos/app/dashboard/**)"
     ],
     "deny": [],
     "ask": []

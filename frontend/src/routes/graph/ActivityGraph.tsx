@@ -50,6 +50,8 @@ import {
 import { cn } from '@/lib/utils'
 import ActivityNode from '@/components/graph/ActivityNode'
 import EditableEdge from '@/components/graph/EditableEdge'
+import { AddInputDialog } from '@/components/graph/AddInputDialog'
+import type { Connection } from '@xyflow/react'
 
 interface GraphNode extends Node {
   data: {
@@ -101,6 +103,13 @@ export function ActivityGraph() {
 
   // Selected node for context panel
   const [selectedNode, setSelectedNode] = useState<{ id: string; data: any } | null>(null)
+
+  // Add input dialog state
+  const [addInputDialogOpen, setAddInputDialogOpen] = useState(false)
+  const [pendingConnection, setPendingConnection] = useState<{
+    sourceNodeId: string
+    targetNodeId: string | null
+  } | null>(null)
 
   const [nodes, setNodes, onNodesChange] = useNodesState<GraphNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<GraphEdge>([])
@@ -169,6 +178,154 @@ export function ActivityGraph() {
     },
     [setEdges]
   )
+
+  // Handle connecting two existing nodes
+  const handleConnectExistingNodes = useCallback(
+    async (sourceNodeId: string, targetNodeId: string) => {
+      console.log(`Connecting existing nodes: ${sourceNodeId} -> ${targetNodeId}`)
+
+      const [sourceDb, sourceCode] = sourceNodeId.split('::')
+      const [targetDb, targetCode] = targetNodeId.split('::')
+
+      try {
+        // Add exchange in backend (source is input to target)
+        await api.addExchange(targetDb, targetCode, {
+          input_database: sourceDb,
+          input_code: sourceCode,
+          amount: 0, // Initialize with zero
+          type: 'technosphere',
+        })
+
+        // Add edge to graph
+        const newEdge: GraphEdge = {
+          id: `${sourceNodeId}->${targetNodeId}`,
+          source: sourceNodeId,
+          target: targetNodeId,
+          type: 'editable',
+          animated: false,
+          style: {
+            stroke: '#94a3b8',
+            strokeWidth: 2,
+          },
+          data: {
+            amount: 0,
+            unit: 'unit', // Will be updated when user edits
+            onAmountChange: handleAmountChange,
+          },
+        }
+
+        setEdges((eds) => [...eds, newEdge])
+        console.log('Successfully connected nodes and added exchange')
+      } catch (err) {
+        console.error('Failed to connect nodes:', err)
+        // TODO: Show error toast
+      }
+    },
+    [setEdges, handleAmountChange]
+  )
+
+  // Handle connection between nodes
+  const onConnect = useCallback(
+    (connection: Connection) => {
+      if (!connection.source || !connection.target) return
+
+      console.log('Connection created:', connection)
+
+      // Check if target node exists (connecting to existing node)
+      const targetNode = nodes.find(n => n.id === connection.target)
+
+      if (targetNode) {
+        // Connecting two existing nodes
+        handleConnectExistingNodes(connection.source, connection.target)
+      } else {
+        // Dragging to empty space - open dialog
+        setPendingConnection({
+          sourceNodeId: connection.source,
+          targetNodeId: null,
+        })
+        setAddInputDialogOpen(true)
+      }
+    },
+    [nodes, handleConnectExistingNodes]
+  )
+
+  // Handle selecting existing activity from dialog
+  const handleSelectExistingActivity = useCallback(
+    async (database: string, code: string) => {
+      if (!pendingConnection) return
+
+      const inputNodeId = `${database}::${code}`
+      const targetNodeId = pendingConnection.sourceNodeId
+
+      // Check if node already exists in graph
+      const existingNode = nodes.find(n => n.id === inputNodeId)
+
+      if (existingNode) {
+        // Node exists, just add the edge
+        await handleConnectExistingNodes(inputNodeId, targetNodeId)
+      } else {
+        // Fetch activity details to add to graph
+        try {
+          const activity = await api.getActivity(database, code)
+
+          // Add node to graph (position will be calculated)
+          const newNode: GraphNode = {
+            id: inputNodeId,
+            type: 'activity',
+            position: { x: 0, y: 0 }, // Will be repositioned
+            data: {
+              label: activity.name,
+              name: activity.name,
+              location: activity.location || 'Unknown',
+              database: database,
+              code: code,
+              unit: activity.unit || '',
+              isCenter: false,
+              depth: 0,
+              direction: 'input',
+              onToggleCollapse: handleToggleCollapse,
+              onNodeClick: handleNodeClick,
+            },
+          }
+
+          setNodes((nds) => [...nds, newNode])
+
+          // Add exchange and edge
+          await handleConnectExistingNodes(inputNodeId, targetNodeId)
+
+          // Trigger graph rebuild to recalculate positions
+          if (selectedActivity) {
+            buildGraph(selectedActivity)
+          }
+        } catch (err) {
+          console.error('Failed to add activity:', err)
+        }
+      }
+
+      setPendingConnection(null)
+    },
+    [pendingConnection, nodes, selectedActivity, setNodes, handleConnectExistingNodes, buildGraph, handleToggleCollapse, handleNodeClick]
+  )
+
+  // Handle creating new activity from dialog
+  const handleCreateNewActivity = useCallback(
+    async (database: string, code: string, name: string, unit: string, location: string) => {
+      if (!pendingConnection) return
+
+      try {
+        // Create activity in backend
+        await api.createActivity(database, code, name, unit, location)
+
+        // Now add it as input
+        await handleSelectExistingActivity(database, code)
+      } catch (err) {
+        console.error('Failed to create activity:', err)
+        // TODO: Show error toast
+      }
+    },
+    [pendingConnection, handleSelectExistingActivity]
+  )
+
 
   // Fetch projects on mount
   useEffect(() => {
@@ -581,6 +738,7 @@ export function ActivityGraph() {
             edges={edges}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
             fitView
@@ -706,6 +864,20 @@ export function ActivityGraph() {
           </p>
         </div>
       )}
+
+      {/* Add Input Dialog */}
+      <AddInputDialog
+        open={addInputDialogOpen}
+        onClose={() => {
+          setAddInputDialogOpen(false)
+          setPendingConnection(null)
+        }}
+        onSelectExisting={handleSelectExistingActivity}
+        onCreateNew={handleCreateNewActivity}
+        databases={databases}
+        activities={activities}
+        sourceNodeId={pendingConnection?.sourceNodeId || null}
+      />
     </div>
   )
 }
