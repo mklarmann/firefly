@@ -64,7 +64,12 @@
       "Read(//home/hfinger/code/eaternity/test-react-eos/app/dashboard/**)",
       "Bash(git rm:*)",
       "Bash(git ls-tree:*)",
-      "Bash(git remote add:*)"
+      "Bash(git remote add:*)",
+      "Bash(nvm install:*)",
+      "Bash(node:*)",
+      "Bash(npm --version)",
+      "Bash(nvm alias:*)",
+      "Bash(nvm use:*)"
     ],
     "deny": [],
     "ask": []

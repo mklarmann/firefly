@@ -35,6 +35,9 @@ export function BackendSettings() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Render check - this should appear immediately when component mounts
+  console.log('[BackendSettings] Component rendered, open:', open)
+
   // Listen for settings dialog open event from native menu
   useEffect(() => {
     console.log('[BackendSettings] Setting up event listener for open-backend-settings')
