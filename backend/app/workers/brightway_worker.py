@@ -17,6 +17,7 @@ settings = get_settings()
 os.environ['BRIGHTWAY2_DIR'] = settings.BRIGHTWAY2_DIR
 
 import bw2data as bd
+import bw2calc as bc
 
 # Configure logging
 logging.basicConfig(
@@ -119,6 +120,9 @@ class BrightwayWorker:
             "add_exchange": self.add_exchange_to_activity,
             "update_exchange": self.update_exchange_amount,
             "delete_exchange": self.delete_exchange,
+            "get_methods": self.get_methods,
+            "calculate_lca": self.calculate_lca,
+            "get_activity_exchanges_summary": self.get_activity_exchanges_summary,
         }
 
         if operation not in handlers:
@@ -626,3 +630,247 @@ class BrightwayWorker:
 
         logger.info(f"Found {len(consumers)} consumers for {database}::{code}")
         return consumers
+
+    # ========================================================================
+    # LCA Calculation Operations
+    # ========================================================================
+
+    def get_methods(self) -> List[Dict]:
+        """
+        Get all available LCIA methods.
+
+        Returns:
+            List of dictionaries containing method information:
+            - name: Method tuple as list (e.g., ['IPCC 2021', 'climate change', 'GWP 100a'])
+            - display_name: Human-readable name
+            - unit: Impact unit (e.g., 'kg CO2-eq')
+            - description: Method description
+        """
+        methods = []
+
+        try:
+            for method in bd.methods:
+                try:
+                    method_obj = bd.Method(method)
+                    metadata = method_obj.metadata
+
+                    methods.append({
+                        "name": list(method),  # Convert tuple to list for JSON serialization
+                        "display_name": " - ".join(method),
+                        "unit": metadata.get("unit", "unknown"),
+                        "description": metadata.get("description", ""),
+                        "abbreviation": metadata.get("abbreviation", "")
+                    })
+                except Exception as e:
+                    logger.warning(f"Could not load method {method}: {e}")
+                    continue
+
+        except Exception as e:
+            logger.error(f"Failed to get methods: {e}")
+            raise
+
+        logger.info(f"Found {len(methods)} LCIA methods")
+        return methods
+
+    def calculate_lca(
+        self,
+        activity_database: str,
+        activity_code: str,
+        amount: float,
+        method: List[str],
+        top_contributions: int = 10
+    ) -> Dict:
+        """
+        Perform LCA calculation for given functional unit and method.
+
+        Args:
+            activity_database: Database containing the activity
+            activity_code: Code of the activity to assess
+            amount: Amount of functional unit
+            method: Impact method as list (e.g., ['IPCC 2021', 'climate change', 'GWP 100a'])
+            top_contributions: Number of top contributing activities to return
+
+        Returns:
+            Dictionary with LCA results including:
+            - functional_unit: Information about the functional unit
+            - method: Information about the impact method
+            - results: Total impact score
+            - contributions: Top contributing activities
+        """
+        try:
+            # Convert method list to tuple for Brightway
+            method_tuple = tuple(method)
+            activity_key = (activity_database, activity_code)
+
+            # Get activity
+            logger.info(f"Getting activity {activity_key}")
+            activity = bd.get_activity(activity_key)
+
+            # Prepare functional unit
+            functional_unit = {activity: amount}
+
+            # Get method metadata
+            method_obj = bd.Method(method_tuple)
+            method_metadata = method_obj.metadata
+            unit = method_metadata.get("unit", "unknown")
+
+            logger.info(f"Preparing LCA calculation for {amount} {activity.get('unit', '')} of {activity.get('name', '')}")
+            logger.info(f"Using method: {' - '.join(method)}")
+
+            # Create LCA object and calculate
+            logger.info("Creating LCA object and calculating...")
+            lca = bc.LCA(demand=functional_unit, method=method_tuple)
+            lca.lci()
+            lca.lcia()
+
+            # Get total score
+            total_score = lca.score
+            logger.info(f"Total score: {total_score} {unit}")
+
+            # Calculate contributions by activity
+            logger.info(f"Calculating top {top_contributions} contributions...")
+            contributions = self._calculate_contributions(lca, total_score, top_contributions)
+
+            return {
+                "functional_unit": {
+                    "activity": list(activity_key),  # Convert tuple to list for JSON
+                    "activity_name": activity.get("name", ""),
+                    "amount": amount,
+                    "unit": activity.get("unit", "")
+                },
+                "method": {
+                    "name": list(method_tuple),  # Convert tuple to list for JSON
+                    "display_name": " - ".join(method),
+                    "unit": unit,
+                    "description": method_metadata.get("description", "")
+                },
+                "results": {
+                    "total_score": float(total_score),
+                    "unit": unit
+                },
+                "contributions": contributions
+            }
+
+        except Exception as e:
+            logger.error(f"LCA calculation failed: {e}", exc_info=True)
+            raise
+
+    def _calculate_contributions(
+        self,
+        lca,
+        total_score: float,
+        top_n: int = 10
+    ) -> List[Dict]:
+        """
+        Calculate top N contributing activities.
+
+        Args:
+            lca: LCA calculation object with completed LCIA
+            total_score: Total impact score for percentage calculation
+            top_n: Number of top contributors to return
+
+        Returns:
+            List of dictionaries with contribution information
+        """
+        contributions = []
+
+        try:
+            # Get characterized inventory
+            characterized_inventory = lca.characterized_inventory
+
+            # Iterate through activities and calculate contributions
+            for activity_index in lca.dicts.activity.keys():
+                try:
+                    # Get activity ID from index
+                    activity_id = lca.dicts.activity[activity_index]
+
+                    # Get contribution for this activity (sum of all flows)
+                    # characterized_inventory is a sparse matrix with flows x activities
+                    contribution = characterized_inventory[:, activity_index].sum()
+
+                    # Skip negligible contributions
+                    if abs(contribution) < 1e-10:
+                        continue
+
+                    # Get activity details
+                    try:
+                        activity = bd.get_activity(activity_id)
+                        activity_name = activity.get("name", "Unknown")
+                        location = activity.get("location", "")
+                        database = activity_id[0] if isinstance(activity_id, tuple) else ""
+                    except:
+                        activity_name = f"Activity {activity_id}"
+                        location = ""
+                        database = ""
+
+                    contributions.append({
+                        "activity_key": list(activity_id) if isinstance(activity_id, tuple) else activity_id,
+                        "activity_name": activity_name,
+                        "database": database,
+                        "location": location,
+                        "contribution": float(contribution),
+                        "contribution_percent": 0.0  # Will be calculated below
+                    })
+
+                except Exception as e:
+                    logger.warning(f"Could not process activity at index {activity_index}: {e}")
+                    continue
+
+            # Sort by absolute contribution (descending)
+            contributions.sort(key=lambda x: abs(x["contribution"]), reverse=True)
+
+            # Calculate percentages relative to total score
+            if total_score != 0:
+                for contrib in contributions:
+                    contrib["contribution_percent"] = (contrib["contribution"] / total_score) * 100
+
+            # Return top N
+            top_contributions = contributions[:top_n]
+            logger.info(f"Returning {len(top_contributions)} top contributors")
+
+            return top_contributions
+
+        except Exception as e:
+            logger.error(f"Failed to calculate contributions: {e}", exc_info=True)
+            return []
+
+    def get_activity_exchanges_summary(
+        self,
+        database: str,
+        code: str
+    ) -> Dict:
+        """
+        Get a summary of activity exchanges for LCA setup.
+
+        Args:
+            database: Database name
+            code: Activity code
+
+        Returns:
+            Dictionary with exchange counts and types
+        """
+        try:
+            activity_key = (database, code)
+            activity = bd.get_activity(activity_key)
+
+            exchanges_by_type = {
+                "production": 0,
+                "technosphere": 0,
+                "biosphere": 0
+            }
+
+            for exc in activity.exchanges():
+                exc_type = exc.get("type", "technosphere")
+                if exc_type in exchanges_by_type:
+                    exchanges_by_type[exc_type] += 1
+
+            return {
+                "activity": list(activity_key),
+                "name": activity.get("name", ""),
+                "exchanges": exchanges_by_type,
+                "total_exchanges": sum(exchanges_by_type.values())
+            }
+
+        except Exception as e:
+            logger.error(f"Failed to get exchanges summary: {e}")
+            raise

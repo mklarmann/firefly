@@ -44,7 +44,7 @@ export function LCACalculationDialog({
     setIsLoading(true)
     setError(null)
     try {
-      const methodsList = await api.getMethods(currentProject.name)
+      const methodsList = await api.getMethods()
       setMethods(methodsList)
       if (methodsList.length > 0) {
         setSelectedMethod(methodsList[0].display_name)
@@ -72,7 +72,7 @@ export function LCACalculationDialog({
         throw new Error('Selected method not found')
       }
 
-      const results = await api.calculateLCA(currentProject.name, {
+      const results = await api.calculateLCA({
         activity_database: activity.database,
         activity_code: activity.code,
         amount,
