@@ -3,8 +3,7 @@
 
 use tauri::{Emitter, Manager, menu::*};
 use tauri_plugin_shell::ShellExt;
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::process::Child;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -347,10 +346,10 @@ fn main() {
                             Ok((mut rx, mut child)) => {
                                 println!("[Tauri] Backend sidecar started successfully");
 
-                                // Spawn a thread to handle backend output
-                                std::thread::spawn(move || {
+                                // Spawn a task to handle backend output
+                                tauri::async_runtime::spawn(async move {
                                     use tauri_plugin_shell::process::CommandEvent;
-                                    while let Some(event) = rx.recv().blocking() {
+                                    while let Some(event) = rx.recv().await {
                                         match event {
                                             CommandEvent::Stdout(line) => {
                                                 println!("[Backend] {}", String::from_utf8_lossy(&line));
