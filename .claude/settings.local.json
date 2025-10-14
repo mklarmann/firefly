@@ -76,7 +76,12 @@
       "WebFetch(domain:v2.tauri.app)",
       "WebFetch(domain:hamza-senhajirhazi.medium.com)",
       "Bash(uv add:*)",
-      "Bash(./build_sidecar.sh:*)"
+      "Bash(./build_sidecar.sh:*)",
+      "Bash(npm config get:*)",
+      "Bash(npm config:*)",
+      "Bash(npm run:*)",
+      "Bash(npm view:*)",
+      "Bash(npm cache clean:*)"
     ],
     "deny": [],
     "ask": [
