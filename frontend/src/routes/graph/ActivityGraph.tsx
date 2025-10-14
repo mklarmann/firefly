@@ -26,7 +26,7 @@ import type { Activity, ActivityDetail } from '@/types/api'
 import { DatabasesPanel } from '@/components/DatabasesPanel'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Loader2, Network, Check, ChevronsUpDown, X, MapPin, Database as DatabaseIcon, Package } from 'lucide-react'
+import { Loader2, Network, Check, ChevronsUpDown } from 'lucide-react'
 import {
   Select,
   SelectContent,
@@ -51,6 +51,7 @@ import { cn } from '@/lib/utils'
 import ActivityNode from '@/components/graph/ActivityNode'
 import EditableEdge from '@/components/graph/EditableEdge'
 import { AddInputDialog } from '@/components/graph/AddInputDialog'
+import { ActivityDetailSheet } from '@/components/ActivityDetailSheet'
 import type { Connection } from '@xyflow/react'
 
 interface GraphNode extends Node {
@@ -102,8 +103,9 @@ export function ActivityGraph() {
   // Collapsed nodes tracking
   const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(new Set())
 
-  // Selected node for context panel
-  const [selectedNode, setSelectedNode] = useState<{ id: string; data: any } | null>(null)
+  // Selected node for detail sheet
+  const [selectedNodeDetail, setSelectedNodeDetail] = useState<ActivityDetail | null>(null)
+  const [detailSheetOpen, setDetailSheetOpen] = useState(false)
 
   // Add input dialog state
   const [addInputDialogOpen, setAddInputDialogOpen] = useState(false)
@@ -128,9 +130,16 @@ export function ActivityGraph() {
     })
   }, [])
 
-  // Handle node click for context panel
-  const handleNodeClick = useCallback((nodeId: string, nodeData: any) => {
-    setSelectedNode({ id: nodeId, data: nodeData })
+  // Handle node click for detail sheet
+  const handleNodeClick = useCallback(async (nodeId: string, nodeData: any) => {
+    try {
+      const [database, code] = nodeId.split('::')
+      const detail = await api.getActivity(database, code)
+      setSelectedNodeDetail(detail)
+      setDetailSheetOpen(true)
+    } catch (error) {
+      console.error('Failed to load activity detail:', error)
+    }
   }, [])
 
   // Handle edge amount change
@@ -801,78 +810,26 @@ export function ActivityGraph() {
               </div>
             </Panel>
           </ReactFlow>
-
-          {/* Node Context Panel */}
-          {selectedNode && (
-            <div className="absolute right-4 top-4 bottom-4 w-80 bg-card border rounded-lg shadow-lg p-4 overflow-y-auto z-10">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-semibold text-sm">Activity Details</h3>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 w-6 p-0"
-                  onClick={() => setSelectedNode(null)}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-
-              <div className="space-y-4 text-sm">
-                {/* Activity Name */}
-                <div>
-                  <div className="text-xs font-medium text-muted-foreground mb-1">Name</div>
-                  <div className="font-medium">{selectedNode.data.name}</div>
-                </div>
-
-                {/* Location */}
-                <div>
-                  <div className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1">
-                    <MapPin className="h-3 w-3" />
-                    Location
-                  </div>
-                  <div>{selectedNode.data.location}</div>
-                </div>
-
-                {/* Database */}
-                <div>
-                  <div className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1">
-                    <DatabaseIcon className="h-3 w-3" />
-                    Database
-                  </div>
-                  <div className="font-mono text-xs">{selectedNode.data.database}</div>
-                </div>
-
-                {/* Unit */}
-                <div>
-                  <div className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1">
-                    <Package className="h-3 w-3" />
-                    Unit
-                  </div>
-                  <div>{selectedNode.data.unit}</div>
-                </div>
-
-                {/* Code */}
-                <div>
-                  <div className="text-xs font-medium text-muted-foreground mb-1">Code</div>
-                  <code className="text-xs font-mono bg-muted px-2 py-1 rounded block break-all">
-                    {selectedNode.data.code}
-                  </code>
-                </div>
-
-                {/* Node Type */}
-                {!selectedNode.data.isCenter && (
-                  <div>
-                    <div className="text-xs font-medium text-muted-foreground mb-1">Type</div>
-                    <div>
-                      {selectedNode.data.direction === 'input' ? 'Input →' : '← Output'} • Level {selectedNode.data.depth}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       )}
+
+      {/* Activity Detail Sheet */}
+      <ActivityDetailSheet
+        activity={selectedNodeDetail}
+        isOpen={detailSheetOpen}
+        onClose={() => {
+          setDetailSheetOpen(false)
+          setSelectedNodeDetail(null)
+        }}
+        onActivityUpdate={(updated) => {
+          setSelectedNodeDetail(updated)
+          // Optionally rebuild graph to reflect changes
+          if (selectedActivity) {
+            buildGraph(selectedActivity)
+          }
+        }}
+      />
+
 
       {/* Empty state */}
       {!selectedDatabase && (
