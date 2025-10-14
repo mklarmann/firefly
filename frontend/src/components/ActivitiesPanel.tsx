@@ -4,7 +4,7 @@
  * Displays activities table with pagination and search
  */
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import Fuse from 'fuse.js'
 import type { Activity } from '@/types/api'
 import {

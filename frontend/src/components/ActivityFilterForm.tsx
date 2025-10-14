@@ -46,7 +46,7 @@ export function ActivityFilterForm({
     onFilterChange(updatedFilters)
   }
 
-  const handleFilterChange = (key: keyof FilterOptions, value: any) => {
+  const handleFilterChange = (key: keyof FilterOptions, value: string | boolean | undefined) => {
     const updatedFilters = {
       ...filters,
       [key]: value
