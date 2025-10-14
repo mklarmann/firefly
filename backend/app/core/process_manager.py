@@ -25,12 +25,11 @@ settings = get_settings()
 class ProcessManager:
     """Manages worker processes - ONE PROCESS PER PROJECT."""
 
-    def __init__(self, redis_client=None, permissions_db: Optional[PermissionsDB] = None):
+    def __init__(self, permissions_db: Optional[PermissionsDB] = None):
         """Initialize process manager.
 
         Args:
-            redis_client: Redis client for session management (optional)
-            permissions_db: Permissions database instance
+            permissions_db: Permissions database instance (includes session management)
         """
         # Workers indexed by PROJECT NAME
         self.workers: Dict[str, Process] = {}
@@ -44,7 +43,6 @@ class ProcessManager:
         # Current project tracking (user_id -> project_name)
         self.user_current_projects: Dict[int, str] = {}
 
-        self.redis = redis_client
         self.permissions_db = permissions_db or PermissionsDB(settings.get_permissions_db_path())
         self.cleanup_task = None
         self.health_check_task = None
@@ -98,12 +96,8 @@ class ProcessManager:
             await self._spawn_worker(project_name)
         else:
             # Update last access
-            if self.redis:
-                self.redis.hset(
-                    f"worker:{project_name}",
-                    "last_access",
-                    str(time.time())
-                )
+            if settings.MULTI_USER:
+                self.permissions_db.update_worker_last_access(project_name, time.time())
 
         return project_name
 
@@ -115,8 +109,8 @@ class ProcessManager:
             project_name: Project name to set as current
         """
         self.user_current_projects[user_id] = project_name
-        if self.redis:
-            self.redis.set(f"user:{user_id}:current_project", project_name, ex=3600)  # 1 hour expiry
+        if settings.MULTI_USER:
+            self.permissions_db.set_user_current_project(user_id, project_name, time.time())
         logger.debug(f"Set current project for user {user_id}: {project_name}")
 
     def get_current_project(self, user_id: int) -> Optional[str]:
@@ -128,14 +122,13 @@ class ProcessManager:
         Returns:
             Current project name or None
         """
-        # Try Redis first if available
-        if self.redis:
-            project_name = self.redis.get(f"user:{user_id}:current_project")
+        # Try database first if in multi-user mode
+        if settings.MULTI_USER:
+            project_name = self.permissions_db.get_user_current_project(user_id)
             if project_name:
-                decoded = project_name.decode('utf-8') if isinstance(project_name, bytes) else project_name
                 # Update in-memory cache
-                self.user_current_projects[user_id] = decoded
-                return decoded
+                self.user_current_projects[user_id] = project_name
+                return project_name
 
         # Fallback to in-memory
         return self.user_current_projects.get(user_id)
@@ -279,13 +272,14 @@ class ProcessManager:
         self.request_queues[project_name] = request_queue
         self.response_queues[project_name] = response_queue
 
-        # Store metadata
-        if self.redis:
-            self.redis.hset(f"worker:{project_name}", mapping={
-                "pid": process.pid,
-                "created": str(time.time()),
-                "last_access": str(time.time())
-            })
+        # Store metadata in database
+        if settings.MULTI_USER:
+            current_time = time.time()
+            self.permissions_db.create_worker_session(
+                project_name,
+                process.pid,
+                current_time
+            )
 
         logger.info(f"Spawned worker for project '{project_name}' (PID: {process.pid})")
 
@@ -341,8 +335,14 @@ class ProcessManager:
         self.project_subscribers[project_name].add(user_id)
         self.user_websockets[user_id] = websocket
 
-        if self.redis:
-            self.redis.sadd(f"project:{project_name}:active_users", user_id)
+        if settings.MULTI_USER:
+            # Convert user_id to int for database storage (only if it's numeric)
+            try:
+                user_id_int = int(user_id) if isinstance(user_id, str) else user_id
+                self.permissions_db.add_active_user(project_name, user_id_int, time.time())
+            except (ValueError, TypeError):
+                # Skip database update if user_id is not numeric (e.g., in tests)
+                pass
 
         logger.info(f"User {user_id} subscribed to project {project_name}")
 
@@ -358,8 +358,14 @@ class ProcessManager:
         if user_id in self.user_websockets:
             del self.user_websockets[user_id]
 
-        if self.redis:
-            self.redis.srem(f"project:{project_name}:active_users", user_id)
+        if settings.MULTI_USER:
+            # Convert user_id to int for database storage (only if it's numeric)
+            try:
+                user_id_int = int(user_id) if isinstance(user_id, str) else user_id
+                self.permissions_db.remove_active_user(project_name, user_id_int)
+            except (ValueError, TypeError):
+                # Skip database update if user_id is not numeric (e.g., in tests)
+                pass
 
         logger.info(f"User {user_id} unsubscribed from project {project_name}")
 
@@ -385,17 +391,19 @@ class ProcessManager:
                 logger.debug(f"Skipping cleanup for {project_name} - {len(active_users)} users connected")
                 continue
 
-            # Check last access time
-            if self.redis:
-                worker_info = self.redis.hgetall(f"worker:{project_name}")
-                if not worker_info:
-                    continue
+            # Check last access time from database
+            worker_info = self.permissions_db.get_worker_session(project_name)
+            if not worker_info:
+                continue
 
-                last_access = float(worker_info.get(b"last_access", 0))
+            last_access = float(worker_info.get("last_access", 0))
 
-                if current_time - last_access > settings.WORKER_IDLE_TIMEOUT:
-                    logger.info(f"Terminating idle worker: {project_name}")
-                    await self.terminate_worker(project_name)
+            if current_time - last_access > settings.WORKER_IDLE_TIMEOUT:
+                logger.info(f"Terminating idle worker: {project_name}")
+                await self.terminate_worker(project_name)
+
+        # Also cleanup expired user sessions (implements TTL)
+        self.permissions_db.cleanup_expired_user_sessions(3600, current_time)  # 1 hour
 
     async def _health_check_loop(self):
         """Monitor worker health and restart dead workers."""
@@ -441,8 +449,8 @@ class ProcessManager:
         if project_name in self.response_queues:
             del self.response_queues[project_name]
 
-        if self.redis:
-            self.redis.delete(f"worker:{project_name}")
+        if settings.MULTI_USER:
+            self.permissions_db.delete_worker_session(project_name)
 
         logger.info(f"Terminated worker: {project_name}")
 
