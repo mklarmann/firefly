@@ -10,6 +10,7 @@ import { BrowserV1 } from '@/routes/browser/v1/BrowserV1'
 import { BrowserV2 } from '@/routes/browser/v2/BrowserV2'
 import { BrowserV3 } from '@/routes/browser/v3/BrowserV3'
 import { BrowserV4 } from '@/routes/browser/v4/BrowserV4'
+import { BrowserFWeSimple } from '@/routes/browser/fwe-simple/BrowserFWeSimple'
 import { ActivityGraph } from '@/routes/graph/ActivityGraph'
 import { ProjectPermissions } from '@/routes/permissions/ProjectPermissions'
 import { Documentation } from '@/routes/docs/Documentation'
@@ -50,6 +51,10 @@ export const router = createBrowserRouter([
       {
         path: 'browser/v4',
         element: <BrowserV4 />,
+      },
+      {
+        path: 'browser/fwe-simple',
+        element: <BrowserFWeSimple />,
       },
       {
         path: 'graph',
