@@ -359,36 +359,32 @@ smoke:backend-health:
 #   - Linux: .deb (Debian/Ubuntu) and .AppImage (universal)
 # ============================================================================
 
-# Prepare backend for bundling with Tauri
-# The Tauri main.rs spawns the backend using `uv run python app/main.py`
-# So we need to copy the entire backend directory into the bundle
+# Build backend sidecar with PyInstaller for each platform
+# This creates standalone executables that Tauri will bundle
+# Each platform job builds its own sidecar to ensure compatibility
 release:backend:
   stage: release
   image: python:${PYTHON_VERSION}-slim
   when: manual
   script:
-    - echo "Preparing backend for Tauri bundling..."
-    - echo "The Tauri app expects to find the backend at ../../backend relative to src-tauri/"
-    - echo "During build, Tauri will package resources, so we verify structure is correct"
+    - echo "Validating backend structure for PyInstaller build..."
     - ls -la backend/
-    - echo "Backend directory structure:"
-    - find backend/ -maxdepth 2 -type f | head -20
-    - echo "Verifying pyproject.toml and uv.lock exist (needed for uv run)"
     - test -f backend/pyproject.toml || (echo "ERROR - backend/pyproject.toml not found!" && exit 1)
-    - test -f backend/uv.lock || (echo "ERROR - backend/uv.lock not found!" && exit 1)
+    - test -f backend/activity_browser_backend.spec || (echo "ERROR - backend/activity_browser_backend.spec not found!" && exit 1)
     - test -d backend/app || (echo "ERROR - backend/app/ directory not found!" && exit 1)
     - echo "Backend structure validated successfully"
-    - echo "Note - Tauri will bundle the backend/ directory with the application"
+    - echo "Each platform job will build its own PyInstaller sidecar"
   artifacts:
     paths:
       - backend/
     expire_in: 1 day
 
-# macOS build (runs on macOS runners with Xcode)
+# macOS build (runs on GitLab SaaS macOS runners)
+# Note: Uses saas-macos-large-m2pro for Apple Silicon builds
 release:macos:
   stage: release
   tags:
-    - macos  # Requires macOS runner
+    - saas-macos-large-m2pro  # GitLab SaaS macOS runner (Apple Silicon M2 Pro)
   needs:
     - release:backend
   when: manual
@@ -441,11 +437,11 @@ release:macos:
       - frontend/src-tauri/target/release/bundle/macos/*.app
     expire_in: 7 days
 
-# Windows build (runs on Windows runners)
+# Windows build (runs on GitLab SaaS Windows runners)
 release:windows:
   stage: release
   tags:
-    - windows  # Requires Windows runner
+    - saas-windows-medium-amd64  # GitLab SaaS Windows runner
   needs:
     - release:backend
   when: manual
