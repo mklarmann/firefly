@@ -15,6 +15,7 @@ interface AppState {
 
   // Actions
   fetchProjects: () => Promise<void>
+  createProject: (name: string) => Promise<void>
   switchProject: (projectName: string) => Promise<void>
   fetchDatabases: () => Promise<void>
   clearError: () => void
@@ -45,6 +46,23 @@ export const useAppStore = create<AppState>((set, get) => ({
         error: error instanceof Error ? error.message : 'Failed to fetch projects',
         isLoading: false,
       })
+    }
+  },
+  
+  createProject: async (name: string) => {
+    set({ isLoading: true, error: null })
+    try {
+      await api.createProject(name)
+      // Refetch projects to include new one
+      await get().fetchProjects()
+      // Switch to the newly created project
+      await get().switchProject(name)
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : 'Failed to create project',
+        isLoading: false,
+      })
+      throw error; // Re-throw to handle in UI component
     }
   },
 

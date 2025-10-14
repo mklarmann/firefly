@@ -5,7 +5,7 @@
  * Proper hierarchy: SidebarProvider > Header + (Sidebar + Content)
  */
 
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState, useContext } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
 import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Check, ChevronsUpDown } from 'lucide-react'
 import {
@@ -55,9 +55,36 @@ import { cn } from '@/lib/utils'
 import { SearchForm } from '@/components/SearchForm'
 import { useAppStore } from '@/stores/appStore'
 import { SearchProvider, useSearch } from '@/contexts/SearchContext'
+import { CreateProjectDialog } from '@/components/CreateProjectDialog'
+
+// Create a React context for the create project dialog state
+const CreateProjectContext = React.createContext<{
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}>({
+  open: false,
+  setOpen: () => {}
+});
+
+// Button component to open the create project dialog
+function CreateProjectButton() {
+  const { setOpen } = useContext(CreateProjectContext);
+  
+  return (
+    <Button
+      variant="outline"
+      className="w-full mt-2"
+      onClick={() => setOpen(true)}
+      data-testid="create-project-button"
+    >
+      Create New Project
+    </Button>
+  );
+}
 
 export function MainLayout() {
   const { projects, currentProject, fetchProjects, switchProject } = useAppStore()
+  const [createProjectDialogOpen, setCreateProjectDialogOpen] = useState(false)
 
   useEffect(() => {
     fetchProjects()
@@ -68,13 +95,25 @@ export function MainLayout() {
     await switchProject(projectName)
   }
 
+  const handleProjectCreated = () => {
+    // Refresh projects after creation
+    fetchProjects()
+  }
+
   return (
     <SearchProvider>
-      <MainLayoutContent
-        projects={projects}
-        currentProject={currentProject}
-        handleProjectSwitch={handleProjectSwitch}
-      />
+      <CreateProjectContext.Provider value={{ open: createProjectDialogOpen, setOpen: setCreateProjectDialogOpen }}>
+        <MainLayoutContent
+          projects={projects}
+          currentProject={currentProject}
+          handleProjectSwitch={handleProjectSwitch}
+        />
+        <CreateProjectDialog 
+          open={createProjectDialogOpen}
+          onOpenChange={setCreateProjectDialogOpen}
+          onProjectCreated={handleProjectCreated}
+        />
+      </CreateProjectContext.Provider>
     </SearchProvider>
   )
 }
@@ -180,6 +219,7 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                       </Command>
                     </PopoverContent>
                   </Popover>
+                  <CreateProjectButton />
                 </div>
               </SidebarGroup>
 

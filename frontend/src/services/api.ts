@@ -46,6 +46,13 @@ export const api = {
     return response.data
   },
 
+  async createProject(projectName: string): Promise<Project> {
+    const response = await apiClient.post<Project>('/projects/', {
+      name: projectName
+    })
+    return response.data
+  },
+
   async switchProject(projectName: string): Promise<ProjectSwitchResponse> {
     const response = await apiClient.post<ProjectSwitchResponse>(
       `/projects/${projectName}/switch`
@@ -129,41 +136,7 @@ export const api = {
     return response.data
   },
 
-  async addExchange(
-    targetDatabase: string,
-    targetCode: string,
-    inputDatabase: string,
-    inputCode: string,
-    amount: number = 1.0,
-    exchangeType: string = 'technosphere'
-  ): Promise<{ success: boolean; message: string }> {
-    const response = await apiClient.post('/activities/add-exchange', {
-      target_database: targetDatabase,
-      target_code: targetCode,
-      input_database: inputDatabase,
-      input_code: inputCode,
-      amount,
-      exchange_type: exchangeType,
-    })
-    return response.data
-  },
-
-  async updateExchange(
-    targetDatabase: string,
-    targetCode: string,
-    inputDatabase: string,
-    inputCode: string,
-    amount: number
-  ): Promise<{ success: boolean; message: string }> {
-    const response = await apiClient.put('/activities/update-exchange', {
-      target_database: targetDatabase,
-      target_code: targetCode,
-      input_database: inputDatabase,
-      input_code: inputCode,
-      amount,
-    })
-    return response.data
-  },
+  // Legacy exchange methods removed - use the new API endpoints below
 
   /**
    * LCA Calculations API
