@@ -430,6 +430,105 @@ class BrightwayService:
             logger.error(f"Failed to update exchange amount: {e}")
             raise
 
+    def delete_exchange(
+        self,
+        target_database: str,
+        target_code: str,
+        input_database: str,
+        input_code: str
+    ) -> Dict:
+        """Delete an exchange from an activity."""
+        try:
+            # Get target activity
+            target_activity = bd.get_activity((target_database, target_code))
+
+            # Find and delete the exchange
+            exchange_found = False
+            for exc in target_activity.exchanges():
+                if exc.input and exc.input.key == (input_database, input_code):
+                    # Don't delete production exchanges
+                    if exc.get("type") == "production":
+                        raise ValueError("Cannot delete production exchange")
+                    exc.delete()
+                    exchange_found = True
+                    break
+
+            if not exchange_found:
+                raise ValueError(f"Exchange from ({input_database}, {input_code}) not found in ({target_database}, {target_code})")
+
+            target_activity.save()
+
+            logger.info(f"Deleted exchange from ({input_database}, {input_code}) in ({target_database}, {target_code})")
+
+            return {
+                "success": True,
+                "message": "Exchange deleted successfully",
+                "target": {"database": target_database, "code": target_code},
+                "input": {"database": input_database, "code": input_code}
+            }
+        except Exception as e:
+            logger.error(f"Failed to delete exchange: {e}")
+            raise
+
+    def search_activities_for_exchange(
+        self,
+        search_term: str,
+        limit: int = 50
+    ) -> List[Dict]:
+        """
+        Search for activities across all databases to add as exchanges.
+
+        Args:
+            search_term: Search query for activity name or code
+            limit: Maximum number of results to return
+
+        Returns:
+            List of activities matching the search term
+        """
+        try:
+            results = []
+            count = 0
+            search_lower = search_term.lower()
+
+            logger.info(f"Searching for activities matching '{search_term}'")
+
+            # Search across all databases in current project
+            for db_name in bd.databases:
+                if count >= limit:
+                    break
+
+                try:
+                    db = bd.Database(db_name)
+                    for activity in db:
+                        if count >= limit:
+                            break
+
+                        # Check if search term matches name or code
+                        name = activity.get("name", "").lower()
+                        code = activity.get("code", "").lower()
+
+                        if search_lower in name or search_lower in code:
+                            results.append({
+                                "key": activity.key,
+                                "name": activity.get("name", ""),
+                                "code": activity.get("code", ""),
+                                "unit": activity.get("unit", ""),
+                                "location": activity.get("location", ""),
+                                "database": db_name,
+                            })
+                            count += 1
+
+                except Exception as db_error:
+                    logger.error(f"Error searching database {db_name}: {db_error}")
+                    continue
+
+            logger.info(f"Found {len(results)} activities matching '{search_term}'")
+            return results
+
+        except Exception as e:
+            logger.error(f"Error searching for activities: {e}")
+            raise
+
     def get_consumers(
         self,
         database: str,

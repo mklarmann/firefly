@@ -139,21 +139,45 @@ async def update_exchange(request: UpdateExchangeRequest):
         )
 
 
-# Note: search_activities endpoint commented out - service method not yet implemented
-# @router.get("/search", response_model=List[Activity])
-# async def search_activities(
-#     q: str = Query(..., description="Search term for activity name or code"),
-#     limit: int = Query(50, ge=1, le=500, description="Maximum results")
-# ):
-#     """Search activities across all databases for adding as exchanges."""
-#     try:
-#         results = brightway_service.search_activities_for_exchange(q, limit)
-#         return results
-#     except Exception as e:
-#         raise HTTPException(
-#             status_code=500,
-#             detail=f"Search failed: {str(e)}"
-#         )
+@router.delete("/{database}/{code}/exchanges/{input_database}/{input_code}")
+async def delete_exchange(
+    database: str,
+    code: str,
+    input_database: str,
+    input_code: str
+):
+    """Delete an exchange from an activity."""
+    try:
+        result = brightway_service.delete_exchange(
+            target_database=database,
+            target_code=code,
+            input_database=input_database,
+            input_code=input_code
+        )
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to delete exchange: {str(e)}"
+        )
+
+
+@router.get("/search", response_model=List[Activity])
+async def search_activities(
+    q: str = Query(..., description="Search term for activity name or code"),
+    limit: int = Query(50, ge=1, le=500, description="Maximum results")
+):
+    """Search activities across all databases for adding as exchanges."""
+    try:
+        results = brightway_service.search_activities_for_exchange(q, limit)
+        return results
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Search failed: {str(e)}"
+        )
 
 
 @router.get("/{database}/{code}/consumers", response_model=List[Activity])

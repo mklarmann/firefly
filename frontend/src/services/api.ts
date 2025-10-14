@@ -129,42 +129,6 @@ export const api = {
     return response.data
   },
 
-  async addExchange(
-    targetDatabase: string,
-    targetCode: string,
-    inputDatabase: string,
-    inputCode: string,
-    amount: number = 1.0,
-    exchangeType: string = 'technosphere'
-  ): Promise<{ success: boolean; message: string }> {
-    const response = await apiClient.post('/activities/add-exchange', {
-      target_database: targetDatabase,
-      target_code: targetCode,
-      input_database: inputDatabase,
-      input_code: inputCode,
-      amount,
-      exchange_type: exchangeType,
-    })
-    return response.data
-  },
-
-  async updateExchange(
-    targetDatabase: string,
-    targetCode: string,
-    inputDatabase: string,
-    inputCode: string,
-    amount: number
-  ): Promise<{ success: boolean; message: string }> {
-    const response = await apiClient.put('/activities/update-exchange', {
-      target_database: targetDatabase,
-      target_code: targetCode,
-      input_database: inputDatabase,
-      input_code: inputCode,
-      amount,
-    })
-    return response.data
-  },
-
   /**
    * LCA Calculations API
    */
@@ -191,10 +155,17 @@ export const api = {
     database: string,
     code: string,
     exchange: ExchangeCreate
-  ): Promise<ActivityDetail> {
-    const response = await apiClient.post<ActivityDetail>(
-      `/activities/${database}/${code}/exchanges`,
-      exchange
+  ): Promise<{ success: boolean; message: string; activity: ActivityDetail }> {
+    const response = await apiClient.post(
+      `/activities/add-exchange`,
+      {
+        target_database: database,
+        target_code: code,
+        input_database: exchange.input_database,
+        input_code: exchange.input_code,
+        amount: exchange.amount,
+        exchange_type: exchange.type || 'technosphere',
+      }
     )
     return response.data
   },
@@ -217,10 +188,16 @@ export const api = {
     inputDatabase: string,
     inputCode: string,
     exchange: ExchangeUpdate
-  ): Promise<ActivityDetail> {
-    const response = await apiClient.put<ActivityDetail>(
-      `/activities/${database}/${code}/exchanges/${inputDatabase}/${inputCode}`,
-      exchange
+  ): Promise<{ success: boolean; message: string; activity: ActivityDetail }> {
+    const response = await apiClient.put(
+      `/activities/update-exchange`,
+      {
+        target_database: database,
+        target_code: code,
+        input_database: inputDatabase,
+        input_code: inputCode,
+        amount: exchange.amount,
+      }
     )
     return response.data
   },
