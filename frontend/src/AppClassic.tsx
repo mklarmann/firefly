@@ -1,7 +1,7 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import { useAppStore } from './stores/appStore'
 import { api } from './services/api'
-import type { Activity, ActivityDetail } from './types/api'
+import type { Activity, ActivityDetail, Method, LCAResponse } from './types/api'
 import Fuse from 'fuse.js'
 import './index.css'
 
@@ -23,6 +23,10 @@ function App() {
   const [selectedActivity, setSelectedActivity] = useState<ActivityDetail | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [pinnedActivity, setPinnedActivity] = useState<ActivityDetail | null>(null)
+
+  // Track modified exchange amounts for pinned activity
+  // Map of exchange key (input_database:input_code) to new amount
+  const modifiedAmountsRef = useRef<Map<string, number>>(new Map())
 
   // UI state for modals
   const [showCreateDatabaseModal, setShowCreateDatabaseModal] = useState(false)
@@ -47,6 +51,18 @@ function App() {
   const [draggedActivity, setDraggedActivity] = useState<Activity | null>(null)
   const [dropTargetDatabase, setDropTargetDatabase] = useState<string | null>(null)
   const [dropTargetActivity, setDropTargetActivity] = useState<Activity | null>(null)
+
+  // LCA calculation state
+  const [showLCADialog, setShowLCADialog] = useState(false)
+  const [lcaActivity, setLcaActivity] = useState<Activity | null>(null)
+  const [lcaMethods, setLcaMethods] = useState<Method[]>([])
+  const [selectedMethod, setSelectedMethod] = useState<string>('')
+  const [lcaAmount, setLcaAmount] = useState<number>(1)
+  const [isLoadingMethods, setIsLoadingMethods] = useState(false)
+  const [isCalculating, setIsCalculating] = useState(false)
+  const [lcaError, setLcaError] = useState<string | null>(null)
+  const [lcaResults, setLcaResults] = useState<LCAResponse | null>(null)
+  const [showLCAResults, setShowLCAResults] = useState(false)
 
   const handleProjectSwitch = async (projectName: string) => {
     if (projectName === currentProject?.name) return
@@ -353,6 +369,74 @@ function App() {
       alert(`Failed to create activity: ${err.response?.data?.detail || err.message}`)
     } finally {
       setIsCreatingActivity(false)
+    }
+  }
+
+  // LCA calculation handlers
+  const handleOpenLCADialog = (activity: ActivityDetail) => {
+    setLcaActivity({
+      key: activity.key,
+      name: activity.name,
+      code: activity.code,
+      database: activity.database,
+      unit: activity.unit,
+      location: activity.location
+    })
+    setLcaAmount(1)
+    setShowLCADialog(true)
+    loadLCAMethods()
+  }
+
+  const loadLCAMethods = async () => {
+    setIsLoadingMethods(true)
+    setLcaError(null)
+    try {
+      const methods = await api.getMethods()
+      setLcaMethods(methods)
+      if (methods.length > 0) {
+        setSelectedMethod(methods[0].display_name)
+      } else {
+        setLcaError('No LCIA methods found in this project. Please install impact assessment methods (e.g., ReCiPe, IPCC) to use LCA calculations.')
+      }
+    } catch (err) {
+      console.error('Failed to load methods:', err)
+      setLcaError('Failed to load impact methods. See console for details.')
+    } finally {
+      setIsLoadingMethods(false)
+    }
+  }
+
+  const handleCalculateLCA = async () => {
+    if (!lcaActivity || !selectedMethod) return
+
+    setIsCalculating(true)
+    setLcaError(null)
+
+    try {
+      // Find the selected method object
+      const method = lcaMethods.find(m => m.display_name === selectedMethod)
+      if (!method) {
+        throw new Error('Selected method not found')
+      }
+
+      const results = await api.calculateLCA({
+        activity_database: lcaActivity.database,
+        activity_code: lcaActivity.code,
+        amount: lcaAmount,
+        method: method.name,
+        top_contributions: 10,
+      })
+
+      setLcaResults(results)
+      setShowLCAResults(true)
+      setShowLCADialog(false)
+    } catch (err: unknown) {
+      console.error('LCA calculation failed:', err)
+      const error = err as { response?: { data?: { detail?: string } }; message?: string }
+      const errorMessage = error.response?.data?.detail || error.message || 'Calculation failed'
+      setLcaError(`Calculation failed: ${errorMessage}`)
+    } finally {
+      setIsCalculating(false)
     }
   }
 
@@ -815,11 +899,47 @@ function App() {
                               </div>
                               <div className="flex gap-2">
                                 <button
-                                  onClick={() => {
-                                    if (isPinned) {
+                                  onClick={() => handleOpenLCADialog(displayActivity!)}
+                                  className="px-4 py-2 bg-green-500 hover:bg-green-600 text-white text-sm rounded-lg transition flex items-center gap-2"
+                                  title="Calculate environmental impact (LCA)"
+                                  data-testid="calculate-lca-button"
+                                >
+                                  <span>⚡</span>
+                                  Calculate LCA
+                                </button>
+                                <button
+                                  onClick={async () => {
+                                    if (isPinned && pinnedActivity) {
+                                      // Save modified amounts before unpinning
+                                      const updates = Array.from(modifiedAmountsRef.current.entries())
+                                      if (updates.length > 0) {
+                                        try {
+                                          await Promise.all(
+                                            updates.map(([key, amount]) => {
+                                              const [inputDatabase, inputCode] = key.split(':')
+                                              return api.updateExchange(
+                                                pinnedActivity.database,
+                                                pinnedActivity.code,
+                                                inputDatabase,
+                                                inputCode,
+                                                amount
+                                              )
+                                            })
+                                          )
+                                          // Refresh the activity to show updated amounts
+                                          const detail = await api.getActivity(pinnedActivity.database, pinnedActivity.code)
+                                          setSelectedActivity(detail)
+                                        } catch (err: any) {
+                                          alert(`Failed to save exchange amounts: ${err.response?.data?.detail || err.message}`)
+                                          return // Don't unpin if save failed
+                                        }
+                                      }
+                                      // Clear modified amounts and unpin
+                                      modifiedAmountsRef.current.clear()
                                       setPinnedActivity(null)
                                     } else {
                                       setPinnedActivity(displayActivity!)
+                                      modifiedAmountsRef.current.clear() // Clear any previous modifications
                                     }
                                   }}
                                   className={`px-4 py-2 text-white text-sm rounded-lg transition flex items-center gap-2 ${
@@ -827,7 +947,7 @@ function App() {
                                       ? 'bg-purple-500 hover:bg-purple-600'
                                       : 'bg-gray-500 hover:bg-gray-600'
                                   }`}
-                                  title={isPinned ? "Unpin this activity" : "Pin this activity to add flows from other databases"}
+                                  title={isPinned ? "Unpin this activity (will save any modified amounts)" : "Pin this activity to add flows from other databases"}
                                 >
                                   <span>{isPinned ? '📍' : '📌'}</span>
                                   {isPinned ? 'Unpin' : 'Pin'}
@@ -895,10 +1015,55 @@ function App() {
                             <div className="space-y-2">
                               {displayActivity!.exchanges.production.map((ex, idx) => (
                                 <div key={idx} className="bg-green-50 border border-green-200 rounded-lg p-3">
-                                  <p className="font-medium text-sm">{ex.name}</p>
-                                  <p className="text-xs text-gray-600 mt-1">
-                                    Amount: <span className="font-mono">{ex.amount}</span> {ex.unit}
-                                  </p>
+                                  <div className="flex items-start justify-between">
+                                    <p className="font-medium text-sm flex-1">{ex.input_name || ex.name}</p>
+                                    {ex.uncertainty_type > 0 && (
+                                      <span className="text-xs bg-green-700 text-white px-2 py-0.5 rounded ml-2">Uncertain</span>
+                                    )}
+                                  </div>
+
+                                  {/* Amount - editable when pinned */}
+                                  <div className="mt-2 flex items-center gap-2">
+                                    <span className="text-xs text-gray-600">Amount:</span>
+                                    {isPinned ? (
+                                      <input
+                                        type="number"
+                                        defaultValue={ex.amount}
+                                        step="0.0001"
+                                        className="flex-1 px-2 py-1 text-xs border border-green-300 rounded focus:outline-none focus:ring-2 focus:ring-green-500 font-mono"
+                                        title="Edit amount and unpin to save"
+                                        onChange={(e) => {
+                                          const newAmount = parseFloat(e.target.value)
+                                          if (!isNaN(newAmount) && ex.input_key) {
+                                            const key = `${ex.input_key[0]}:${ex.input_key[1]}`
+                                            modifiedAmountsRef.current.set(key, newAmount)
+                                          }
+                                        }}
+                                      />
+                                    ) : (
+                                      <span className="font-mono text-xs">{ex.amount}</span>
+                                    )}
+                                    <span className="text-xs text-gray-600">{ex.unit}</span>
+                                  </div>
+
+                                  {/* Additional info */}
+                                  <div className="mt-2 space-y-1">
+                                    {ex.input_database && (
+                                      <p className="text-xs text-gray-500">
+                                        <span className="font-medium">Database:</span> {ex.input_database}
+                                      </p>
+                                    )}
+                                    {ex.input_location && (
+                                      <p className="text-xs text-gray-500">
+                                        📍 {ex.input_location}
+                                      </p>
+                                    )}
+                                    {ex.formula && (
+                                      <p className="text-xs text-gray-500">
+                                        <span className="font-medium">Formula:</span> <span className="font-mono">{ex.formula}</span>
+                                      </p>
+                                    )}
+                                  </div>
                                 </div>
                               ))}
                             </div>
@@ -915,13 +1080,55 @@ function App() {
                             <div className="space-y-2">
                               {displayActivity!.exchanges.technosphere.map((ex, idx) => (
                                 <div key={idx} className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                                  <p className="font-medium text-sm">{ex.name}</p>
-                                  <p className="text-xs text-gray-600 mt-1">
-                                    Amount: <span className="font-mono">{ex.amount}</span> {ex.unit}
-                                  </p>
-                                  {ex.location && (
-                                    <p className="text-xs text-gray-500 mt-0.5">📍 {ex.location}</p>
-                                  )}
+                                  <div className="flex items-start justify-between">
+                                    <p className="font-medium text-sm flex-1">{ex.input_name || ex.name}</p>
+                                    {ex.uncertainty_type > 0 && (
+                                      <span className="text-xs bg-blue-700 text-white px-2 py-0.5 rounded ml-2">Uncertain</span>
+                                    )}
+                                  </div>
+
+                                  {/* Amount - editable when pinned */}
+                                  <div className="mt-2 flex items-center gap-2">
+                                    <span className="text-xs text-gray-600">Amount:</span>
+                                    {isPinned ? (
+                                      <input
+                                        type="number"
+                                        defaultValue={ex.amount}
+                                        step="0.0001"
+                                        className="flex-1 px-2 py-1 text-xs border border-blue-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+                                        title="Edit amount and unpin to save"
+                                        onChange={(e) => {
+                                          const newAmount = parseFloat(e.target.value)
+                                          if (!isNaN(newAmount) && ex.input_key) {
+                                            const key = `${ex.input_key[0]}:${ex.input_key[1]}`
+                                            modifiedAmountsRef.current.set(key, newAmount)
+                                          }
+                                        }}
+                                      />
+                                    ) : (
+                                      <span className="font-mono text-xs">{ex.amount}</span>
+                                    )}
+                                    <span className="text-xs text-gray-600">{ex.unit}</span>
+                                  </div>
+
+                                  {/* Additional info */}
+                                  <div className="mt-2 space-y-1">
+                                    {ex.input_database && (
+                                      <p className="text-xs text-gray-500">
+                                        <span className="font-medium">Database:</span> {ex.input_database}
+                                      </p>
+                                    )}
+                                    {ex.input_location && (
+                                      <p className="text-xs text-gray-500">
+                                        📍 {ex.input_location}
+                                      </p>
+                                    )}
+                                    {ex.formula && (
+                                      <p className="text-xs text-gray-500">
+                                        <span className="font-medium">Formula:</span> <span className="font-mono">{ex.formula}</span>
+                                      </p>
+                                    )}
+                                  </div>
                                 </div>
                               ))}
                             </div>
@@ -938,15 +1145,48 @@ function App() {
                             <div className="space-y-2">
                               {displayActivity!.exchanges.biosphere.map((ex, idx) => (
                                 <div key={idx} className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                                  <p className="font-medium text-sm">{ex.name}</p>
-                                  <p className="text-xs text-gray-600 mt-1">
-                                    Amount: <span className="font-mono">{ex.amount}</span> {ex.unit}
-                                  </p>
-                                  {ex.categories && (
-                                    <p className="text-xs text-gray-500 mt-0.5">
-                                      🏷️ {ex.categories.join(' → ')}
-                                    </p>
-                                  )}
+                                  <div className="flex items-start justify-between">
+                                    <p className="font-medium text-sm flex-1">{ex.input_name || ex.name}</p>
+                                    {ex.uncertainty_type > 0 && (
+                                      <span className="text-xs bg-amber-700 text-white px-2 py-0.5 rounded ml-2">Uncertain</span>
+                                    )}
+                                  </div>
+
+                                  {/* Amount - editable when pinned */}
+                                  <div className="mt-2 flex items-center gap-2">
+                                    <span className="text-xs text-gray-600">Amount:</span>
+                                    {isPinned ? (
+                                      <input
+                                        type="number"
+                                        defaultValue={ex.amount}
+                                        step="0.0001"
+                                        className="flex-1 px-2 py-1 text-xs border border-amber-300 rounded focus:outline-none focus:ring-2 focus:ring-amber-500 font-mono"
+                                        title="Edit amount (press Enter to save)"
+                                      />
+                                    ) : (
+                                      <span className="font-mono text-xs">{ex.amount}</span>
+                                    )}
+                                    <span className="text-xs text-gray-600">{ex.unit}</span>
+                                  </div>
+
+                                  {/* Additional info */}
+                                  <div className="mt-2 space-y-1">
+                                    {ex.categories && ex.categories.length > 0 && (
+                                      <p className="text-xs text-gray-500">
+                                        🏷️ {ex.categories.join(' → ')}
+                                      </p>
+                                    )}
+                                    {ex.input_database && (
+                                      <p className="text-xs text-gray-500">
+                                        <span className="font-medium">Database:</span> {ex.input_database}
+                                      </p>
+                                    )}
+                                    {ex.formula && (
+                                      <p className="text-xs text-gray-500">
+                                        <span className="font-medium">Formula:</span> <span className="font-mono">{ex.formula}</span>
+                                      </p>
+                                    )}
+                                  </div>
                                 </div>
                               ))}
                             </div>
@@ -1226,6 +1466,285 @@ function App() {
                 className="flex-1 px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isCreatingActivity ? 'Creating...' : 'Create Activity'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* LCA Calculation Dialog */}
+      {showLCADialog && lcaActivity && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto m-4">
+            {/* Header */}
+            <div className="border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+              <h2 className="text-xl font-semibold text-gray-900">Calculate LCA</h2>
+              <button
+                onClick={() => setShowLCADialog(false)}
+                className="text-gray-400 hover:text-gray-600"
+                data-testid="close-lca-dialog"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="px-6 py-4 space-y-6">
+              {/* Activity Info */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Activity
+                </label>
+                <div className="text-sm text-gray-900 bg-gray-50 p-3 rounded border border-gray-200">
+                  <div className="font-medium">{lcaActivity.name}</div>
+                  <div className="text-gray-600 mt-1">
+                    {lcaActivity.location && <span>{lcaActivity.location} • </span>}
+                    <span>{lcaActivity.database}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Amount Input */}
+              <div>
+                <label htmlFor="amount" className="block text-sm font-medium text-gray-700 mb-1">
+                  Amount
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="amount"
+                    type="number"
+                    value={lcaAmount}
+                    onChange={(e) => setLcaAmount(parseFloat(e.target.value) || 0)}
+                    step="0.01"
+                    min="0"
+                    className="flex-1 border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    data-testid="lca-amount-input"
+                  />
+                  <span className="text-sm text-gray-600 min-w-[80px]">{lcaActivity.unit}</span>
+                </div>
+              </div>
+
+              {/* Method Selection */}
+              <div>
+                <label htmlFor="method" className="block text-sm font-medium text-gray-700 mb-1">
+                  Impact Assessment Method
+                </label>
+                {isLoadingMethods ? (
+                  <div className="text-sm text-gray-500 py-2">Loading methods...</div>
+                ) : lcaMethods.length > 0 ? (
+                  <select
+                    id="method"
+                    value={selectedMethod}
+                    onChange={(e) => setSelectedMethod(e.target.value)}
+                    className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    data-testid="lca-method-select"
+                  >
+                    {lcaMethods.map((method) => (
+                      <option key={method.display_name} value={method.display_name}>
+                        {method.display_name} ({method.unit})
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="text-sm text-amber-600 bg-amber-50 p-3 rounded border border-amber-200">
+                    {lcaError || 'No impact methods available'}
+                  </div>
+                )}
+              </div>
+
+              {/* Error Display */}
+              {lcaError && !isLoadingMethods && lcaMethods.length > 0 && (
+                <div className="bg-red-50 border border-red-200 rounded p-3 text-sm text-red-700" data-testid="lca-error">
+                  {lcaError}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="border-t border-gray-200 px-6 py-4 flex justify-end gap-3">
+              <button
+                onClick={() => setShowLCADialog(false)}
+                className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded"
+                disabled={isCalculating}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleCalculateLCA}
+                disabled={isCalculating || lcaMethods.length === 0 || lcaAmount <= 0}
+                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed flex items-center gap-2"
+                data-testid="calculate-lca-button-submit"
+              >
+                {isCalculating ? (
+                  <>
+                    <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <span>Calculating...</span>
+                  </>
+                ) : (
+                  'Calculate'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* LCA Results Dialog */}
+      {showLCAResults && lcaResults && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto m-4">
+            {/* Header */}
+            <div className="border-b border-gray-200 px-6 py-4 flex items-center justify-between sticky top-0 bg-white">
+              <h2 className="text-xl font-semibold text-gray-900">LCA Results</h2>
+              <button
+                onClick={() => setShowLCAResults(false)}
+                className="text-gray-400 hover:text-gray-600"
+                data-testid="close-results-dialog"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="px-6 py-4 space-y-6">
+              {/* Functional Unit Info */}
+              <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                <h3 className="text-sm font-medium text-gray-700 mb-2">Functional Unit</h3>
+                <div className="text-sm">
+                  <span className="font-semibold text-gray-900">
+                    {lcaResults.functional_unit.amount} {lcaResults.functional_unit.unit}
+                  </span>
+                  <span className="text-gray-600"> of </span>
+                  <span className="font-medium text-gray-900">{lcaResults.functional_unit.activity_name}</span>
+                </div>
+              </div>
+
+              {/* Impact Method */}
+              <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                <h3 className="text-sm font-medium text-gray-700 mb-2">Impact Method</h3>
+                <div className="text-sm">
+                  <div className="font-medium text-gray-900">{lcaResults.method.display_name}</div>
+                  {lcaResults.method.description && (
+                    <div className="text-gray-600 mt-1 text-xs">{lcaResults.method.description}</div>
+                  )}
+                </div>
+              </div>
+
+              {/* Total Impact Score */}
+              <div className="bg-blue-50 rounded-lg p-6 border border-blue-200">
+                <h3 className="text-sm font-medium text-blue-900 mb-2">Total Environmental Impact</h3>
+                <div className="text-3xl font-bold text-blue-700" data-testid="total-impact-score">
+                  {lcaResults.results.total_score.toExponential(3)}
+                </div>
+                <div className="text-sm text-blue-600 mt-1">{lcaResults.method.unit}</div>
+              </div>
+
+              {/* Contribution Analysis */}
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                  Top Contributing Activities
+                </h3>
+
+                {lcaResults.contributions.length > 0 ? (
+                  <div className="border border-gray-200 rounded-lg overflow-hidden">
+                    <table className="min-w-full divide-y divide-gray-200">
+                      <thead className="bg-gray-50">
+                        <tr>
+                          <th className="px-4 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
+                            Rank
+                          </th>
+                          <th className="px-4 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
+                            Activity
+                          </th>
+                          <th className="px-4 py-3 text-left text-xs font-medium text-gray-700 uppercase tracking-wider">
+                            Location
+                          </th>
+                          <th className="px-4 py-3 text-right text-xs font-medium text-gray-700 uppercase tracking-wider">
+                            Contribution
+                          </th>
+                          <th className="px-4 py-3 text-right text-xs font-medium text-gray-700 uppercase tracking-wider">
+                            Percentage
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-gray-200">
+                        {lcaResults.contributions.map((contrib, index) => (
+                          <tr
+                            key={`${contrib.database}-${contrib.activity_key[1]}`}
+                            className="hover:bg-gray-50"
+                            data-testid="contribution-row"
+                          >
+                            <td className="px-4 py-3 text-sm text-gray-500">
+                              {index + 1}
+                            </td>
+                            <td className="px-4 py-3 text-sm">
+                              <div className="font-medium text-gray-900">{contrib.activity_name}</div>
+                              <div className="text-gray-500 text-xs">{contrib.database}</div>
+                            </td>
+                            <td className="px-4 py-3 text-sm text-gray-600">
+                              {contrib.location || '—'}
+                            </td>
+                            <td className="px-4 py-3 text-sm text-right font-mono">
+                              {contrib.contribution.toExponential(2)}
+                            </td>
+                            <td className="px-4 py-3 text-sm text-right">
+                              <div className="flex items-center justify-end gap-2">
+                                <div className="flex-1 max-w-[100px] bg-gray-200 rounded-full h-2">
+                                  <div
+                                    className="bg-blue-600 h-2 rounded-full"
+                                    style={{ width: `${Math.min(Math.abs(contrib.contribution_percent), 100)}%` }}
+                                  />
+                                </div>
+                                <span className="font-medium text-gray-900 min-w-[50px]">
+                                  {Math.abs(contrib.contribution_percent).toFixed(1)}%
+                                </span>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-gray-500">
+                    No significant contributions found
+                  </div>
+                )}
+              </div>
+
+              {/* Info Note */}
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                <div className="flex gap-3">
+                  <svg className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+                  </svg>
+                  <div className="text-sm text-amber-800">
+                    <p className="font-medium mb-1">Understanding the Results</p>
+                    <ul className="list-disc list-inside space-y-1 text-amber-700">
+                      <li>The total score represents the overall environmental impact</li>
+                      <li>Contributing activities show which processes have the largest impact</li>
+                      <li>Percentage indicates relative contribution to the total</li>
+                      <li>Scientific notation (e.g., 1.23e-5) is used for very small or large numbers</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="border-t border-gray-200 px-6 py-4 flex justify-end bg-gray-50">
+              <button
+                onClick={() => setShowLCAResults(false)}
+                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+              >
+                Close
               </button>
             </div>
           </div>

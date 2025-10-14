@@ -382,6 +382,46 @@ class BrightwayService:
             logger.error(f"Failed to add exchange: {e}")
             raise
 
+    def update_exchange_amount(
+        self,
+        target_database: str,
+        target_code: str,
+        input_database: str,
+        input_code: str,
+        new_amount: float
+    ) -> Dict:
+        """Update the amount of an existing exchange."""
+        try:
+            # Get target activity
+            target_activity = bd.get_activity((target_database, target_code))
+
+            # Find the exchange to update
+            exchange_found = False
+            for exc in target_activity.exchanges():
+                if exc.input and exc.input.key == (input_database, input_code):
+                    exc['amount'] = new_amount
+                    exc.save()
+                    exchange_found = True
+                    break
+
+            if not exchange_found:
+                raise ValueError(f"Exchange from ({input_database}, {input_code}) not found in ({target_database}, {target_code})")
+
+            target_activity.save()
+
+            logger.info(f"Updated exchange amount from ({input_database}, {input_code}) to ({target_database}, {target_code}): {new_amount}")
+
+            return {
+                "success": True,
+                "message": f"Updated exchange amount to {new_amount}",
+                "target": {"database": target_database, "code": target_code},
+                "input": {"database": input_database, "code": input_code},
+                "amount": new_amount
+            }
+        except Exception as e:
+            logger.error(f"Failed to update exchange amount: {e}")
+            raise
+
 
 # Global service instance for single-user mode
 brightway_service = BrightwayService()

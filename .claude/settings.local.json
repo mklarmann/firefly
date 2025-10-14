@@ -33,7 +33,13 @@
       "Bash(npx shadcn@latest add:*)",
       "Bash(npx shadcn@latest init:*)",
       "Bash(yes)",
-      "Bash(npm uninstall:*)"
+      "Bash(npm uninstall:*)",
+      "Bash(ssh-keygen:*)",
+      "Read(//home/paul-robineau/.ssh/**)",
+      "Bash(git remote set-url:*)",
+      "Bash(ssh:*)",
+      "Bash(git checkout:*)",
+      "Bash(git pull:*)"
     ],
     "deny": [],
     "ask": []

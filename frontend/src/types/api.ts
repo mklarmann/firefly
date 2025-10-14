@@ -42,10 +42,13 @@ export interface Exchange {
   unit: string
   input_key: [string, string] | null
   input_name: string
+  name: string  // Alias for input_name (used in display)
   input_database: string
   input_location: string
+  location: string  // Alias for input_location (used in display)
   formula: string
   uncertainty_type: number
+  categories?: string[]  // For biosphere exchanges
 }
 
 export interface ExchangesByType {

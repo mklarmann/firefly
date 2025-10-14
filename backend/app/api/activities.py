@@ -29,6 +29,15 @@ class AddExchangeRequest(BaseModel):
     exchange_type: str = "technosphere"
 
 
+class UpdateExchangeRequest(BaseModel):
+    """Request model for updating an exchange amount."""
+    target_database: str
+    target_code: str
+    input_database: str
+    input_code: str
+    amount: float
+
+
 @router.get("/database/{database_name}", response_model=ActivityList)
 async def list_activities(
     database_name: str,
@@ -106,4 +115,25 @@ async def add_exchange(request: AddExchangeRequest):
         raise HTTPException(
             status_code=500,
             detail=f"Failed to add exchange: {str(e)}"
+        )
+
+
+@router.put("/update-exchange")
+async def update_exchange(request: UpdateExchangeRequest):
+    """Update the amount of an existing exchange."""
+    try:
+        result = brightway_service.update_exchange_amount(
+            target_database=request.target_database,
+            target_code=request.target_code,
+            input_database=request.input_database,
+            input_code=request.input_code,
+            new_amount=request.amount
+        )
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to update exchange: {str(e)}"
         )
