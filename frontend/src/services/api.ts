@@ -215,14 +215,18 @@ export const api = {
   /**
    * LCA Calculations API
    */
-  async getMethods(): Promise<Method[]> {
-    const response = await apiClient.get<Method[]>('/calculations/methods')
+  async getMethods(projectName: string): Promise<Method[]> {
+    const params = new URLSearchParams()
+    params.append('project_name', projectName)
+    const response = await apiClient.get<Method[]>(`/calculations/methods?${params}`)
     return response.data
   },
 
-  async calculateLCA(request: LCARequest): Promise<LCAResponse> {
+  async calculateLCA(projectName: string, request: LCARequest): Promise<LCAResponse> {
+    const params = new URLSearchParams()
+    params.append('project_name', projectName)
     const response = await apiClient.post<LCAResponse>(
-      '/calculations/lca',
+      `/calculations/lca?${params}`,
       request,
       {
         timeout: 60000, // LCA calculations can take longer - 60 seconds

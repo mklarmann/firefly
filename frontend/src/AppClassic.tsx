@@ -412,10 +412,12 @@ function App() {
   }
 
   const loadLCAMethods = async () => {
+    if (!currentProject) return
+
     setIsLoadingMethods(true)
     setLcaError(null)
     try {
-      const methods = await api.getMethods()
+      const methods = await api.getMethods(currentProject.name)
       setLcaMethods(methods)
       if (methods.length > 0) {
         setSelectedMethod(methods[0].display_name)
@@ -431,7 +433,7 @@ function App() {
   }
 
   const handleCalculateLCA = async () => {
-    if (!lcaActivity || !selectedMethod) return
+    if (!lcaActivity || !selectedMethod || !currentProject) return
 
     setIsCalculating(true)
     setLcaError(null)
@@ -443,7 +445,7 @@ function App() {
         throw new Error('Selected method not found')
       }
 
-      const results = await api.calculateLCA({
+      const results = await api.calculateLCA(currentProject.name, {
         activity_database: lcaActivity.database,
         activity_code: lcaActivity.code,
         amount: lcaAmount,
