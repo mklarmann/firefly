@@ -246,6 +246,20 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                               </Link>
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
+                          <SidebarMenuSubItem>
+                            <SidebarMenuSubButton
+                              asChild
+                              isActive={location.pathname === '/browser/v4'}
+                            >
+                              <Link to="/browser/v4">
+                                <Network className="h-4 w-4" />
+                                <span>Browser v4: Designer</span>
+                                <SidebarMenuBadge className="bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600 ml-auto">
+                                  New
+                                </SidebarMenuBadge>
+                              </Link>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
                         </SidebarMenuSub>
                       </CollapsibleContent>
                     </SidebarMenuItem>
