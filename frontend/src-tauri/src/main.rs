@@ -336,19 +336,38 @@ fn main() {
                     {
                         println!("[Tauri] Starting bundled backend in production mode...");
 
-                        // Find backend directory
-                        let backend_dir = std::env::current_dir()
+                        // Get backend directory from Tauri's resource path
+                        let backend_dir = app.path()
+                            .resource_dir()
                             .ok()
-                            .and_then(|d| d.parent().map(|p| p.join("backend")))
-                            .or_else(|| {
-                                // Try relative to executable in production
-                                std::env::current_exe().ok().and_then(|exe| {
-                                    exe.parent().and_then(|p| p.parent()).map(|p| p.join("backend"))
-                                })
-                            })
-                            .unwrap_or_else(|| std::path::PathBuf::from("../backend"));
+                            .map(|p| p.join("backend"))
+                            .unwrap_or_else(|| {
+                                eprintln!("[Tauri] Could not resolve resource directory, trying fallback paths...");
+                                // Fallback: try relative to executable
+                                std::env::current_exe()
+                                    .ok()
+                                    .and_then(|exe| exe.parent().and_then(|p| p.parent()).map(|p| p.join("backend")))
+                                    .unwrap_or_else(|| std::path::PathBuf::from("../backend"))
+                            });
 
                         println!("[Tauri] Backend directory: {:?}", backend_dir);
+
+                        // Verify backend directory exists
+                        if !backend_dir.exists() {
+                            eprintln!("[Tauri] ERROR: Backend directory not found at {:?}", backend_dir);
+                            eprintln!("[Tauri] The backend may not have been bundled correctly.");
+                            app.manage(BackendProcess(Mutex::new(None)));
+                            return Ok(());
+                        }
+
+                        // Verify required files
+                        if !backend_dir.join("pyproject.toml").exists() {
+                            eprintln!("[Tauri] ERROR: pyproject.toml not found in backend directory");
+                            app.manage(BackendProcess(Mutex::new(None)));
+                            return Ok(());
+                        }
+
+                        println!("[Tauri] Backend directory verified successfully");
 
                         // Use absolute path to uv
                         let home = std::env::var("HOME").unwrap_or_default();

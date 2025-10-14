@@ -11,7 +11,14 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["dmg", "msi", "deb", "appimage"]
+    "targets": ["dmg", "msi", "deb", "appimage"],
+    "resources": [
+      "../../backend/**/*",
+      "!../../backend/**/*.pyc",
+      "!../../backend/**/__pycache__",
+      "!../../backend/.venv",
+      "!../../backend/venv"
+    ]
   },
   "app": {
     "windows": [
