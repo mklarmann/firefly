@@ -42,8 +42,8 @@ def permissions_db(temp_brightway_dir):
 @pytest.fixture
 def process_manager(permissions_db):
     """Create a test process manager."""
-    # No Redis for tests
-    manager = ProcessManager(redis_client=None, permissions_db=permissions_db)
+    # Session management is now in SQLite via PermissionsDB
+    manager = ProcessManager(permissions_db=permissions_db)
     yield manager
 
     # Cleanup: stop all workers
@@ -497,11 +497,12 @@ class TestIdleWorkerCleanup:
         assert "test_project" in process_manager.workers
 
     @pytest.mark.asyncio
-    async def test_cleanup_removes_idle_workers(self, process_manager):
+    async def test_cleanup_removes_idle_workers(self, process_manager, permissions_db):
         """Test that idle workers without users are cleaned up."""
         # Create worker
         mock_process = Mock()
         mock_process.is_alive.return_value = True
+        mock_process.pid = 12345
 
         process_manager.workers["test_project"] = mock_process
         process_manager.request_queues["test_project"] = Queue()
@@ -510,17 +511,23 @@ class TestIdleWorkerCleanup:
         # No active users
         process_manager.project_subscribers["test_project"] = set()
 
-        # Mock Redis with old last_access time
-        if process_manager.redis:
-            process_manager.redis.hgetall.return_value = {
-                b"last_access": str(time.time() - 7200).encode()  # 2 hours ago
-            }
+        # Create worker session with old last_access time
+        old_time = time.time() - 7200  # 2 hours ago
+        permissions_db.create_worker_session("test_project", 12345, old_time)
 
+        # Enable multi-user mode
+        original_multi_user = get_settings().MULTI_USER
+        get_settings().MULTI_USER = True
+
+        try:
             # Run cleanup
             await process_manager._cleanup_idle_workers()
 
-            # Worker should be terminated (in real scenario with Redis)
-            # Note: Without Redis, cleanup won't happen
+            # Worker should be terminated
+            # Verify worker was removed
+            assert "test_project" not in process_manager.workers
+        finally:
+            get_settings().MULTI_USER = original_multi_user
 
 
 class TestRealTimeNotifications:

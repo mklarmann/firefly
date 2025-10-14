@@ -19,9 +19,6 @@ dependencies = [
     "PyJWT==2.8.0",
     "bcrypt==4.1.2",
 
-    # Database/Cache
-    "redis==5.0.1",
-
     # Brightway LCA Framework
     "brightway2==2.4.7",
     "bw2data",

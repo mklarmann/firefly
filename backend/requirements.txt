@@ -10,9 +10,6 @@ pydantic-settings>=2.1.0
 # Authentication
 python-jose[cryptography]==3.3.0
 
-# Database/Cache
-redis==5.0.1
-
 # Brightway LCA Framework
 brightway2==2.4.7
 bw2data

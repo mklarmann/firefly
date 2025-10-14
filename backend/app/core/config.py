@@ -65,10 +65,6 @@ class Settings(BaseSettings):
     # Multi-User Mode
     MULTI_USER: bool = False  # Set to True to enable multi-user mode
 
-    # Redis (required for multi-user mode)
-    REDIS_ENABLED: bool = False
-    REDIS_URL: str = "redis://localhost:6379"
-
     # JWT Authentication
     SECRET_KEY: str = "CHANGE_THIS_IN_PRODUCTION_USE_OPENSSL_RAND_HEX_64"
     ALGORITHM: str = "HS256"
@@ -90,8 +86,8 @@ class Settings(BaseSettings):
 
     def validate_config(self):
         """Validate configuration settings."""
-        if self.MULTI_USER and not self.REDIS_ENABLED:
-            raise ValueError("Multi-user mode requires Redis (set REDIS_ENABLED=true)")
+        # No validation needed currently - kept for future use
+        pass
 
 
 @lru_cache()
