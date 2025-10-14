@@ -372,6 +372,7 @@ export function ActivityGraph() {
     const newNodes: GraphNode[] = []
     const newEdges: GraphEdge[] = []
     const visitedNodes = new Set<string>()
+    const visitedEdges = new Set<string>() // Track edges to prevent duplicates
     const nodePositions = new Map<string, { depth: number; index: number; direction: 'input' | 'output' | 'center' }>()
     const activityInfoMap = new Map<string, Activity>()
 
@@ -417,24 +418,30 @@ export function ActivityGraph() {
               if (exchange.input_key) {
                 const [inputDb, inputCode] = exchange.input_key
                 const inputNodeId = createNodeId(inputDb, inputCode)
+                const edgeId = `${inputNodeId}->${nodeId}`
 
-                // Add edge from input to current (left to right)
-                newEdges.push({
-                  id: `${inputNodeId}->${nodeId}`,
-                  source: inputNodeId,
-                  target: nodeId,
-                  type: 'editable', // Use custom editable edge
-                  animated: false,
-                  style: {
-                    stroke: '#94a3b8',
-                    strokeWidth: 2,
-                  },
-                  data: {
-                    amount: exchange.amount,
-                    unit: exchange.unit,
-                    onAmountChange: handleAmountChange,
-                  },
-                })
+                // Only add edge if it doesn't already exist
+                if (!visitedEdges.has(edgeId)) {
+                  visitedEdges.add(edgeId)
+
+                  // Add edge from input to current (left to right)
+                  newEdges.push({
+                    id: edgeId,
+                    source: inputNodeId,
+                    target: nodeId,
+                    type: 'editable', // Use custom editable edge
+                    animated: false,
+                    style: {
+                      stroke: '#94a3b8',
+                      strokeWidth: 2,
+                    },
+                    data: {
+                      amount: exchange.amount,
+                      unit: exchange.unit,
+                      onAmountChange: handleAmountChange,
+                    },
+                  })
+                }
 
                 // Recursively traverse this input
                 const inputActivity: Activity = {
