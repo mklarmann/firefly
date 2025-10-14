@@ -24,9 +24,8 @@ import { api } from '@/services/api'
 import type { Activity, ActivityDetail } from '@/types/api'
 import { DatabasesPanel } from '@/components/DatabasesPanel'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Loader2, Network, Search } from 'lucide-react'
+import { Loader2, Network, Check, ChevronsUpDown } from 'lucide-react'
 import {
   Select,
   SelectContent,
@@ -34,6 +33,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 
 interface GraphNode extends Node {
   data: {
@@ -64,9 +77,9 @@ export function ActivityGraph() {
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
   const [activities, setActivities] = useState<Activity[]>([])
   const [, setLoadingActivities] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null)
   const [loadingGraph, setLoadingGraph] = useState(false)
+  const [open, setOpen] = useState(false)
 
   // Depth controls
   const [inputDepth, setInputDepth] = useState<number>(2)
@@ -354,26 +367,20 @@ export function ActivityGraph() {
     }
   }, [inputDepth, outputDepth, activities, setNodes, setEdges])
 
-  const handleActivitySelect = (activity: Activity) => {
-    setSelectedActivity(activity)
-  }
-
-  const handleBuildGraph = () => {
-    if (selectedActivity) {
-      buildGraph(selectedActivity)
+  const handleActivitySelect = (activityCode: string) => {
+    const activity = activities.find(a => a.code === activityCode)
+    if (activity) {
+      setSelectedActivity(activity)
+      setOpen(false)
     }
   }
 
-  // Filter activities based on search
-  const filteredActivities = activities.filter((activity) => {
-    if (!searchQuery) return true
-    const query = searchQuery.toLowerCase()
-    return (
-      activity.name.toLowerCase().includes(query) ||
-      activity.code.toLowerCase().includes(query) ||
-      activity.location.toLowerCase().includes(query)
-    )
-  }).slice(0, 50) // Limit for performance
+  // Auto-build graph when activity or depth settings change
+  useEffect(() => {
+    if (selectedActivity) {
+      buildGraph(selectedActivity)
+    }
+  }, [selectedActivity, inputDepth, outputDepth, buildGraph])
 
   // Loading and error states
   if (isLoading) {
@@ -416,41 +423,60 @@ export function ActivityGraph() {
       {selectedDatabase && (
         <div className="bg-card p-4 rounded-lg border space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="activity-search">Select Activity</Label>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  id="activity-search"
-                  placeholder="Search for an activity..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9"
-                  data-testid="activity-search-input"
-                />
-              </div>
-            </div>
-          </div>
-
-          {searchQuery && filteredActivities.length > 0 && (
-            <div className="max-h-60 overflow-y-auto border rounded-md">
-              {filteredActivities.map((activity) => (
-                <button
-                  key={`${activity.database}-${activity.code}`}
-                  onClick={() => handleActivitySelect(activity)}
-                  className={`w-full text-left p-3 hover:bg-accent transition-colors border-b last:border-b-0 ${
-                    selectedActivity?.code === activity.code ? 'bg-accent' : ''
-                  }`}
-                  data-testid={`activity-option-${activity.code}`}
+            <Label htmlFor="activity-select">Select Activity</Label>
+            <Popover open={open} onOpenChange={setOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  id="activity-select"
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={open}
+                  className="w-full justify-between"
+                  data-testid="activity-select-button"
                 >
-                  <div className="font-medium">{activity.name}</div>
-                  <div className="text-sm text-muted-foreground">
-                    {activity.location} • {activity.unit}
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
+                  {selectedActivity ? (
+                    <span className="truncate">
+                      {selectedActivity.name}
+                    </span>
+                  ) : (
+                    "Select activity..."
+                  )}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[600px] p-0" align="start">
+                <Command>
+                  <CommandInput placeholder="Search activities..." />
+                  <CommandList>
+                    <CommandEmpty>No activities found.</CommandEmpty>
+                    <CommandGroup>
+                      {activities.slice(0, 100).map((activity) => (
+                        <CommandItem
+                          key={`${activity.database}-${activity.code}`}
+                          value={`${activity.name} ${activity.location} ${activity.code}`}
+                          onSelect={() => handleActivitySelect(activity.code)}
+                          data-testid={`activity-option-${activity.code}`}
+                        >
+                          <Check
+                            className={cn(
+                              "mr-2 h-4 w-4",
+                              selectedActivity?.code === activity.code ? "opacity-100" : "opacity-0"
+                            )}
+                          />
+                          <div className="flex-1 overflow-hidden">
+                            <div className="font-medium truncate">{activity.name}</div>
+                            <div className="text-sm text-muted-foreground truncate">
+                              {activity.location} • {activity.unit}
+                            </div>
+                          </div>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+          </div>
 
           {selectedActivity && (
             <div className="p-3 bg-blue-50 dark:bg-blue-950 rounded border border-blue-200 dark:border-blue-800">
@@ -517,24 +543,12 @@ export function ActivityGraph() {
             </div>
           </div>
 
-          <Button
-            onClick={handleBuildGraph}
-            disabled={!selectedActivity || loadingGraph}
-            className="w-full"
-            data-testid="build-graph-button"
-          >
-            {loadingGraph ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                Building Graph...
-              </>
-            ) : (
-              <>
-                <Network className="h-4 w-4 mr-2" />
-                Build Graph
-              </>
-            )}
-          </Button>
+          {loadingGraph && (
+            <div className="flex items-center justify-center p-4 text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              Building Graph...
+            </div>
+          )}
         </div>
       )}
 
@@ -587,10 +601,10 @@ export function ActivityGraph() {
 
       {selectedDatabase && !selectedActivity && (
         <div className="flex flex-col items-center justify-center p-12 border-2 border-dashed rounded-lg">
-          <Search className="h-12 w-12 text-muted-foreground mb-4" />
+          <Network className="h-12 w-12 text-muted-foreground mb-4" />
           <h3 className="text-lg font-semibold mb-2">No Activity Selected</h3>
           <p className="text-muted-foreground text-center">
-            Search and select an activity above to visualize its supply chain
+            Select an activity from the dropdown above to visualize its supply chain
           </p>
         </div>
       )}
