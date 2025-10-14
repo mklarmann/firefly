@@ -7,6 +7,7 @@
 
 import { useState, useEffect } from 'react'
 import { api } from '../services/api'
+import { useAppStore } from '../stores/appStore'
 import type { Activity, Method, LCAResponse } from '../types/api'
 
 interface LCACalculationDialogProps {
@@ -22,6 +23,7 @@ export function LCACalculationDialog({
   onClose,
   onResultsReady,
 }: LCACalculationDialogProps) {
+  const { currentProject } = useAppStore()
   const [amount, setAmount] = useState<number>(1)
   const [methods, setMethods] = useState<Method[]>([])
   const [selectedMethod, setSelectedMethod] = useState<string>('')
@@ -37,10 +39,12 @@ export function LCACalculationDialog({
   }, [isOpen, activity])
 
   const loadMethods = async () => {
+    if (!currentProject) return
+
     setIsLoading(true)
     setError(null)
     try {
-      const methodsList = await api.getMethods()
+      const methodsList = await api.getMethods(currentProject.name)
       setMethods(methodsList)
       if (methodsList.length > 0) {
         setSelectedMethod(methodsList[0].display_name)
@@ -56,7 +60,7 @@ export function LCACalculationDialog({
   }
 
   const handleCalculate = async () => {
-    if (!activity || !selectedMethod) return
+    if (!activity || !selectedMethod || !currentProject) return
 
     setIsCalculating(true)
     setError(null)
@@ -68,7 +72,7 @@ export function LCACalculationDialog({
         throw new Error('Selected method not found')
       }
 
-      const results = await api.calculateLCA({
+      const results = await api.calculateLCA(currentProject.name, {
         activity_database: activity.database,
         activity_code: activity.code,
         amount,
