@@ -38,6 +38,23 @@ class UpdateExchangeRequest(BaseModel):
     amount: float
 
 
+class ComponentActivity(BaseModel):
+    """Model for a component activity in a grouped activity."""
+    database: str
+    code: str
+    name: str
+    amount: float = 1.0
+
+
+class CreateGroupedActivityRequest(BaseModel):
+    """Request model for creating a grouped activity."""
+    database: str
+    name: str
+    location: str = "GLO"
+    unit: str = "unit"
+    components: List[ComponentActivity]
+
+
 @router.get("/database/{database_name}", response_model=ActivityList)
 async def list_activities(
     database_name: str,
@@ -161,6 +178,42 @@ async def delete_exchange(
         raise HTTPException(
             status_code=500,
             detail=f"Failed to delete exchange: {str(e)}"
+        )
+
+
+@router.post("/create-grouped")
+async def create_grouped_activity(request: CreateGroupedActivityRequest):
+    """
+    Create a new grouped activity with multiple component activities.
+
+    This endpoint creates a new activity in the specified database with
+    technosphere exchanges to all the component activities at the specified amounts.
+    """
+    try:
+        # Convert Pydantic models to dicts
+        components = [
+            {
+                "database": comp.database,
+                "code": comp.code,
+                "amount": comp.amount
+            }
+            for comp in request.components
+        ]
+
+        result = brightway_service.create_grouped_activity(
+            database_name=request.database,
+            name=request.name,
+            location=request.location,
+            unit=request.unit,
+            components=components
+        )
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to create grouped activity: {str(e)}"
         )
 
 

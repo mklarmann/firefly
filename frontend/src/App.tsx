@@ -35,10 +35,10 @@ function App() {
       {/* Backend Settings Dialog */}
       <BackendSettings />
 
-      {/* UI Switcher Button - Fixed position at top right */}
+      {/* UI Switcher Button - Fixed position at top center */}
       <button
         onClick={toggleUI}
-        className="fixed top-4 right-4 z-[100] px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white text-sm font-medium rounded-lg shadow-lg transition-all duration-200 flex items-center gap-2"
+        className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white text-sm font-medium rounded-lg shadow-lg transition-all duration-200 flex items-center gap-2"
         title={`Switch to ${uiMode === 'classic' ? 'Modern' : 'Classic'} UI`}
       >
         <span className="text-lg">{uiMode === 'classic' ? '🎨' : '🎯'}</span>
