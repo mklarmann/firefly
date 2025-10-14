@@ -82,7 +82,10 @@
       "Bash(npm run:*)",
       "Bash(npm view:*)",
       "Bash(npm cache clean:*)",
-      "Bash(timeout 5 npm run dev)"
+      "Bash(timeout 5 npm run dev)",
+      "Bash(cut:*)",
+      "Bash(tee:*)",
+      "Bash(echo $?)"
     ],
     "deny": [],
     "ask": [

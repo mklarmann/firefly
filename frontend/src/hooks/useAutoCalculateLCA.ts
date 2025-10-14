@@ -63,7 +63,6 @@ export function useAutoCalculateLCA(activity: Activity | null, methodNameJson?: 
         let method: Method | undefined
 
         if (methodNameJson) {
-          const methodName = JSON.parse(methodNameJson) as string[]
           method = availableMethods.find(m => JSON.stringify(m.name) === methodNameJson)
         }
 

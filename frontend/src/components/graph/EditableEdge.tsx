@@ -4,19 +4,29 @@
  */
 
 import { useState, useCallback, useRef, useEffect } from 'react'
+import type { CSSProperties } from 'react'
 import {
   BaseEdge,
   EdgeLabelRenderer,
   getBezierPath,
   type EdgeProps,
+  type Edge,
 } from '@xyflow/react'
 import { Check, X, Pencil, Trash2 } from 'lucide-react'
 
-interface EditableEdgeData {
+export interface EditableEdgeData extends Record<string, unknown> {
   amount: number
   unit: string
   onAmountChange?: (edgeId: string, newAmount: number) => void
   onDelete?: (edgeId: string) => void
+}
+
+export type EditableEdgeType = Edge<EditableEdgeData, 'editable'>
+
+interface EditableEdgePropsCustom extends EdgeProps {
+  data: EditableEdgeData
+  id: string
+  style?: CSSProperties
 }
 
 export function EditableEdge({
@@ -29,9 +39,10 @@ export function EditableEdge({
   targetPosition,
   style = {},
   data,
-}: EdgeProps<EditableEdgeData>) {
+}: EditableEdgePropsCustom) {
+  const edgeData = data
   const [isEditing, setIsEditing] = useState(false)
-  const [editValue, setEditValue] = useState(data?.amount?.toString() || '0')
+  const [editValue, setEditValue] = useState(edgeData.amount?.toString() || '0')
   const [isHovered, setIsHovered] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -54,28 +65,28 @@ export function EditableEdge({
 
   const handleLabelClick = useCallback(() => {
     setIsEditing(true)
-    setEditValue(data?.amount?.toString() || '0')
-  }, [data?.amount])
+    setEditValue(edgeData.amount?.toString() || '0')
+  }, [edgeData.amount])
 
   const handleSave = useCallback(() => {
     const newAmount = parseFloat(editValue)
-    if (!isNaN(newAmount) && newAmount !== data?.amount && data?.onAmountChange) {
-      data.onAmountChange(id, newAmount)
+    if (!isNaN(newAmount) && newAmount !== edgeData.amount && edgeData.onAmountChange) {
+      edgeData.onAmountChange(id, newAmount)
     }
     setIsEditing(false)
-  }, [editValue, data, id])
+  }, [editValue, edgeData, id])
 
   const handleCancel = useCallback(() => {
-    setEditValue(data?.amount?.toString() || '0')
+    setEditValue(edgeData.amount?.toString() || '0')
     setIsEditing(false)
-  }, [data?.amount])
+  }, [edgeData.amount])
 
   const handleDelete = useCallback(() => {
-    if (data?.onDelete && window.confirm('Delete this exchange? This action cannot be undone.')) {
-      data.onDelete(id)
+    if (edgeData.onDelete && window.confirm('Delete this exchange? This action cannot be undone.')) {
+      edgeData.onDelete(id)
     }
     setIsEditing(false)
-  }, [data, id])
+  }, [edgeData, id])
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -114,7 +125,7 @@ export function EditableEdge({
                 className="w-20 px-1 py-0.5 text-xs font-medium border rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
                 data-testid={`edge-amount-input-${id}`}
               />
-              <span className="text-xs text-muted-foreground">{data?.unit}</span>
+              <span className="text-xs text-muted-foreground">{edgeData.unit}</span>
               <div className="flex items-center gap-0.5 border-l pl-1 ml-0.5">
                 <button
                   onClick={handleSave}
@@ -132,7 +143,7 @@ export function EditableEdge({
                 >
                   <X className="h-3 w-3 text-gray-600 dark:text-gray-400" />
                 </button>
-                {data?.onDelete && (
+                {edgeData.onDelete && (
                   <button
                     onClick={handleDelete}
                     className="p-0.5 hover:bg-red-100 dark:hover:bg-red-900 rounded transition-colors"
@@ -157,7 +168,7 @@ export function EditableEdge({
               data-testid={`edge-amount-label-${id}`}
             >
               <span className="text-gray-700 dark:text-gray-300">
-                {data?.amount?.toFixed(2)} {data?.unit}
+                {edgeData.amount?.toFixed(2)} {edgeData.unit}
               </span>
               {isHovered && (
                 <Pencil className="h-3 w-3 text-blue-500 ml-1" />

@@ -10,7 +10,7 @@
  */
 
 import { useState, useEffect, useMemo } from 'react'
-import { ChevronRight, Package, TreePine, Plus, X, Loader2, Search, Grid2x2, Table2 } from 'lucide-react'
+import { ChevronRight, Package, TreePine, Plus, X, Loader2, Grid2x2, Table2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -49,17 +49,14 @@ interface MaterialsFlowSectionProps {
 
 export function MaterialsFlowSection({
   exchanges,
-  isCollapsed,
   onToggle,
-  activityDatabase,
-  activityCode,
   onAddExchange,
   onDeleteExchange,
   onUpdateExchange,
   isEditable = false
 }: MaterialsFlowSectionProps) {
-  const [inputCollapsed, setInputCollapsed] = useState(false)
-  const [outputCollapsed, setOutputCollapsed] = useState(false)
+  const [inputCollapsed] = useState(false)
+  const [outputCollapsed] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedMaterialType, setSelectedMaterialType] = useState<'input' | 'output'>('input')
@@ -659,7 +656,7 @@ export function MaterialsFlowSection({
                   </tr>
                 </thead>
                 <tbody>
-                  {outputMaterials.map((material, index) => {
+                  {outputMaterials.map((material, _index) => {
                     const ex = material as ExchangeDisplay
                     const exchangeId = getExchangeId(ex)
                     const isDeleting = deletingExchange === exchangeId

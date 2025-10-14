@@ -60,33 +60,14 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import ActivityNode from '@/components/graph/ActivityNode'
-import EditableEdge from '@/components/graph/EditableEdge'
+import ActivityNode, { type ActivityNodeData } from '@/components/graph/ActivityNode'
+import EditableEdge, { type EditableEdgeData } from '@/components/graph/EditableEdge'
 import { AddInputDialog } from '@/components/graph/AddInputDialog'
 import { ActivityDetailSheet } from '@/components/ActivityDetailSheet'
 import type { Connection } from '@xyflow/react'
 
-interface GraphNode extends Node {
-  data: {
-    label: string
-    name: string
-    location: string
-    database: string
-    code: string
-    unit: string
-    isCenter: boolean
-    depth: number
-    direction: 'input' | 'output' | 'center'
-    productionAmount?: number
-  }
-}
-
-interface GraphEdge extends Edge {
-  data: {
-    amount: number
-    unit: string
-  }
-}
+type GraphNode = Node<ActivityNodeData, 'activity'>
+type GraphEdge = Edge<EditableEdgeData, 'editable'>
 
 const VERTICAL_SPACING = 120
 const HORIZONTAL_SPACING = 300
@@ -147,7 +128,7 @@ function ActivityGraphInner() {
   }, [])
 
   // Handle node click for detail sheet
-  const handleNodeClick = useCallback(async (nodeId: string, nodeData: any) => {
+  const handleNodeClick = useCallback(async (nodeId: string, _nodeData: ActivityNodeData) => {
     try {
       const [database, code] = nodeId.split('::')
       const detail = await api.getActivity(database, code)
@@ -181,13 +162,14 @@ function ActivityGraphInner() {
 
         // Update the edge in the local state
         setEdges((eds) =>
-          eds.map((edge) => {
-            if (edge.id === edgeId) {
+          eds.map((edge): GraphEdge => {
+            if (edge.id === edgeId && edge.data) {
+              const currentData = edge.data as EditableEdgeData
               return {
                 ...edge,
-                label: `${newAmount.toFixed(2)} ${edge.data.unit}`,
+                label: `${newAmount.toFixed(2)} ${currentData.unit}`,
                 data: {
-                  ...edge.data,
+                  ...currentData,
                   amount: newAmount,
                 },
               }
@@ -413,7 +395,6 @@ function ActivityGraphInner() {
       const iterations = options?.iterations || 300
       const strength = options?.strength || -1500
       const distance = options?.distance || 300
-      const collisionRadius = options?.collisionRadius || 200
 
       // Create a copy of the nodes to avoid mutating the original
       const nodesCopy = layoutNodes.map((node) => ({
@@ -423,7 +404,7 @@ function ActivityGraphInner() {
       }))
 
       // Calculate node sizes for collision detection
-      const nodeSizes = nodesCopy.map((node) => {
+      const nodeSizes = nodesCopy.map((_node) => {
         const width = 250
         const height = 150
         return Math.max(width, height) / 2 + 50 // Add 50px padding

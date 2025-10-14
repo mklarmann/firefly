@@ -4,10 +4,10 @@
  */
 
 import { memo } from 'react'
-import { Handle, Position, type NodeProps } from '@xyflow/react'
+import { Handle, Position, type NodeProps, type Node } from '@xyflow/react'
 import { Badge } from '@/components/ui/badge'
 
-interface ActivityNodeData {
+export interface ActivityNodeData extends Record<string, unknown> {
   label: string
   name: string
   location: string
@@ -22,7 +22,14 @@ interface ActivityNodeData {
   onNodeClick?: (nodeId: string, data: ActivityNodeData) => void
 }
 
-const ActivityNode = memo(({ data, id }: NodeProps<ActivityNodeData>) => {
+export type ActivityNodeType = Node<ActivityNodeData, 'activity'>
+
+interface ActivityNodeProps extends NodeProps {
+  data: ActivityNodeData
+  id: string
+}
+
+const ActivityNode = memo(({ data, id }: ActivityNodeProps) => {
   const { name, isCenter, productionAmount, unit, onNodeClick } = data
 
   const handleClick = () => {
