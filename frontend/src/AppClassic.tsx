@@ -327,12 +327,10 @@ function App() {
       await api.addExchange(
         targetActivity.database,
         targetActivity.code,
-        {
-          input_database: draggedActivity.database,
-          input_code: draggedActivity.code,
-          amount: 1.0,
-          type: exchangeType as 'technosphere' | 'biosphere' | 'production'
-        }
+        draggedActivity.database,
+        draggedActivity.code,
+        1.0,
+        exchangeType as 'technosphere' | 'biosphere' | 'production'
       )
       alert(`Added "${draggedActivity.name}" as ${flowType} to "${targetActivity.name}"`)
 
@@ -1001,7 +999,7 @@ function App() {
                                                 pinnedActivity.code,
                                                 inputDatabase,
                                                 inputCode,
-                                                { amount }
+                                                amount
                                               )
                                             })
                                           )

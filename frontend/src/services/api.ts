@@ -13,8 +13,6 @@ import type {
   Method,
   LCARequest,
   LCAResponse,
-  ExchangeCreate,
-  ExchangeUpdate,
   ExchangeDeleteResponse,
   Activity,
   ProjectPermissionsResponse,

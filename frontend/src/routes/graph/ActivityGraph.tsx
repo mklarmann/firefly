@@ -143,7 +143,7 @@ function ActivityGraphInner() {
   }, [])
 
   // Handle node click for detail sheet
-  const handleNodeClick = useCallback(async (nodeId: string, _nodeData: ActivityNodeData) => {
+  const handleNodeClick = useCallback(async (nodeId: string) => {
     if (!currentProject) return
     try {
       const [database, code] = nodeId.split('::')

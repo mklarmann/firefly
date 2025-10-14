@@ -7,6 +7,7 @@ export interface Project {
   current: boolean
   num_databases: number
   databases: string[]
+  permission?: 'read' | 'write' | 'owner'
 }
 
 export interface Database {

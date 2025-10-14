@@ -2,7 +2,7 @@
  * UI Context for managing UI mode (classic vs modern)
  */
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { createContext, useContext, useState, useEffect, type ReactNode } from 'react'
 
 type UIMode = 'classic' | 'modern'
 
