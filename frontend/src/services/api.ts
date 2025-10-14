@@ -3,6 +3,7 @@
  */
 import axios, { AxiosError } from 'axios'
 import { invoke } from '@tauri-apps/api/core'
+import { useAppStore } from '@/stores/appStore'
 import type {
   Project,
   Database,
@@ -112,6 +113,18 @@ apiClient.interceptors.response.use(
   }
 )
 
+/**
+ * Helper function to automatically inject project_name from the store
+ * This eliminates the need to pass projectName to every API method
+ */
+function addProjectParam(params: URLSearchParams = new URLSearchParams()): URLSearchParams {
+  const currentProject = useAppStore.getState().currentProject
+  if (currentProject) {
+    params.append('project_name', currentProject.name)
+  }
+  return params
+}
+
 export const api = {
   /**
    * Projects API
@@ -131,30 +144,26 @@ export const api = {
   /**
    * Databases API
    */
-  async getDatabases(projectName: string): Promise<Database[]> {
-    const params = new URLSearchParams()
-    params.append('project_name', projectName)
+  async getDatabases(): Promise<Database[]> {
+    const params = addProjectParam()
     const response = await apiClient.get<Database[]>(`/databases/?${params}`)
     return response.data
   },
 
-  async createDatabase(projectName: string, name: string): Promise<{ success: boolean; database: string; message: string }> {
-    const params = new URLSearchParams()
-    params.append('project_name', projectName)
+  async createDatabase(name: string): Promise<{ success: boolean; database: string; message: string }> {
+    const params = addProjectParam()
     const response = await apiClient.post(`/databases/?${params}`, { name })
     return response.data
   },
 
   async copyActivity(
-    projectName: string,
     sourceDatabase: string,
     sourceCode: string,
     targetDatabase: string,
     newCode?: string,
     newName?: string
   ): Promise<{ success: boolean; message: string }> {
-    const params = new URLSearchParams()
-    params.append('project_name', projectName)
+    const params = addProjectParam()
     const response = await apiClient.post(`/databases/copy-activity?${params}`, {
       source_database: sourceDatabase,
       source_code: sourceCode,
@@ -169,14 +178,12 @@ export const api = {
    * Activities API
    */
   async getActivities(
-    projectName: string,
     databaseName: string,
     offset: number = 0,
     limit: number = 100,
     search?: string
   ): Promise<ActivityList> {
-    const params = new URLSearchParams()
-    params.append('project_name', projectName)
+    const params = addProjectParam()
     params.append('offset', offset.toString())
     params.append('limit', limit.toString())
     if (search) params.append('search', search)
@@ -187,9 +194,8 @@ export const api = {
     return response.data
   },
 
-  async getActivity(projectName: string, database: string, code: string): Promise<ActivityDetail> {
-    const params = new URLSearchParams()
-    params.append('project_name', projectName)
+  async getActivity(database: string, code: string): Promise<ActivityDetail> {
+    const params = addProjectParam()
     const response = await apiClient.get<ActivityDetail>(
       `/activities/${database}/${code}?${params}`
     )
@@ -197,7 +203,6 @@ export const api = {
   },
 
   async createActivity(
-    projectName: string,
     database: string,
     code: string,
     name: string,
@@ -205,8 +210,7 @@ export const api = {
     location: string = 'GLO',
     comment: string = ''
   ): Promise<{ success: boolean; database: string; code: string; message: string }> {
-    const params = new URLSearchParams()
-    params.append('project_name', projectName)
+    const params = addProjectParam()
     const response = await apiClient.post(`/activities/?${params}`, {
       database,
       code,
@@ -221,16 +225,14 @@ export const api = {
   /**
    * LCA Calculations API
    */
-  async getMethods(projectName: string): Promise<Method[]> {
-    const params = new URLSearchParams()
-    params.append('project_name', projectName)
+  async getMethods(): Promise<Method[]> {
+    const params = addProjectParam()
     const response = await apiClient.get<Method[]>(`/calculations/methods?${params}`)
     return response.data
   },
 
-  async calculateLCA(projectName: string, request: LCARequest): Promise<LCAResponse> {
-    const params = new URLSearchParams()
-    params.append('project_name', projectName)
+  async calculateLCA(request: LCARequest): Promise<LCAResponse> {
+    const params = addProjectParam()
     const response = await apiClient.post<LCAResponse>(
       `/calculations/lca?${params}`,
       request,
@@ -245,36 +247,35 @@ export const api = {
    * Exchange Management API
    */
   async addExchange(
-    projectName: string,
     database: string,
     code: string,
-    exchange: ExchangeCreate
+    inputDatabase: string,
+    inputCode: string,
+    amount: number,
+    exchangeType: 'technosphere' | 'biosphere' | 'production' = 'technosphere'
   ): Promise<{ success: boolean; message: string; activity: ActivityDetail }> {
-    const params = new URLSearchParams()
-    params.append('project_name', projectName)
+    const params = addProjectParam()
     const response = await apiClient.post(
       `/activities/add-exchange?${params}`,
       {
         target_database: database,
         target_code: code,
-        input_database: exchange.input_database,
-        input_code: exchange.input_code,
-        amount: exchange.amount,
-        exchange_type: exchange.type || 'technosphere',
+        input_database: inputDatabase,
+        input_code: inputCode,
+        amount: amount,
+        exchange_type: exchangeType,
       }
     )
     return response.data
   },
 
   async deleteExchange(
-    projectName: string,
     database: string,
     code: string,
     inputDatabase: string,
     inputCode: string
   ): Promise<ExchangeDeleteResponse> {
-    const params = new URLSearchParams()
-    params.append('project_name', projectName)
+    const params = addProjectParam()
     const response = await apiClient.delete<ExchangeDeleteResponse>(
       `/activities/${database}/${code}/exchanges/${inputDatabase}/${inputCode}?${params}`
     )
@@ -282,15 +283,13 @@ export const api = {
   },
 
   async updateExchange(
-    projectName: string,
     database: string,
     code: string,
     inputDatabase: string,
     inputCode: string,
-    exchange: ExchangeUpdate
+    amount: number
   ): Promise<{ success: boolean; message: string; activity: ActivityDetail }> {
-    const params = new URLSearchParams()
-    params.append('project_name', projectName)
+    const params = addProjectParam()
     const response = await apiClient.put(
       `/activities/update-exchange?${params}`,
       {
@@ -298,15 +297,14 @@ export const api = {
         target_code: code,
         input_database: inputDatabase,
         input_code: inputCode,
-        amount: exchange.amount,
+        amount: amount,
       }
     )
     return response.data
   },
 
-  async searchActivities(projectName: string, searchTerm: string, limit: number = 50): Promise<Activity[]> {
-    const params = new URLSearchParams()
-    params.append('project_name', projectName)
+  async searchActivities(searchTerm: string, limit: number = 50): Promise<Activity[]> {
+    const params = addProjectParam()
     params.append('q', searchTerm)
     params.append('limit', limit.toString())
 
@@ -316,9 +314,8 @@ export const api = {
     return response.data
   },
 
-  async getConsumers(projectName: string, database: string, code: string, limit: number = 50): Promise<Activity[]> {
-    const params = new URLSearchParams()
-    params.append('project_name', projectName)
+  async getConsumers(database: string, code: string, limit: number = 50): Promise<Activity[]> {
+    const params = addProjectParam()
     params.append('limit', limit.toString())
 
     const response = await apiClient.get<Activity[]>(

@@ -11,9 +11,11 @@
 
 import { useEffect, useState } from 'react'
 import { api } from '@/services/api'
+import { useAppStore } from '@/stores/appStore'
 import type { Activity, Method, LCAResponse } from '@/types/api'
 
 export function useAutoCalculateLCA(activity: Activity | null, methodNameJson?: string) {
+  const { currentProject } = useAppStore()
   const [results, setResults] = useState<LCAResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -23,6 +25,8 @@ export function useAutoCalculateLCA(activity: Activity | null, methodNameJson?: 
 
   // Fetch available methods on mount
   useEffect(() => {
+    if (!currentProject) return
+
     async function fetchMethods() {
       try {
         setLoadingMethods(true)
@@ -37,11 +41,11 @@ export function useAutoCalculateLCA(activity: Activity | null, methodNameJson?: 
     }
 
     fetchMethods()
-  }, [])
+  }, [currentProject])
 
   // Calculate LCA when activity or method changes
   useEffect(() => {
-    if (!activity || availableMethods.length === 0) {
+    if (!activity || !currentProject || availableMethods.length === 0) {
       setResults(null)
       setError(null)
       setSelectedMethod(null)
@@ -98,7 +102,7 @@ export function useAutoCalculateLCA(activity: Activity | null, methodNameJson?: 
     }
 
     calculate()
-  }, [activity, methodNameJson, availableMethods])
+  }, [activity, methodNameJson, availableMethods, currentProject])
 
   return {
     results,
