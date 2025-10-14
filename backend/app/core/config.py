@@ -1,7 +1,28 @@
 """Application configuration using Pydantic settings."""
 import os
+import platform
 from functools import lru_cache
 from pydantic_settings import BaseSettings
+
+
+def get_default_brightway_dir() -> str:
+    """Get the default Brightway directory based on the operating system.
+
+    Returns:
+        str: Platform-specific default Brightway directory path
+    """
+    system = platform.system()
+
+    if system == "Darwin":  # macOS
+        return os.path.expanduser("~/Library/Application Support/Brightway3")
+    elif system == "Windows":
+        # Windows uses %LOCALAPPDATA%\pylca\Brightway3
+        appdata = os.environ.get("LOCALAPPDATA", os.path.expanduser("~\\AppData\\Local"))
+        return os.path.join(appdata, "pylca", "Brightway3")
+    else:  # Linux and other Unix-like systems
+        # Follow XDG Base Directory specification
+        xdg_data_home = os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share"))
+        return os.path.join(xdg_data_home, "Brightway3")
 
 
 class Settings(BaseSettings):
@@ -21,7 +42,8 @@ class Settings(BaseSettings):
     ]
 
     # Brightway Settings
-    BRIGHTWAY_DIR: str = os.path.expanduser("~/.local/share/Brightway3")
+    # Automatically detect platform-specific default location
+    BRIGHTWAY_DIR: str = get_default_brightway_dir()
 
     # Redis (for multi-user support later)
     REDIS_URL: str = "redis://localhost:6379"
