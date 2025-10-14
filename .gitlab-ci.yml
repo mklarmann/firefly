@@ -296,10 +296,16 @@ smoke:backend-health:
     - backend:setup
   before_script:
     # Install runtime dependencies for numpy (compiled packages need runtime libs)
-    - apt-get update && apt-get install -y --no-install-recommends libopenblas0 libgfortran5
+    - apt-get update && apt-get install -y --no-install-recommends libopenblas0 libgfortran5 curl
   script:
     - cd backend
     - pip install uv
+
+    # Create Brightway data directory and initialize test project
+    # This is required for the backend to start (bw2data needs a valid directory)
+    - echo "Initializing Brightway test environment..."
+    - uv run python tests/fixtures/create_test_project.py
+    - echo "Brightway initialization complete"
 
     # Start server in background
     - uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 &
@@ -309,7 +315,6 @@ smoke:backend-health:
     - sleep 5
 
     # Test health endpoint
-    - apt-get update && apt-get install -y curl
     - curl -f http://localhost:8000/health || exit 1
     - echo "Health check passed"
 
