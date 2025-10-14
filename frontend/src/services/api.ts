@@ -2,6 +2,7 @@
  * API client for backend communication
  */
 import axios, { AxiosError } from 'axios'
+import { invoke } from '@tauri-apps/api/core'
 import type {
   Project,
   Database,
@@ -17,7 +18,44 @@ import type {
   Activity,
 } from '@/types/api'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+// Check if running in Tauri
+const isTauri = '__TAURI_INTERNALS__' in window
+
+// Backend configuration from Tauri
+interface BackendConfig {
+  mode: 'bundled' | 'localhost' | 'remote'
+  remote_url: string
+  local_port: number
+}
+
+// Get backend URL - either from Tauri config or environment variable
+async function getBackendUrl(): Promise<string> {
+  if (isTauri) {
+    try {
+      const config = await invoke<BackendConfig>('get_backend_config')
+      const url = await invoke<string>('get_backend_url', { config })
+      console.log('[API] Using Tauri backend URL:', url)
+      return url
+    } catch (error) {
+      console.error('[API] Failed to get Tauri backend config, using default:', error)
+      return import.meta.env.VITE_API_URL || 'http://localhost:8000'
+    }
+  }
+  // In browser (dev mode with Vite), use proxy or env variable
+  return import.meta.env.VITE_API_URL || 'http://localhost:8000'
+}
+
+// Initialize backend URL (will be set on first API call)
+let API_BASE_URL = 'http://localhost:8000'
+
+// Initialize the backend URL
+if (isTauri) {
+  getBackendUrl().then(url => {
+    API_BASE_URL = url
+    apiClient.defaults.baseURL = `${url}/api/v1`
+    console.log('[API] Backend URL configured:', apiClient.defaults.baseURL)
+  })
+}
 
 // Create axios instance with default config
 const apiClient = axios.create({
