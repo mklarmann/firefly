@@ -3,7 +3,7 @@
  *
  * Features:
  * - Slides in from right side using shadcn Sheet component
- * - Max width of 3xl for comfortable viewing
+ * - Resizable width with drag handle
  * - Contains three collapsible sections:
  *   1. Impact Assessment (with auto-calculation)
  *   2. Materials Flow (inputs/outputs)
@@ -12,8 +12,8 @@
  * - Non-blocking side panel instead of full-screen modal
  */
 
-import { useState } from 'react'
-import { ChevronRight, Info, FileText } from 'lucide-react'
+import { useState, useRef, useEffect } from 'react'
+import { ChevronRight, Info, FileText, GripVertical } from 'lucide-react'
 import {
   Sheet,
   SheetContent,
@@ -46,6 +46,49 @@ export function ActivityDetailSheet({
   const [impactCollapsed, setImpactCollapsed] = useState(false)
   const [materialsCollapsed, setMaterialsCollapsed] = useState(false)
   const [metadataCollapsed, setMetadataCollapsed] = useState(true)
+
+  // Resize state
+  const [width, setWidth] = useState(768) // Default 3xl width (768px)
+  const [isResizing, setIsResizing] = useState(false)
+  const resizeRef = useRef<HTMLDivElement>(null)
+
+  // Resize handlers
+  const handleMouseDown = () => {
+    setIsResizing(true)
+  }
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isResizing) return
+
+      const newWidth = window.innerWidth - e.clientX
+      // Min width: 400px, Max width: 90% of window
+      const minWidth = 400
+      const maxWidth = window.innerWidth * 0.9
+
+      if (newWidth >= minWidth && newWidth <= maxWidth) {
+        setWidth(newWidth)
+      }
+    }
+
+    const handleMouseUp = () => {
+      setIsResizing(false)
+    }
+
+    if (isResizing) {
+      document.addEventListener('mousemove', handleMouseMove)
+      document.addEventListener('mouseup', handleMouseUp)
+      document.body.style.cursor = 'ew-resize'
+      document.body.style.userSelect = 'none'
+    }
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove)
+      document.removeEventListener('mouseup', handleMouseUp)
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+    }
+  }, [isResizing])
 
   // Exchange management handlers
   const handleAddExchange = async (exchange: ExchangeCreate) => {
@@ -122,9 +165,27 @@ export function ActivityDetailSheet({
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" className="sm:max-w-3xl w-full p-0">
+      <SheetContent
+        side="right"
+        className="w-full p-0"
+        style={{ maxWidth: `${width}px` }}
+      >
+        {/* Resize Handle */}
+        <div
+          ref={resizeRef}
+          onMouseDown={handleMouseDown}
+          className={`absolute left-0 top-0 bottom-0 w-1 hover:w-2 cursor-ew-resize transition-all ${
+            isResizing ? 'bg-primary w-2' : 'bg-border hover:bg-primary'
+          }`}
+          style={{ zIndex: 50 }}
+        >
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 hover:opacity-100 transition-opacity">
+            <GripVertical className="h-6 w-6 text-primary" />
+          </div>
+        </div>
+
         <ScrollArea className="h-full">
-          <div className="px-6 py-4">
+          <div className="px-6 py-4 pl-8">
             {/* Header Section */}
             <SheetHeader className="mb-6">
               <div className="flex items-start justify-between gap-4">
