@@ -83,10 +83,16 @@ async def root():
 
 if __name__ == "__main__":
     import uvicorn
+    import sys
+
+    # When run as a sidecar (bundled executable), disable reload
+    # Check if we're running from PyInstaller bundle
+    is_bundled = getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS')
+
     uvicorn.run(
-        "app.main:app",
-        host="0.0.0.0",
+        "app.main:app" if not is_bundled else app,
+        host="127.0.0.1",  # Use localhost for sidecar mode
         port=8000,
-        reload=True,
+        reload=False if is_bundled else True,  # No reload in production
         log_level="info"
     )

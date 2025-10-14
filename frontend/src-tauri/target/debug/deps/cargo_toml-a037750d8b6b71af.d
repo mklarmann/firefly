@@ -1,0 +1,10 @@
+/Users/mklarmann/workspace/web-activity-browser/frontend/src-tauri/target/debug/deps/libcargo_toml-a037750d8b6b71af.rmeta: /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/cargo_toml-0.22.3/src/cargo_toml.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/cargo_toml-0.22.3/src/afs.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/cargo_toml-0.22.3/src/error.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/cargo_toml-0.22.3/src/inheritable.rs
+
+/Users/mklarmann/workspace/web-activity-browser/frontend/src-tauri/target/debug/deps/libcargo_toml-a037750d8b6b71af.rlib: /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/cargo_toml-0.22.3/src/cargo_toml.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/cargo_toml-0.22.3/src/afs.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/cargo_toml-0.22.3/src/error.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/cargo_toml-0.22.3/src/inheritable.rs
+
+/Users/mklarmann/workspace/web-activity-browser/frontend/src-tauri/target/debug/deps/cargo_toml-a037750d8b6b71af.d: /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/cargo_toml-0.22.3/src/cargo_toml.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/cargo_toml-0.22.3/src/afs.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/cargo_toml-0.22.3/src/error.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/cargo_toml-0.22.3/src/inheritable.rs
+
+/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/cargo_toml-0.22.3/src/cargo_toml.rs:
+/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/cargo_toml-0.22.3/src/afs.rs:
+/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/cargo_toml-0.22.3/src/error.rs:
+/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/cargo_toml-0.22.3/src/inheritable.rs:

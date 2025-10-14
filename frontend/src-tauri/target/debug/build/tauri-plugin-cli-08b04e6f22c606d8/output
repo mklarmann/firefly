@@ -1,0 +1,7 @@
+cargo:rerun-if-changed=permissions
+cargo:PERMISSION_FILES_PATH=/Users/mklarmann/workspace/web-activity-browser/frontend/src-tauri/target/debug/build/tauri-plugin-cli-08b04e6f22c606d8/out/tauri-plugin-cli-permission-files
+cargo:rerun-if-env-changed=REMOVE_UNUSED_COMMANDS
+cargo:GLOBAL_API_SCRIPT_PATH=/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/tauri-plugin-cli-2.4.0/api-iife.js
+cargo:rustc-check-cfg=cfg(mobile)
+cargo:rustc-check-cfg=cfg(desktop)
+cargo:rustc-cfg=desktop

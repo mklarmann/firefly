@@ -1,0 +1,11 @@
+/Users/mklarmann/workspace/web-activity-browser/frontend/src-tauri/target/debug/deps/libphf-3907d84c5f05ddd7.rmeta: /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/lib.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/map.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/ordered_map.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/ordered_set.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/set.rs
+
+/Users/mklarmann/workspace/web-activity-browser/frontend/src-tauri/target/debug/deps/libphf-3907d84c5f05ddd7.rlib: /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/lib.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/map.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/ordered_map.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/ordered_set.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/set.rs
+
+/Users/mklarmann/workspace/web-activity-browser/frontend/src-tauri/target/debug/deps/phf-3907d84c5f05ddd7.d: /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/lib.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/map.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/ordered_map.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/ordered_set.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/set.rs
+
+/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/lib.rs:
+/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/map.rs:
+/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/ordered_map.rs:
+/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/ordered_set.rs:
+/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/phf-0.11.3/src/set.rs:

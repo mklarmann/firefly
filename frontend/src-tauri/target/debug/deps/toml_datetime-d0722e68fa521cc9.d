@@ -1,0 +1,10 @@
+/Users/mklarmann/workspace/web-activity-browser/frontend/src-tauri/target/debug/deps/libtoml_datetime-d0722e68fa521cc9.rmeta: /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/toml_datetime-0.7.3/src/lib.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/toml_datetime-0.7.3/src/datetime.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/toml_datetime-0.7.3/src/de.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/toml_datetime-0.7.3/src/ser.rs
+
+/Users/mklarmann/workspace/web-activity-browser/frontend/src-tauri/target/debug/deps/libtoml_datetime-d0722e68fa521cc9.rlib: /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/toml_datetime-0.7.3/src/lib.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/toml_datetime-0.7.3/src/datetime.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/toml_datetime-0.7.3/src/de.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/toml_datetime-0.7.3/src/ser.rs
+
+/Users/mklarmann/workspace/web-activity-browser/frontend/src-tauri/target/debug/deps/toml_datetime-d0722e68fa521cc9.d: /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/toml_datetime-0.7.3/src/lib.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/toml_datetime-0.7.3/src/datetime.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/toml_datetime-0.7.3/src/de.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/toml_datetime-0.7.3/src/ser.rs
+
+/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/toml_datetime-0.7.3/src/lib.rs:
+/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/toml_datetime-0.7.3/src/datetime.rs:
+/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/toml_datetime-0.7.3/src/de.rs:
+/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/toml_datetime-0.7.3/src/ser.rs:

@@ -51,7 +51,10 @@
       "Bash(killall:*)",
       "Bash(lsof:*)",
       "Bash(xargs kill:*)",
-      "Bash(git fetch:*)"
+      "Bash(git fetch:*)",
+      "WebFetch(domain:tauri.app)",
+      "Bash(npm run tauri init:*)",
+      "Bash(npm run tauri:*)"
     ],
     "deny": [],
     "ask": []

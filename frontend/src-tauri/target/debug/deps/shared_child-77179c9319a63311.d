@@ -1,0 +1,10 @@
+/Users/mklarmann/workspace/web-activity-browser/frontend/src-tauri/target/debug/deps/libshared_child-77179c9319a63311.rmeta: /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/shared_child-1.1.1/src/lib.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/shared_child-1.1.1/src/sys/mod.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/shared_child-1.1.1/src/sys/unix.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/shared_child-1.1.1/src/unix.rs
+
+/Users/mklarmann/workspace/web-activity-browser/frontend/src-tauri/target/debug/deps/libshared_child-77179c9319a63311.rlib: /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/shared_child-1.1.1/src/lib.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/shared_child-1.1.1/src/sys/mod.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/shared_child-1.1.1/src/sys/unix.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/shared_child-1.1.1/src/unix.rs
+
+/Users/mklarmann/workspace/web-activity-browser/frontend/src-tauri/target/debug/deps/shared_child-77179c9319a63311.d: /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/shared_child-1.1.1/src/lib.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/shared_child-1.1.1/src/sys/mod.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/shared_child-1.1.1/src/sys/unix.rs /Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/shared_child-1.1.1/src/unix.rs
+
+/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/shared_child-1.1.1/src/lib.rs:
+/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/shared_child-1.1.1/src/sys/mod.rs:
+/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/shared_child-1.1.1/src/sys/unix.rs:
+/Users/mklarmann/.cargo/registry/src/index.crates.io-6f17d22bba15001f/shared_child-1.1.1/src/unix.rs:
