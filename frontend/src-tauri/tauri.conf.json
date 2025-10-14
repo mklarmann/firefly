@@ -12,12 +12,9 @@
   "bundle": {
     "active": true,
     "targets": ["dmg", "msi", "deb", "appimage"],
-    "resources": [
-      "../../backend/**/*",
-      "!../../backend/**/*.pyc",
-      "!../../backend/**/__pycache__",
-      "!../../backend/.venv",
-      "!../../backend/venv"
+    "resources": [],
+    "externalBin": [
+      "binaries/activity_browser_backend"
     ]
   },
   "app": {
@@ -44,7 +41,16 @@
           "permissions": [
             "core:default",
             "shell:allow-open",
-            "dialog:default"
+            "dialog:default",
+            {
+              "identifier": "shell:allow-execute",
+              "allow": [
+                {
+                  "name": "binaries/activity_browser_backend",
+                  "sidecar": true
+                }
+              ]
+            }
           ]
         }
       ]

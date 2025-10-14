@@ -72,7 +72,11 @@
       "Bash(black:*)",
       "WebFetch(domain:www.rowsncolumns.app)",
       "WebFetch(domain:www.npmjs.com)",
-      "WebFetch(domain:rowsncolumns.github.io)"
+      "WebFetch(domain:rowsncolumns.github.io)",
+      "WebFetch(domain:v2.tauri.app)",
+      "WebFetch(domain:hamza-senhajirhazi.medium.com)",
+      "Bash(uv add:*)",
+      "Bash(./build_sidecar.sh:*)"
     ],
     "deny": [],
     "ask": [
