@@ -63,9 +63,15 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   fetchDatabases: async () => {
+    const { currentProject } = get()
+    if (!currentProject) {
+      set({ error: 'No project selected', isLoading: false })
+      return
+    }
+
     set({ isLoading: true, error: null })
     try {
-      const databases = await api.getDatabases()
+      const databases = await api.getDatabases(currentProject.name)
       set({ databases, isLoading: false })
     } catch (error) {
       set({

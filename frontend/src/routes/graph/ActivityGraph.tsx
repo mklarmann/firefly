@@ -143,16 +143,17 @@ function ActivityGraphInner() {
   }, [])
 
   // Handle node click for detail sheet
-  const handleNodeClick = useCallback(async (nodeId: string) => {
+  const handleNodeClick = useCallback(async (nodeId: string, _nodeData: ActivityNodeData) => {
+    if (!currentProject) return
     try {
       const [database, code] = nodeId.split('::')
-      const detail = await api.getActivity(database, code)
+      const detail = await api.getActivity(currentProject.name, database, code)
       setSelectedNodeDetail(detail)
       setDetailSheetOpen(true)
     } catch (error) {
       console.error('Failed to load activity detail:', error)
     }
-  }, [])
+  }, [currentProject])
 
   // Handle edge amount change
   const handleAmountChange = useCallback(
@@ -166,8 +167,10 @@ function ActivityGraphInner() {
       const [targetDb, targetCode] = targetNodeId.split('::')
 
       try {
+        if (!currentProject) return
         // Update the edge amount in the backend
         await api.updateExchange(
+          currentProject.name,
           targetDb,
           targetCode,
           sourceDb,
@@ -199,7 +202,7 @@ function ActivityGraphInner() {
         // TODO: Show error toast to user
       }
     },
-    [setEdges]
+    [currentProject, setEdges]
   )
 
   // Handle edge deletion
@@ -213,8 +216,9 @@ function ActivityGraphInner() {
       const [targetDb, targetCode] = targetNodeId.split('::')
 
       try {
+        if (!currentProject) return
         // Delete exchange in backend
-        await api.deleteExchange(targetDb, targetCode, sourceDb, sourceCode)
+        await api.deleteExchange(currentProject.name, targetDb, targetCode, sourceDb, sourceCode)
 
         // Remove edge from graph
         setEdges((eds) => eds.filter((edge) => edge.id !== edgeId))
@@ -225,7 +229,7 @@ function ActivityGraphInner() {
         // TODO: Show error toast to user
       }
     },
-    [setEdges]
+    [currentProject, setEdges]
   )
 
   // Handle connecting two existing nodes
@@ -247,7 +251,8 @@ function ActivityGraphInner() {
         }
 
         // Add exchange in backend (source is input to target)
-        await api.addExchange(targetDb, targetCode, {
+        if (!currentProject) return
+        await api.addExchange(currentProject.name, targetDb, targetCode, {
           input_database: sourceDb,
           input_code: sourceCode,
           amount: 0, // Initialize with zero
@@ -280,7 +285,7 @@ function ActivityGraphInner() {
         // TODO: Show error toast
       }
     },
-    [edges, setEdges, handleAmountChange, handleEdgeDelete]
+    [currentProject, edges, setEdges, handleAmountChange, handleEdgeDelete]
   )
 
   // Handle connection between nodes
@@ -325,7 +330,8 @@ function ActivityGraphInner() {
       } else {
         // Fetch activity details to add to graph
         try {
-          const activity = await api.getActivity(database, code)
+          if (!currentProject) return
+          const activity = await api.getActivity(currentProject.name, database, code)
 
           // Calculate position for new node (place it to the right of the target)
           const targetNode = nodes.find(n => n.id === targetNodeId)
@@ -376,8 +382,9 @@ function ActivityGraphInner() {
       if (!pendingConnection) return
 
       try {
+        if (!currentProject) return
         // Create activity in backend
-        await api.createActivity(database, code, name, unit, location)
+        await api.createActivity(currentProject.name, database, code, name, unit, location)
 
         // Now add it as input
         await handleSelectExistingActivity(database, code)
@@ -386,7 +393,7 @@ function ActivityGraphInner() {
         // TODO: Show error toast
       }
     },
-    [pendingConnection, handleSelectExistingActivity]
+    [currentProject, pendingConnection, handleSelectExistingActivity]
   )
 
 
@@ -782,11 +789,11 @@ function ActivityGraphInner() {
   // Load activities when database is selected
   useEffect(() => {
     const loadActivities = async () => {
-      if (!selectedDatabase) return
+      if (!selectedDatabase || !currentProject) return
 
       setLoadingActivities(true)
       try {
-        const result = await api.getActivities(selectedDatabase, 0, 50000)
+        const result = await api.getActivities(currentProject.name, selectedDatabase, 0, 50000)
         setActivities(result.activities)
       } catch (err) {
         console.error('Failed to load activities:', err)
@@ -796,7 +803,7 @@ function ActivityGraphInner() {
     }
 
     loadActivities()
-  }, [selectedDatabase])
+  }, [selectedDatabase, currentProject])
 
   // Build graph recursively
   const buildGraph = useCallback(async (centerActivity: Activity) => {
@@ -841,8 +848,9 @@ function ActivityGraphInner() {
 
         // Fetch activity details
         try {
+          if (!currentProject) return
           console.log(`Fetching activity details for: ${activity.database}::${activity.code}`)
-          const detail: ActivityDetail = await api.getActivity(activity.database, activity.code)
+          const detail: ActivityDetail = await api.getActivity(currentProject.name, activity.database, activity.code)
           console.log(`Activity detail for ${activity.database}::${activity.code}:`, detail)
 
           // Store production exchange amount (typically there's only one)
@@ -1000,7 +1008,7 @@ function ActivityGraphInner() {
     } finally {
       setLoadingGraph(false)
     }
-  }, [inputDepth, activities, setNodes, setEdges, handleAmountChange, handleEdgeDelete, handleNodeClick, handleToggleCollapse])
+  }, [currentProject, inputDepth, activities, setNodes, setEdges, handleAmountChange, handleEdgeDelete, handleToggleCollapse, handleNodeClick])
 
   const handleActivitySelect = (activityCode: string) => {
     const activity = activities.find(a => a.code === activityCode)

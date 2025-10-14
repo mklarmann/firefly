@@ -42,28 +42,62 @@ class Settings(BaseSettings):
         "http://localhost:3000",
     ]
 
-    # Brightway Settings
+    # Brightway Settings - SINGLE SHARED DIRECTORY
     # Automatically detect platform-specific default location
-    BRIGHTWAY_DIR: str = get_default_brightway_dir()
+    # Note: Using BRIGHTWAY2_DIR as the variable name to match Brightway2's convention
+    BRIGHTWAY2_DIR: str = get_default_brightway_dir()
 
-    # Redis (for multi-user support later)
+    def get_permissions_db_path(self) -> str:
+        """Get the correct path for permissions.db.
+
+        If BRIGHTWAY2_DIR environment variable is set with a hash subdirectory,
+        we need to use the parent directory for permissions.db.
+        """
+        import os
+
+        bw_dir = self.BRIGHTWAY2_DIR
+        # Remove trailing slash
+        bw_dir = bw_dir.rstrip('/')
+        # If directory ends with Base.<hash>, use parent directory
+        if 'Base.' in os.path.basename(bw_dir):
+            bw_dir = os.path.dirname(bw_dir)
+        return bw_dir
+
+    # Multi-User Mode
+    MULTI_USER: bool = False  # Set to True to enable multi-user mode
+
+    # Redis (required for multi-user mode)
+    REDIS_ENABLED: bool = False
     REDIS_URL: str = "redis://localhost:6379"
 
-    # Auth (JWT)
+    # JWT Authentication
     SECRET_KEY: str = "CHANGE_THIS_IN_PRODUCTION_USE_OPENSSL_RAND_HEX_64"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
-    # Process Management (for Phase 2)
+    # Admin Credentials (for initial setup)
+    ADMIN_USERNAME: str = "admin"
+    ADMIN_PASSWORD: str = "admin"
+
+    # Process Management (multi-user mode)
     MAX_WORKER_PROCESSES: int = 10
-    WORKER_IDLE_TIMEOUT: int = 3600  # 1 hour in seconds
+    WORKER_IDLE_TIMEOUT: int = 3600  # 1 hour
+    WORKER_HEALTH_CHECK_INTERVAL: int = 60  # 1 minute
+    WORKER_CLEANUP_INTERVAL: int = 300  # 5 minutes
 
     class Config:
         case_sensitive = True
         env_file = ".env"
 
+    def validate_config(self):
+        """Validate configuration settings."""
+        if self.MULTI_USER and not self.REDIS_ENABLED:
+            raise ValueError("Multi-user mode requires Redis (set REDIS_ENABLED=true)")
+
 
 @lru_cache()
 def get_settings() -> Settings:
     """Get cached settings instance."""
-    return Settings()
+    settings = Settings()
+    settings.validate_config()
+    return settings

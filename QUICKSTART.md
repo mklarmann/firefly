@@ -449,7 +449,7 @@ Any existing Brightway projects will automatically appear in the Projects list.
 To use a different Brightway directory:
 ```bash
 cd backend
-echo "BRIGHTWAY_DIR=/path/to/your/brightway/data" > .env
+echo "BRIGHTWAY2_DIR=/path/to/your/brightway/data" > .env
 ```
 Then restart the backend.
 
