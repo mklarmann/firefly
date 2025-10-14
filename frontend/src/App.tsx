@@ -3,12 +3,13 @@
  *
  * Allows toggling between:
  * - Classic UI: Full-featured drag-and-drop interface with pinning
- * - Modern UI: Component-based with LCA calculations
+ * - Modern UI: Router-based with sidebar navigation (Browser v1/v2/v3, Graph, etc.)
  */
 
 import { useState, useEffect } from 'react'
+import { RouterProvider } from 'react-router-dom'
 import AppClassic from './AppClassic'
-import AppModern from './AppModern'
+import { router } from './router'
 import './index.css'
 
 function App() {
@@ -41,7 +42,7 @@ function App() {
       </button>
 
       {/* Render selected UI */}
-      {uiMode === 'classic' ? <AppClassic /> : <AppModern />}
+      {uiMode === 'classic' ? <AppClassic /> : <RouterProvider router={router} />}
     </div>
   )
 }

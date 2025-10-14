@@ -50,7 +50,8 @@
       "Bash(npm ci)",
       "Bash(killall:*)",
       "Bash(lsof:*)",
-      "Bash(xargs kill:*)"
+      "Bash(xargs kill:*)",
+      "Bash(git fetch:*)"
     ],
     "deny": [],
     "ask": []
