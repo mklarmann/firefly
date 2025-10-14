@@ -470,6 +470,65 @@ class BrightwayService:
             logger.error(f"Failed to delete exchange: {e}")
             raise
 
+    def search_activities_for_exchange(
+        self,
+        search_term: str,
+        limit: int = 50
+    ) -> List[Dict]:
+        """
+        Search for activities across all databases to add as exchanges.
+
+        Args:
+            search_term: Search query for activity name or code
+            limit: Maximum number of results to return
+
+        Returns:
+            List of activities matching the search term
+        """
+        try:
+            results = []
+            count = 0
+            search_lower = search_term.lower()
+
+            logger.info(f"Searching for activities matching '{search_term}'")
+
+            # Search across all databases in current project
+            for db_name in bd.databases:
+                if count >= limit:
+                    break
+
+                try:
+                    db = bd.Database(db_name)
+                    for activity in db:
+                        if count >= limit:
+                            break
+
+                        # Check if search term matches name or code
+                        name = activity.get("name", "").lower()
+                        code = activity.get("code", "").lower()
+
+                        if search_lower in name or search_lower in code:
+                            results.append({
+                                "key": activity.key,
+                                "name": activity.get("name", ""),
+                                "code": activity.get("code", ""),
+                                "unit": activity.get("unit", ""),
+                                "location": activity.get("location", ""),
+                                "database": db_name,
+                            })
+                            count += 1
+
+                except Exception as db_error:
+                    logger.error(f"Error searching database {db_name}: {db_error}")
+                    continue
+
+            logger.info(f"Found {len(results)} activities matching '{search_term}'")
+            return results
+
+        except Exception as e:
+            logger.error(f"Error searching for activities: {e}")
+            raise
+
     def get_consumers(
         self,
         database: str,
