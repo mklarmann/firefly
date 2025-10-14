@@ -129,42 +129,6 @@ export const api = {
     return response.data
   },
 
-  async addExchange(
-    targetDatabase: string,
-    targetCode: string,
-    inputDatabase: string,
-    inputCode: string,
-    amount: number = 1.0,
-    exchangeType: string = 'technosphere'
-  ): Promise<{ success: boolean; message: string }> {
-    const response = await apiClient.post('/activities/add-exchange', {
-      target_database: targetDatabase,
-      target_code: targetCode,
-      input_database: inputDatabase,
-      input_code: inputCode,
-      amount,
-      exchange_type: exchangeType,
-    })
-    return response.data
-  },
-
-  async updateExchange(
-    targetDatabase: string,
-    targetCode: string,
-    inputDatabase: string,
-    inputCode: string,
-    amount: number
-  ): Promise<{ success: boolean; message: string }> {
-    const response = await apiClient.put('/activities/update-exchange', {
-      target_database: targetDatabase,
-      target_code: targetCode,
-      input_database: inputDatabase,
-      input_code: inputCode,
-      amount,
-    })
-    return response.data
-  },
-
   /**
    * LCA Calculations API
    */

@@ -15,6 +15,7 @@ import {
   useEdgesState,
   Panel,
   BackgroundVariant,
+  PanOnScrollMode,
   type Node,
   type Edge,
 } from '@xyflow/react'
@@ -25,7 +26,7 @@ import type { Activity, ActivityDetail } from '@/types/api'
 import { DatabasesPanel } from '@/components/DatabasesPanel'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Loader2, Network, Check, ChevronsUpDown } from 'lucide-react'
+import { Loader2, Network, Check, ChevronsUpDown, X, MapPin, Database as DatabaseIcon, Package } from 'lucide-react'
 import {
   Select,
   SelectContent,
@@ -47,6 +48,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
+import ActivityNode from '@/components/graph/ActivityNode'
 
 interface GraphNode extends Node {
   data: {
@@ -72,6 +74,11 @@ interface GraphEdge extends Edge {
 const VERTICAL_SPACING = 120
 const HORIZONTAL_SPACING = 300
 
+// Register custom node types
+const nodeTypes = {
+  activity: ActivityNode,
+}
+
 export function ActivityGraph() {
   const { currentProject, databases, fetchProjects, isLoading, error } = useAppStore()
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
@@ -82,10 +89,34 @@ export function ActivityGraph() {
   const [open, setOpen] = useState(false)
 
   // Depth controls
-  const [inputDepth, setInputDepth] = useState<number>(2)
+  const [inputDepth, setInputDepth] = useState<number>(1)
+
+  // Collapsed nodes tracking
+  const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(new Set())
+
+  // Selected node for context panel
+  const [selectedNode, setSelectedNode] = useState<{ id: string; data: any } | null>(null)
 
   const [nodes, setNodes, onNodesChange] = useNodesState<GraphNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<GraphEdge>([])
+
+  // Handle node collapse/expand
+  const handleToggleCollapse = useCallback((nodeId: string) => {
+    setCollapsedNodes((prev) => {
+      const newSet = new Set(prev)
+      if (newSet.has(nodeId)) {
+        newSet.delete(nodeId)
+      } else {
+        newSet.add(nodeId)
+      }
+      return newSet
+    })
+  }, [])
+
+  // Handle node click for context panel
+  const handleNodeClick = useCallback((nodeId: string, nodeData: any) => {
+    setSelectedNode({ id: nodeId, data: nodeData })
+  }, [])
 
   // Fetch projects on mount
   useEffect(() => {
@@ -120,6 +151,7 @@ export function ActivityGraph() {
     const newEdges: GraphEdge[] = []
     const visitedNodes = new Set<string>()
     const nodePositions = new Map<string, { depth: number; index: number; direction: 'input' | 'output' | 'center' }>()
+    const activityInfoMap = new Map<string, Activity>()
 
     try {
       // Track nodes at each depth for positioning
@@ -172,6 +204,19 @@ export function ActivityGraph() {
                   label: `${exchange.amount.toFixed(2)} ${exchange.unit}`,
                   type: 'smoothstep',
                   animated: false,
+                  style: {
+                    stroke: '#94a3b8',
+                    strokeWidth: 2,
+                  },
+                  labelStyle: {
+                    fontSize: 11,
+                    fill: '#64748b',
+                    fontWeight: 500,
+                  },
+                  labelBgStyle: {
+                    fill: '#f8fafc',
+                    fillOpacity: 0.9,
+                  },
                   data: {
                     amount: exchange.amount,
                     unit: exchange.unit,
@@ -187,6 +232,9 @@ export function ActivityGraph() {
                   location: exchange.input_location,
                   database: inputDb,
                 }
+
+                // Store activity info for later use
+                activityInfoMap.set(inputNodeId, inputActivity)
 
                 await traverseInputs(inputActivity, currentDepth + 1, nodeId)
               }
@@ -214,14 +262,17 @@ export function ActivityGraph() {
       // Now mark center as visited to prevent duplicate processing
       visitedNodes.add(centerNodeId)
 
+      // Store center activity info
+      activityInfoMap.set(centerNodeId, centerActivity)
+
       // Create nodes with calculated positions
       for (const [nodeId, position] of nodePositions.entries()) {
         const [db, code] = nodeId.split('::')
 
-        // Find activity info
-        let activityInfo = activities.find(a => a.database === db && a.code === code)
-        if (!activityInfo && db === centerActivity.database && code === centerActivity.code) {
-          activityInfo = centerActivity
+        // Find activity info - first check our map, then fall back to the activities array
+        let activityInfo = activityInfoMap.get(nodeId)
+        if (!activityInfo) {
+          activityInfo = activities.find(a => a.database === db && a.code === code)
         }
 
         let x = 0
@@ -237,14 +288,17 @@ export function ActivityGraph() {
           const totalInLayer = layerNodes.length
           const verticalOffset = (position.index - (totalInLayer - 1) / 2) * VERTICAL_SPACING
 
-          x = -position.depth * HORIZONTAL_SPACING
+          // FLIPPED: Inputs flow from RIGHT to LEFT (inputs on right side)
+          // Inputs have POSITIVE X (they're on the right)
+          // Higher depth = further right
+          x = position.depth * HORIZONTAL_SPACING
 
           y = verticalOffset
         }
 
         newNodes.push({
           id: nodeId,
-          type: 'default',
+          type: 'activity', // Use custom activity node
           position: { x, y },
           data: {
             label: activityInfo?.name || code,
@@ -257,12 +311,6 @@ export function ActivityGraph() {
             depth: position.depth,
             direction: position.direction,
           },
-          style: nodeId === centerNodeId ? {
-            backgroundColor: '#3b82f6',
-            color: 'white',
-            fontWeight: 'bold',
-            border: '3px solid #1e40af',
-          } : undefined,
         })
       }
 
@@ -271,8 +319,18 @@ export function ActivityGraph() {
       console.log(`Graph building complete. Nodes: ${newNodes.length}, Edges: ${newEdges.length}`)
       console.log('Final nodes:', newNodes)
       console.log('Final edges:', newEdges)
-      
-      setNodes(newNodes)
+
+      // Add handlers to all nodes
+      const nodesWithHandlers = newNodes.map(node => ({
+        ...node,
+        data: {
+          ...node.data,
+          onToggleCollapse: handleToggleCollapse,
+          onNodeClick: handleNodeClick,
+        },
+      }))
+
+      setNodes(nodesWithHandlers)
       setEdges(newEdges)
     } catch (err) {
       console.error('Failed to build graph:', err)
@@ -295,6 +353,43 @@ export function ActivityGraph() {
       buildGraph(selectedActivity)
     }
   }, [selectedActivity, inputDepth, buildGraph])
+
+  // Filter nodes and edges based on collapsed state
+  useEffect(() => {
+    if (nodes.length === 0) return
+
+    // Find all nodes that should be hidden (descendants of collapsed nodes)
+    const hiddenNodeIds = new Set<string>()
+
+    const findDescendants = (nodeId: string) => {
+      edges.forEach((edge) => {
+        if (edge.source === nodeId && !hiddenNodeIds.has(edge.target)) {
+          hiddenNodeIds.add(edge.target)
+          findDescendants(edge.target)
+        }
+      })
+    }
+
+    collapsedNodes.forEach((nodeId) => {
+      findDescendants(nodeId)
+    })
+
+    // Update node visibility
+    setNodes((nds) =>
+      nds.map((node) => ({
+        ...node,
+        hidden: hiddenNodeIds.has(node.id),
+      }))
+    )
+
+    // Update edge visibility
+    setEdges((eds) =>
+      eds.map((edge) => ({
+        ...edge,
+        hidden: hiddenNodeIds.has(edge.source) || hiddenNodeIds.has(edge.target),
+      }))
+    )
+  }, [collapsedNodes, setNodes, setEdges])
 
   // Loading and error states
   if (isLoading) {
@@ -324,20 +419,26 @@ export function ActivityGraph() {
         <h1 className="text-2xl font-bold">Activity Graph Visualization</h1>
       </div>
 
-      {/* Database Selection */}
-      {currentProject && (
-        <DatabasesPanel
-          databases={databases}
-          selectedDatabase={selectedDatabase}
-          onSelectDatabase={setSelectedDatabase}
-        />
-      )}
+      {/* Controls Row - Side by Side */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Database Selection */}
+        {currentProject && (
+          <div className="bg-card p-4 rounded-lg border">
+            <Label className="text-sm font-medium mb-2 block">Database</Label>
+            <DatabasesPanel
+              databases={databases}
+              selectedDatabase={selectedDatabase}
+              onSelectDatabase={setSelectedDatabase}
+            />
+          </div>
+        )}
 
-      {/* Activity Selection */}
-      {selectedDatabase && (
-        <div className="bg-card p-4 rounded-lg border space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="activity-select">Select Activity</Label>
+        {/* Activity Selection */}
+        {selectedDatabase && (
+          <div className="bg-card p-4 rounded-lg border">
+            <Label htmlFor="activity-select" className="text-sm font-medium mb-2 block">
+              Select Activity
+            </Label>
             <Popover open={open} onOpenChange={setOpen}>
               <PopoverTrigger asChild>
                 <Button
@@ -391,28 +492,14 @@ export function ActivityGraph() {
               </PopoverContent>
             </Popover>
           </div>
+        )}
 
-          {selectedActivity && (
-            <div className="p-3 bg-blue-50 dark:bg-blue-950 rounded border border-blue-200 dark:border-blue-800">
-              <div className="text-sm font-medium text-blue-900 dark:text-blue-100">
-                Selected Activity:
-              </div>
-              <div className="font-semibold text-blue-900 dark:text-blue-100">
-                {selectedActivity.name}
-              </div>
-              <div className="text-sm text-blue-700 dark:text-blue-300">
-                {selectedActivity.location} • {selectedActivity.unit}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Depth Controls */}
-      {selectedActivity && (
-        <div className="bg-card p-4 rounded-lg border">
-          <div className="space-y-2">
-            <Label htmlFor="input-depth">Input Depth (Upstream)</Label>
+        {/* Depth Controls */}
+        {selectedActivity && (
+          <div className="bg-card p-4 rounded-lg border">
+            <Label htmlFor="input-depth" className="text-sm font-medium mb-2 block">
+              Input Depth (Upstream)
+            </Label>
             <Select
               value={inputDepth.toString()}
               onValueChange={(val) => setInputDepth(parseInt(val))}
@@ -428,30 +515,36 @@ export function ActivityGraph() {
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">
-              How many levels of inputs (upstream dependencies) to show
+            <p className="text-xs text-muted-foreground mt-1">
+              Levels of upstream dependencies
             </p>
           </div>
+        )}
+      </div>
 
-          {loadingGraph && (
-            <div className="flex items-center justify-center p-4 text-muted-foreground mt-4">
-              <Loader2 className="h-4 w-4 animate-spin mr-2" />
-              Building Graph...
-            </div>
-          )}
+      {/* Loading indicator */}
+      {loadingGraph && (
+        <div className="flex items-center justify-center p-4 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
+          <Loader2 className="h-4 w-4 animate-spin mr-2 text-blue-700 dark:text-blue-300" />
+          <span className="text-blue-700 dark:text-blue-300">Building Graph...</span>
         </div>
       )}
 
       {/* React Flow Graph */}
       {selectedActivity && nodes.length > 0 && (
-        <div className="h-[700px] border rounded-lg bg-background" data-testid="activity-graph">
+        <div className="h-[700px] border rounded-lg bg-background relative" data-testid="activity-graph">
           <ReactFlow
             nodes={nodes}
             edges={edges}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
+            nodeTypes={nodeTypes}
             fitView
             attributionPosition="bottom-left"
+            panOnScroll={true}
+            panOnScrollMode={PanOnScrollMode.Free}
+            zoomOnScroll={false}
+            zoomOnPinch={true}
           >
             <Background variant={BackgroundVariant.Dots} gap={12} size={1} />
             <Controls />
@@ -469,10 +562,83 @@ export function ActivityGraph() {
                 <div><strong>Input Depth:</strong> {inputDepth}</div>
               </div>
               <div className="pt-2 border-t text-xs text-muted-foreground">
-                <div>← Inputs (Upstream Dependencies)</div>
+                <div>Inputs (Upstream) →</div>
+                <div className="text-xs text-muted-foreground mt-1">
+                  Scroll to pan • Pinch to zoom
+                </div>
               </div>
             </Panel>
           </ReactFlow>
+
+          {/* Node Context Panel */}
+          {selectedNode && (
+            <div className="absolute right-4 top-4 bottom-4 w-80 bg-card border rounded-lg shadow-lg p-4 overflow-y-auto z-10">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-semibold text-sm">Activity Details</h3>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 w-6 p-0"
+                  onClick={() => setSelectedNode(null)}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+
+              <div className="space-y-4 text-sm">
+                {/* Activity Name */}
+                <div>
+                  <div className="text-xs font-medium text-muted-foreground mb-1">Name</div>
+                  <div className="font-medium">{selectedNode.data.name}</div>
+                </div>
+
+                {/* Location */}
+                <div>
+                  <div className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1">
+                    <MapPin className="h-3 w-3" />
+                    Location
+                  </div>
+                  <div>{selectedNode.data.location}</div>
+                </div>
+
+                {/* Database */}
+                <div>
+                  <div className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1">
+                    <DatabaseIcon className="h-3 w-3" />
+                    Database
+                  </div>
+                  <div className="font-mono text-xs">{selectedNode.data.database}</div>
+                </div>
+
+                {/* Unit */}
+                <div>
+                  <div className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1">
+                    <Package className="h-3 w-3" />
+                    Unit
+                  </div>
+                  <div>{selectedNode.data.unit}</div>
+                </div>
+
+                {/* Code */}
+                <div>
+                  <div className="text-xs font-medium text-muted-foreground mb-1">Code</div>
+                  <code className="text-xs font-mono bg-muted px-2 py-1 rounded block break-all">
+                    {selectedNode.data.code}
+                  </code>
+                </div>
+
+                {/* Node Type */}
+                {!selectedNode.data.isCenter && (
+                  <div>
+                    <div className="text-xs font-medium text-muted-foreground mb-1">Type</div>
+                    <div>
+                      {selectedNode.data.direction === 'input' ? 'Input →' : '← Output'} • Level {selectedNode.data.depth}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
