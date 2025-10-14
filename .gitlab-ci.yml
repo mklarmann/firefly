@@ -407,7 +407,7 @@ release:macos:
     - node --version
     - npm --version
 
-    # Install Python and uv (required for bundled backend)
+    # Install Python and uv (required for building backend with PyInstaller)
     - echo "Installing Python and uv..."
     - brew install python@3.13
     - curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -415,12 +415,15 @@ release:macos:
     - uv --version
     - python3 --version
   script:
+    # Step 1: Build backend sidecar with PyInstaller
+    - echo "Building backend sidecar for macOS..."
+    - cd backend
+    - bash build_sidecar.sh
+    - cd ..
+
+    # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
     - cd frontend
-
-    # Install dependencies
     - npm ci
-
-    # Build Tauri app (which will bundle the backend)
     - npm run tauri build
 
     # List built artifacts
@@ -462,7 +465,7 @@ release:windows:
     # Install Visual Studio Build Tools if not present
     - choco install visualstudio2022buildtools --package-parameters "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --passive" -y || echo "VS Build Tools already installed"
 
-    # Install Python and uv (required for bundled backend)
+    # Install Python and uv (required for building backend with PyInstaller)
     - echo "Installing Python and uv..."
     - choco install python --version=3.13.0 -y
     - refreshenv
@@ -472,12 +475,15 @@ release:windows:
     - $env:PATH += ";$env:USERPROFILE\.local\bin"
     - uv --version
   script:
+    # Step 1: Build backend sidecar with PyInstaller
+    - echo "Building backend sidecar for Windows..."
+    - cd backend
+    - bash build_sidecar.sh
+    - cd ..
+
+    # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
     - cd frontend
-
-    # Install dependencies
     - npm ci
-
-    # Build Tauri app (which will bundle the backend)
     - npm run tauri build
 
     # List built artifacts
@@ -517,7 +523,7 @@ release:linux:
     - node --version
     - npm --version
 
-    # Install Python and uv (required for bundled backend)
+    # Install Python and uv (required for building backend with PyInstaller)
     - echo "Installing Python and uv..."
     - apt-get install -y python3.13 python3-pip || apt-get install -y python3 python3-pip
     - python3 --version
@@ -525,12 +531,15 @@ release:linux:
     - export PATH="$HOME/.local/bin:$PATH"
     - uv --version
   script:
+    # Step 1: Build backend sidecar with PyInstaller
+    - echo "Building backend sidecar for Linux..."
+    - cd backend
+    - bash build_sidecar.sh
+    - cd ..
+
+    # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
     - cd frontend
-
-    # Install dependencies
     - npm ci
-
-    # Build Tauri app (which will bundle the backend)
     - npm run tauri build
 
     # List built artifacts
