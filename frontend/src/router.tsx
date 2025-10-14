@@ -9,6 +9,7 @@ import { MainLayout } from '@/components/MainLayout'
 import { BrowserV1 } from '@/routes/browser/v1/BrowserV1'
 import { BrowserV2 } from '@/routes/browser/v2/BrowserV2'
 import { BrowserV3 } from '@/routes/browser/v3/BrowserV3'
+import { BrowserFWeSimple } from '@/routes/browser/fwe-simple/BrowserFWeSimple'
 import { ActivityGraph } from '@/routes/graph/ActivityGraph'
 
 // Placeholder for unimplemented routes
@@ -43,6 +44,10 @@ export const router = createBrowserRouter([
       {
         path: 'browser/v3',
         element: <BrowserV3 />,
+      },
+      {
+        path: 'browser/fwe-simple',
+        element: <BrowserFWeSimple />,
       },
       {
         path: 'graph',
