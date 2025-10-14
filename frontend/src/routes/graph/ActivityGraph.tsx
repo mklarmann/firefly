@@ -5,7 +5,7 @@
  * with configurable depth for upstream and downstream traversal
  */
 
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import {
   ReactFlow,
   Controls,
