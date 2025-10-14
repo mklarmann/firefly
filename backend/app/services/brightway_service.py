@@ -147,9 +147,7 @@ class BrightwayService:
     def get_activity_detail(self, database: str, code: str) -> Dict:
         """Get detailed activity information."""
         try:
-            logger.info(f"Getting activity detail for {database}::{code}")
             activity = bd.get_activity((database, code))
-            logger.info(f"Found activity: {activity.get('name', 'Unknown')}")
 
             # Group exchanges by type
             exchanges_by_type = {
@@ -158,9 +156,7 @@ class BrightwayService:
                 "biosphere": []
             }
 
-            exchange_count = 0
             for exc in activity.exchanges():
-                exchange_count += 1
                 exc_type = exc.get("type", "technosphere")
                 if exc_type not in exchanges_by_type:
                     exc_type = "technosphere"
@@ -177,10 +173,6 @@ class BrightwayService:
                 }
 
                 exchanges_by_type[exc_type].append(exchange_data)
-                logger.debug(f"Exchange {exchange_count}: type={exc_type}, amount={exchange_data['amount']}, input_key={exchange_data['input_key']}")
-
-            logger.info(f"Total exchanges found: {exchange_count}")
-            logger.info(f"Exchange breakdown: production={len(exchanges_by_type['production'])}, technosphere={len(exchanges_by_type['technosphere'])}, biosphere={len(exchanges_by_type['biosphere'])}")
 
             return {
                 "key": activity.key,
@@ -200,177 +192,234 @@ class BrightwayService:
             logger.error(f"Error getting activity detail for ({database}, {code}): {e}")
             raise
 
-    def add_exchange(
-        self,
-        database: str,
-        code: str,
-        input_database: str,
-        input_code: str,
-        amount: float,
-        exchange_type: str,
-        unit: Optional[str] = None,
-        formula: Optional[str] = None,
-        uncertainty_type: int = 0
-    ) -> Dict:
-        """Add a new exchange to an activity."""
+    def create_database(self, database_name: str) -> Dict:
+        """Create a new empty database."""
         try:
-            activity = bd.get_activity((database, code))
-            input_activity = bd.get_activity((input_database, input_code))
+            if database_name in bd.databases:
+                raise ValueError(f"Database '{database_name}' already exists")
 
-            # Create exchange data
-            exchange_data = {
-                "input": input_activity.key,
-                "amount": amount,
-                "type": exchange_type,
-                "uncertainty type": uncertainty_type
+            # Create new database
+            db = bd.Database(database_name)
+            db.register()
+
+            logger.info(f"Created new database: {database_name}")
+            return {
+                "success": True,
+                "database": database_name,
+                "message": f"Database '{database_name}' created successfully"
             }
-
-            if unit:
-                exchange_data["unit"] = unit
-            else:
-                exchange_data["unit"] = input_activity.get("unit", "")
-
-            if formula:
-                exchange_data["formula"] = formula
-
-            # Create the exchange
-            activity.new_exchange(**exchange_data).save()
-            activity.save()
-
-            logger.info(f"Added exchange to activity ({database}, {code}): {input_activity.key}")
-
-            # Return updated activity detail
-            return self.get_activity_detail(database, code)
-
         except Exception as e:
-            logger.error(f"Error adding exchange to ({database}, {code}): {e}")
+            logger.error(f"Failed to create database {database_name}: {e}")
             raise
 
-    def delete_exchange(
+    def copy_activity(
         self,
-        database: str,
-        code: str,
-        input_database: str,
-        input_code: str
+        source_database: str,
+        source_code: str,
+        target_database: str,
+        new_code: Optional[str] = None,
+        new_name: Optional[str] = None
     ) -> Dict:
-        """Delete an exchange from an activity."""
+        """Copy an activity from one database to another."""
         try:
-            activity = bd.get_activity((database, code))
-            target_key = (input_database, input_code)
+            # Get source activity
+            source_activity = bd.get_activity((source_database, source_code))
 
-            # Find and delete the exchange
-            deleted = False
-            for exc in activity.exchanges():
-                if exc.input.key == target_key:
-                    exc.delete()
-                    deleted = True
-                    break
+            # Ensure target database exists
+            if target_database not in bd.databases:
+                raise ValueError(f"Target database '{target_database}' does not exist")
 
-            if not deleted:
-                raise ValueError(f"Exchange with input {target_key} not found")
+            target_db = bd.Database(target_database)
 
-            activity.save()
+            # Generate new code if not provided
+            if new_code is None:
+                new_code = source_code
 
-            # Count remaining exchanges
-            exchanges_remaining = len(list(activity.exchanges()))
+            # Check if activity with this code already exists in target
+            if (target_database, new_code) in bd.mapping:
+                raise ValueError(f"Activity with code '{new_code}' already exists in '{target_database}'")
 
-            logger.info(f"Deleted exchange from activity ({database}, {code}): {target_key}")
+            # Create new activity data
+            activity_data = dict(source_activity.as_dict())
+            activity_data['code'] = new_code
+            activity_data['database'] = target_database
+
+            if new_name:
+                activity_data['name'] = new_name
+
+            # Copy exchanges
+            exchanges = []
+            for exc in source_activity.exchanges():
+                exc_data = {
+                    'amount': exc.get('amount', 0),
+                    'type': exc.get('type', 'technosphere'),
+                    'input': exc.input.key if exc.input else None,
+                    'unit': exc.get('unit', ''),
+                }
+
+                # Copy other relevant fields
+                for field in ['uncertainty type', 'loc', 'scale', 'shape', 'minimum', 'maximum', 'formula']:
+                    if field in exc:
+                        exc_data[field] = exc[field]
+
+                exchanges.append(exc_data)
+
+            # Write the activity
+            target_db.write({
+                (target_database, new_code): activity_data
+            })
+
+            # Add exchanges
+            new_activity = bd.get_activity((target_database, new_code))
+            for exc_data in exchanges:
+                new_activity.new_exchange(**exc_data).save()
+
+            new_activity.save()
+
+            logger.info(f"Copied activity from ({source_database}, {source_code}) to ({target_database}, {new_code})")
 
             return {
                 "success": True,
-                "message": f"Exchange deleted successfully",
-                "exchanges_remaining": exchanges_remaining
+                "source": {"database": source_database, "code": source_code},
+                "target": {"database": target_database, "code": new_code},
+                "message": "Activity copied successfully"
             }
-
         except Exception as e:
-            logger.error(f"Error deleting exchange from ({database}, {code}): {e}")
+            logger.error(f"Failed to copy activity: {e}")
             raise
 
-    def update_exchange(
+    def create_activity(
         self,
-        database: str,
+        database_name: str,
         code: str,
-        input_database: str,
-        input_code: str,
-        amount: Optional[float] = None,
-        formula: Optional[str] = None,
-        uncertainty_type: Optional[int] = None
+        name: str,
+        unit: str = "kilogram",
+        location: str = "GLO",
+        comment: str = ""
     ) -> Dict:
-        """Update an existing exchange."""
+        """Create a new empty activity in a database."""
         try:
-            activity = bd.get_activity((database, code))
-            target_key = (input_database, input_code)
+            if database_name not in bd.databases:
+                raise ValueError(f"Database '{database_name}' does not exist")
 
-            # Find and update the exchange
-            updated = False
-            for exc in activity.exchanges():
-                if exc.input.key == target_key:
-                    if amount is not None:
-                        exc["amount"] = amount
-                    if formula is not None:
-                        exc["formula"] = formula
-                    if uncertainty_type is not None:
-                        exc["uncertainty type"] = uncertainty_type
-                    exc.save()
-                    updated = True
-                    break
+            # Check if activity already exists
+            if (database_name, code) in bd.mapping:
+                raise ValueError(f"Activity with code '{code}' already exists in '{database_name}'")
 
-            if not updated:
-                raise ValueError(f"Exchange with input {target_key} not found")
+            db = bd.Database(database_name)
+
+            # Create the activity using new_activity() method
+            # This properly adds a new activity without overwriting existing ones
+            activity = db.new_activity(
+                code=code,
+                name=name,
+                unit=unit,
+                location=location
+            )
+
+            if comment:
+                activity['comment'] = comment
 
             activity.save()
 
-            logger.info(f"Updated exchange in activity ({database}, {code}): {target_key}")
+            # Add production exchange
+            activity.new_exchange(
+                amount=1.0,
+                type='production',
+                input=activity.key,
+                unit=unit
+            ).save()
 
-            # Return updated activity detail
-            return self.get_activity_detail(database, code)
+            logger.info(f"Created new activity: ({database_name}, {code})")
 
+            return {
+                "success": True,
+                "database": database_name,
+                "code": code,
+                "message": f"Activity '{name}' created successfully"
+            }
         except Exception as e:
-            logger.error(f"Error updating exchange in ({database}, {code}): {e}")
+            logger.error(f"Failed to create activity: {e}")
             raise
 
-    def search_activities_for_exchange(
+    def add_exchange_to_activity(
         self,
-        search_term: str,
-        limit: int = 50
-    ) -> List[Dict]:
-        """Search activities across all databases for adding as exchanges."""
+        target_database: str,
+        target_code: str,
+        input_database: str,
+        input_code: str,
+        amount: float = 1.0,
+        exchange_type: str = "technosphere"
+    ) -> Dict:
+        """Add an exchange (sub-activity) to an existing activity."""
         try:
-            results = []
-            count = 0
+            # Get target activity
+            target_activity = bd.get_activity((target_database, target_code))
 
-            # Search across all databases in current project
-            for db_name in bd.databases:
-                if count >= limit:
+            # Get input activity
+            input_activity = bd.get_activity((input_database, input_code))
+
+            # Add the exchange
+            target_activity.new_exchange(
+                amount=amount,
+                type=exchange_type,
+                input=input_activity.key,
+                unit=input_activity.get('unit', '')
+            ).save()
+
+            target_activity.save()
+
+            logger.info(f"Added exchange from ({input_database}, {input_code}) to ({target_database}, {target_code})")
+
+            return {
+                "success": True,
+                "message": f"Added {input_activity.get('name', input_code)} as sub-activity",
+                "target": {"database": target_database, "code": target_code},
+                "input": {"database": input_database, "code": input_code, "name": input_activity.get('name', '')},
+                "amount": amount
+            }
+        except Exception as e:
+            logger.error(f"Failed to add exchange: {e}")
+            raise
+
+    def update_exchange_amount(
+        self,
+        target_database: str,
+        target_code: str,
+        input_database: str,
+        input_code: str,
+        new_amount: float
+    ) -> Dict:
+        """Update the amount of an existing exchange."""
+        try:
+            # Get target activity
+            target_activity = bd.get_activity((target_database, target_code))
+
+            # Find the exchange to update
+            exchange_found = False
+            for exc in target_activity.exchanges():
+                if exc.input and exc.input.key == (input_database, input_code):
+                    exc['amount'] = new_amount
+                    exc.save()
+                    exchange_found = True
                     break
 
-                try:
-                    db = bd.Database(db_name)
-                    for activity in db:
-                        if count >= limit:
-                            break
+            if not exchange_found:
+                raise ValueError(f"Exchange from ({input_database}, {input_code}) not found in ({target_database}, {target_code})")
 
-                        name = activity.get("name", "").lower()
-                        code = activity.get("code", "").lower()
+            target_activity.save()
 
-                        if search_term.lower() in name or search_term.lower() in code:
-                            results.append({
-                                "key": activity.key,
-                                "name": activity.get("name", ""),
-                                "code": activity.get("code", ""),
-                                "unit": activity.get("unit", ""),
-                                "location": activity.get("location", ""),
-                                "database": db_name
-                            })
-                            count += 1
-                except Exception as db_error:
-                    logger.error(f"Error searching database {db_name}: {db_error}")
-                    continue
+            logger.info(f"Updated exchange amount from ({input_database}, {input_code}) to ({target_database}, {target_code}): {new_amount}")
 
-            return results
-
+            return {
+                "success": True,
+                "message": f"Updated exchange amount to {new_amount}",
+                "target": {"database": target_database, "code": target_code},
+                "input": {"database": input_database, "code": input_code},
+                "amount": new_amount
+            }
         except Exception as e:
-            logger.error(f"Error searching activities: {e}")
+            logger.error(f"Failed to update exchange amount: {e}")
             raise
 
 

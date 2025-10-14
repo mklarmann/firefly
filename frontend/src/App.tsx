@@ -1,46 +1,49 @@
 /**
- * Main Application Entry with React Router
+ * Main Application Entry Point with UI Switcher
  *
- * Organized similar to eaternity-dashboard:
- * - MainLayout wraps all routes with sidebar navigation
- * - Multiple parallel browser versions can coexist
- * - Easy to add new design experiments without conflicts
+ * Allows toggling between:
+ * - Classic UI: Full-featured drag-and-drop interface with pinning
+ * - Modern UI: Router-based with sidebar navigation (Browser v1/v2/v3, Graph, etc.)
  */
 
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { MainLayout } from '@/components/MainLayout'
-import BrowserV1 from '@/routes/browser/v1/BrowserV1'
-import BrowserV2 from '@/routes/browser/v2/BrowserV2'
-import BrowserV3 from '@/routes/browser/v3/BrowserV3'
-import ActivityGraph from '@/routes/graph/ActivityGraph'
-import '@/index.css'
+import { useState, useEffect } from 'react'
+import { RouterProvider } from 'react-router-dom'
+import AppClassic from './AppClassic'
+import { router } from './router'
+import './index.css'
 
 function App() {
+  // UI mode: 'classic' or 'modern'
+  const [uiMode, setUiMode] = useState<'classic' | 'modern'>(() => {
+    // Load from localStorage if available
+    const saved = localStorage.getItem('ui-mode')
+    return (saved === 'classic' || saved === 'modern') ? saved : 'modern'
+  })
+
+  // Save UI mode to localStorage when it changes
+  useEffect(() => {
+    localStorage.setItem('ui-mode', uiMode)
+  }, [uiMode])
+
+  const toggleUI = () => {
+    setUiMode(prev => prev === 'classic' ? 'modern' : 'classic')
+  }
+
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<MainLayout />}>
-          {/* Redirect root to Browser V1 */}
-          <Route index element={<Navigate to="/browser/v1" replace />} />
+    <div className="relative">
+      {/* UI Switcher Button - Fixed position at top right */}
+      <button
+        onClick={toggleUI}
+        className="fixed top-4 right-4 z-[100] px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white text-sm font-medium rounded-lg shadow-lg transition-all duration-200 flex items-center gap-2"
+        title={`Switch to ${uiMode === 'classic' ? 'Modern' : 'Classic'} UI`}
+      >
+        <span className="text-lg">{uiMode === 'classic' ? '🎨' : '🎯'}</span>
+        <span>{uiMode === 'classic' ? 'Modern UI' : 'Classic UI'}</span>
+      </button>
 
-          {/* Browser versions */}
-          <Route path="browser/v1" element={<BrowserV1 />} />
-          <Route path="browser/v2" element={<BrowserV2 />} />
-          <Route path="browser/v3" element={<BrowserV3 />} />
-
-          {/* Graph Visualization */}
-          <Route path="graph" element={<ActivityGraph />} />
-
-          {/* Placeholder for future routes */}
-          <Route path="docs" element={<div className="p-6"><h1 className="text-2xl font-bold">Documentation</h1><p className="text-muted-foreground mt-2">Coming soon...</p></div>} />
-          <Route path="calculator/simple" element={<div className="p-6"><h1 className="text-2xl font-bold">Simple Calculator</h1><p className="text-muted-foreground mt-2">Coming soon...</p></div>} />
-          <Route path="calculator/batch" element={<div className="p-6"><h1 className="text-2xl font-bold">Batch Calculator</h1><p className="text-muted-foreground mt-2">Coming soon...</p></div>} />
-
-          {/* 404 fallback */}
-          <Route path="*" element={<div className="p-6"><h1 className="text-2xl font-bold">Page Not Found</h1><p className="text-muted-foreground mt-2">The page you're looking for doesn't exist.</p></div>} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+      {/* Render selected UI */}
+      {uiMode === 'classic' ? <AppClassic /> : <RouterProvider router={router} />}
+    </div>
   )
 }
 

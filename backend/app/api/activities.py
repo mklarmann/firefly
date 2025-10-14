@@ -1,18 +1,41 @@
 """Activity management API endpoints."""
 from fastapi import APIRouter, HTTPException, Query
-from typing import Optional, List
+from typing import Optional
+from pydantic import BaseModel
 
-from app.models.activity import (
-    ActivityList,
-    ActivityDetail,
-    ExchangeCreate,
-    ExchangeUpdate,
-    ExchangeDeleteResponse,
-    Activity
-)
+from app.models.activity import ActivityList, ActivityDetail
 from app.services.brightway_service import brightway_service
 
 router = APIRouter(prefix="/activities", tags=["activities"])
+
+
+class CreateActivityRequest(BaseModel):
+    """Request model for creating a new activity."""
+    database: str
+    code: str
+    name: str
+    unit: str = "kilogram"
+    location: str = "GLO"
+    comment: str = ""
+
+
+class AddExchangeRequest(BaseModel):
+    """Request model for adding an exchange to an activity."""
+    target_database: str
+    target_code: str
+    input_database: str
+    input_code: str
+    amount: float = 1.0
+    exchange_type: str = "technosphere"
+
+
+class UpdateExchangeRequest(BaseModel):
+    """Request model for updating an exchange amount."""
+    target_database: str
+    target_code: str
+    input_database: str
+    input_code: str
+    amount: float
 
 
 @router.get("/database/{database_name}", response_model=ActivityList)
@@ -51,22 +74,43 @@ async def get_activity(database: str, code: str):
         )
 
 
-@router.post("/{database}/{code}/exchanges", response_model=ActivityDetail)
-async def add_exchange(database: str, code: str, exchange: ExchangeCreate):
-    """Add a new exchange to an activity."""
+@router.post("/")
+async def create_activity(request: CreateActivityRequest):
+    """Create a new empty activity in a database."""
     try:
-        result = brightway_service.add_exchange(
-            database=database,
-            code=code,
-            input_database=exchange.input_database,
-            input_code=exchange.input_code,
-            amount=exchange.amount,
-            exchange_type=exchange.type,
-            unit=exchange.unit,
-            formula=exchange.formula,
-            uncertainty_type=exchange.uncertainty_type
+        result = brightway_service.create_activity(
+            database_name=request.database,
+            code=request.code,
+            name=request.name,
+            unit=request.unit,
+            location=request.location,
+            comment=request.comment
         )
         return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to create activity: {str(e)}"
+        )
+
+
+@router.post("/add-exchange")
+async def add_exchange(request: AddExchangeRequest):
+    """Add an exchange (sub-activity) to an existing activity."""
+    try:
+        result = brightway_service.add_exchange_to_activity(
+            target_database=request.target_database,
+            target_code=request.target_code,
+            input_database=request.input_database,
+            input_code=request.input_code,
+            amount=request.amount,
+            exchange_type=request.exchange_type
+        )
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(
             status_code=500,
@@ -74,74 +118,22 @@ async def add_exchange(database: str, code: str, exchange: ExchangeCreate):
         )
 
 
-@router.delete("/{database}/{code}/exchanges/{input_database}/{input_code}",
-               response_model=ExchangeDeleteResponse)
-async def delete_exchange(database: str, code: str, input_database: str, input_code: str):
-    """Delete an exchange from an activity."""
+@router.put("/update-exchange")
+async def update_exchange(request: UpdateExchangeRequest):
+    """Update the amount of an existing exchange."""
     try:
-        result = brightway_service.delete_exchange(
-            database=database,
-            code=code,
-            input_database=input_database,
-            input_code=input_code
+        result = brightway_service.update_exchange_amount(
+            target_database=request.target_database,
+            target_code=request.target_code,
+            input_database=request.input_database,
+            input_code=request.input_code,
+            new_amount=request.amount
         )
         return result
     except ValueError as e:
-        raise HTTPException(
-            status_code=404,
-            detail=str(e)
-        )
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to delete exchange: {str(e)}"
-        )
-
-
-@router.put("/{database}/{code}/exchanges/{input_database}/{input_code}",
-            response_model=ActivityDetail)
-async def update_exchange(
-    database: str,
-    code: str,
-    input_database: str,
-    input_code: str,
-    exchange: ExchangeUpdate
-):
-    """Update an existing exchange."""
-    try:
-        result = brightway_service.update_exchange(
-            database=database,
-            code=code,
-            input_database=input_database,
-            input_code=input_code,
-            amount=exchange.amount,
-            formula=exchange.formula,
-            uncertainty_type=exchange.uncertainty_type
-        )
-        return result
-    except ValueError as e:
-        raise HTTPException(
-            status_code=404,
-            detail=str(e)
-        )
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(
             status_code=500,
             detail=f"Failed to update exchange: {str(e)}"
-        )
-
-
-@router.get("/search", response_model=List[Activity])
-async def search_activities(
-    q: str = Query(..., description="Search term for activity name or code"),
-    limit: int = Query(50, ge=1, le=500, description="Maximum results")
-):
-    """Search activities across all databases for adding as exchanges."""
-    try:
-        results = brightway_service.search_activities_for_exchange(q, limit)
-        return results
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Search failed: {str(e)}"
         )
