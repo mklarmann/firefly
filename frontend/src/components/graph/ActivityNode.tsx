@@ -17,12 +17,13 @@ interface ActivityNodeData {
   isCenter: boolean
   depth: number
   direction: 'input' | 'output' | 'center'
+  productionAmount?: number
   onToggleCollapse?: (nodeId: string) => void
   onNodeClick?: (nodeId: string, data: ActivityNodeData) => void
 }
 
 const ActivityNode = memo(({ data, id }: NodeProps<ActivityNodeData>) => {
-  const { name, isCenter, onNodeClick } = data
+  const { name, isCenter, productionAmount, unit, onNodeClick } = data
 
   const handleClick = () => {
     if (onNodeClick) {
@@ -81,7 +82,7 @@ const ActivityNode = memo(({ data, id }: NodeProps<ActivityNodeData>) => {
           </div>
         )}
 
-        {/* Activity Name Only */}
+        {/* Activity Name */}
         <div
           className="font-medium leading-snug text-center"
           style={{
@@ -92,6 +93,19 @@ const ActivityNode = memo(({ data, id }: NodeProps<ActivityNodeData>) => {
         >
           {name.length > 50 ? `${name.substring(0, 50)}...` : name}
         </div>
+
+        {/* Production Amount */}
+        {productionAmount !== undefined && (
+          <div
+            className="text-center mt-1 font-semibold"
+            style={{
+              fontSize: '10px',
+              color: '#059669',
+            }}
+          >
+            {productionAmount.toFixed(2)} {unit}
+          </div>
+        )}
       </div>
 
       {/* Input Handle (Right side - where edges come IN from upstream) */}

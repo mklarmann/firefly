@@ -64,6 +64,7 @@ interface GraphNode extends Node {
     isCenter: boolean
     depth: number
     direction: 'input' | 'output' | 'center'
+    productionAmount?: number
   }
 }
 
@@ -375,6 +376,7 @@ export function ActivityGraph() {
     const visitedEdges = new Set<string>() // Track edges to prevent duplicates
     const nodePositions = new Map<string, { depth: number; index: number; direction: 'input' | 'output' | 'center' }>()
     const activityInfoMap = new Map<string, Activity>()
+    const productionAmounts = new Map<string, number>() // Track production amounts per node
 
     try {
       // Track nodes at each depth for positioning
@@ -410,6 +412,13 @@ export function ActivityGraph() {
           console.log(`Fetching activity details for: ${activity.database}::${activity.code}`)
           const detail: ActivityDetail = await api.getActivity(activity.database, activity.code)
           console.log(`Activity detail for ${activity.database}::${activity.code}:`, detail)
+
+          // Store production exchange amount (typically there's only one)
+          if (detail.exchanges.production && detail.exchanges.production.length > 0) {
+            const productionExchange = detail.exchanges.production[0]
+            productionAmounts.set(nodeId, productionExchange.amount)
+            console.log(`Production amount for ${nodeId}: ${productionExchange.amount}`)
+          }
 
           // Process technosphere inputs (these are the upstream dependencies)
           if (detail.exchanges.technosphere && currentDepth <= inputDepth) {
@@ -530,6 +539,7 @@ export function ActivityGraph() {
             isCenter: nodeId === centerNodeId,
             depth: position.depth,
             direction: position.direction,
+            productionAmount: productionAmounts.get(nodeId),
           },
         })
       }
