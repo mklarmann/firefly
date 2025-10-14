@@ -26,6 +26,7 @@ interface AuthState {
   setError: (error: string | null) => void
   setLoading: (loading: boolean) => void
   login: (username: string, password: string) => Promise<void>
+  register: (username: string, email: string, password: string) => Promise<void>
   logout: () => void
   clearError: () => void
 }
@@ -89,6 +90,47 @@ export const useAuthStore = create<AuthState>()(
         } catch (error) {
           set({
             error: error instanceof Error ? error.message : 'Login failed',
+            isLoading: false,
+          })
+          throw error
+        }
+      },
+
+      // Register
+      register: async (username: string, email: string, password: string) => {
+        set({ isLoading: true, error: null })
+
+        try {
+          const response = await fetch('http://localhost:8000/api/v1/auth/register', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ username, email, password }),
+          })
+
+          if (!response.ok) {
+            const error = await response.json()
+            throw new Error(error.detail || 'Registration failed')
+          }
+
+          const data = await response.json()
+
+          // Store token and user (auto-login after registration)
+          set({
+            token: data.access_token,
+            user: {
+              user_id: data.user_id,
+              username: data.username,
+              email: email,
+            },
+            isAuthenticated: true,
+            isLoading: false,
+            error: null,
+          })
+        } catch (error) {
+          set({
+            error: error instanceof Error ? error.message : 'Registration failed',
             isLoading: false,
           })
           throw error
