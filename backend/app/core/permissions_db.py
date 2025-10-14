@@ -88,12 +88,46 @@ class PermissionsDB:
                 )
             """)
 
+            # Worker sessions table (replaces Redis worker metadata)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS worker_sessions (
+                    project_name TEXT PRIMARY KEY,
+                    pid INTEGER NOT NULL,
+                    created_at REAL NOT NULL,
+                    last_access REAL NOT NULL
+                )
+            """)
+
+            # User sessions table (replaces Redis user:current_project)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS user_sessions (
+                    user_id INTEGER PRIMARY KEY,
+                    current_project TEXT,
+                    last_access REAL NOT NULL,
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                )
+            """)
+
+            # Active users per project table (replaces Redis project:active_users set)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS project_active_users (
+                    project_name TEXT NOT NULL,
+                    user_id INTEGER NOT NULL,
+                    connected_at REAL NOT NULL,
+                    PRIMARY KEY (project_name, user_id),
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                )
+            """)
+
             # Create indexes
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_project_permissions_user ON project_permissions(user_id)")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_project_permissions_project ON project_permissions(project_name)")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_audit_log_user ON audit_log(user_id)")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_audit_log_project ON audit_log(project_name)")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_audit_log_timestamp ON audit_log(timestamp)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_worker_sessions_last_access ON worker_sessions(last_access)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_user_sessions_last_access ON user_sessions(last_access)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_project_active_users_project ON project_active_users(project_name)")
 
             logger.info(f"Permissions database initialized at {self.db_path}")
 
@@ -334,3 +368,196 @@ class PermissionsDB:
 
             cursor.execute(query, params)
             return [dict(row) for row in cursor.fetchall()]
+
+    # ============================================================================
+    # Session Management (replaces Redis)
+    # ============================================================================
+
+    def create_worker_session(self, project_name: str, pid: int, timestamp: float):
+        """Create or update worker session metadata.
+
+        Args:
+            project_name: Project name
+            pid: Process ID
+            timestamp: Current timestamp
+        """
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO worker_sessions (project_name, pid, created_at, last_access)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(project_name) DO UPDATE SET
+                    pid = excluded.pid,
+                    last_access = excluded.last_access
+            """, (project_name, pid, timestamp, timestamp))
+            logger.debug(f"Created/updated worker session for project {project_name} (PID: {pid})")
+
+    def update_worker_last_access(self, project_name: str, timestamp: float):
+        """Update worker's last access time.
+
+        Args:
+            project_name: Project name
+            timestamp: Current timestamp
+        """
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "UPDATE worker_sessions SET last_access = ? WHERE project_name = ?",
+                (timestamp, project_name)
+            )
+
+    def get_worker_session(self, project_name: str) -> Optional[Dict]:
+        """Get worker session metadata.
+
+        Args:
+            project_name: Project name
+
+        Returns:
+            Dict with pid, created_at, last_access or None
+        """
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT * FROM worker_sessions WHERE project_name = ?",
+                (project_name,)
+            )
+            row = cursor.fetchone()
+            return dict(row) if row else None
+
+    def get_idle_workers(self, idle_timeout: float, current_time: float) -> List[str]:
+        """Get list of idle worker project names.
+
+        Args:
+            idle_timeout: Timeout in seconds
+            current_time: Current timestamp
+
+        Returns:
+            List of project names with idle workers
+        """
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cutoff_time = current_time - idle_timeout
+            cursor.execute(
+                "SELECT project_name FROM worker_sessions WHERE last_access < ?",
+                (cutoff_time,)
+            )
+            return [row['project_name'] for row in cursor.fetchall()]
+
+    def delete_worker_session(self, project_name: str):
+        """Delete worker session.
+
+        Args:
+            project_name: Project name
+        """
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "DELETE FROM worker_sessions WHERE project_name = ?",
+                (project_name,)
+            )
+            logger.debug(f"Deleted worker session for project {project_name}")
+
+    def set_user_current_project(self, user_id: int, project_name: str, timestamp: float):
+        """Set user's current project.
+
+        Args:
+            user_id: User ID
+            project_name: Project name
+            timestamp: Current timestamp
+        """
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO user_sessions (user_id, current_project, last_access)
+                VALUES (?, ?, ?)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    current_project = excluded.current_project,
+                    last_access = excluded.last_access
+            """, (user_id, project_name, timestamp))
+            logger.debug(f"Set current project for user {user_id}: {project_name}")
+
+    def get_user_current_project(self, user_id: int) -> Optional[str]:
+        """Get user's current project.
+
+        Args:
+            user_id: User ID
+
+        Returns:
+            Project name or None
+        """
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT current_project FROM user_sessions WHERE user_id = ?",
+                (user_id,)
+            )
+            row = cursor.fetchone()
+            return row['current_project'] if row else None
+
+    def cleanup_expired_user_sessions(self, expiry_seconds: float, current_time: float):
+        """Clean up expired user sessions (implements TTL).
+
+        Args:
+            expiry_seconds: Session expiry time in seconds
+            current_time: Current timestamp
+        """
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cutoff_time = current_time - expiry_seconds
+            cursor.execute(
+                "DELETE FROM user_sessions WHERE last_access < ?",
+                (cutoff_time,)
+            )
+            deleted_count = cursor.rowcount
+            if deleted_count > 0:
+                logger.info(f"Cleaned up {deleted_count} expired user sessions")
+
+    def add_active_user(self, project_name: str, user_id: int, timestamp: float):
+        """Add user to active users for a project.
+
+        Args:
+            project_name: Project name
+            user_id: User ID
+            timestamp: Current timestamp
+        """
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO project_active_users (project_name, user_id, connected_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(project_name, user_id) DO UPDATE SET
+                    connected_at = excluded.connected_at
+            """, (project_name, user_id, timestamp))
+            logger.debug(f"Added active user {user_id} to project {project_name}")
+
+    def remove_active_user(self, project_name: str, user_id: int):
+        """Remove user from active users for a project.
+
+        Args:
+            project_name: Project name
+            user_id: User ID
+        """
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "DELETE FROM project_active_users WHERE project_name = ? AND user_id = ?",
+                (project_name, user_id)
+            )
+            logger.debug(f"Removed active user {user_id} from project {project_name}")
+
+    def get_active_users(self, project_name: str) -> List[int]:
+        """Get list of active user IDs for a project.
+
+        Args:
+            project_name: Project name
+
+        Returns:
+            List of user IDs
+        """
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT user_id FROM project_active_users WHERE project_name = ?",
+                (project_name,)
+            )
+            return [row['user_id'] for row in cursor.fetchall()]
