@@ -422,6 +422,68 @@ class BrightwayService:
             logger.error(f"Failed to update exchange amount: {e}")
             raise
 
+    def get_consumers(
+        self,
+        database: str,
+        code: str,
+        limit: int = 50
+    ) -> List[Dict]:
+        """
+        Find activities that consume this activity (downstream consumers).
+
+        Searches for activities that have technosphere exchanges where the input
+        is the specified activity.
+        """
+        try:
+            target_key = (database, code)
+            consumers = []
+            count = 0
+
+            logger.info(f"Searching for consumers of {database}::{code}")
+
+            # Search across all databases in current project
+            for db_name in bd.databases:
+                if count >= limit:
+                    break
+
+                try:
+                    db = bd.Database(db_name)
+                    for activity in db:
+                        if count >= limit:
+                            break
+
+                        # Check if this activity has the target as an input
+                        for exc in activity.exchanges():
+                            if exc.input and exc.input.key == target_key:
+                                # Found a consumer!
+                                exc_type = exc.get("type", "technosphere")
+
+                                # Only include technosphere exchanges (actual consumption)
+                                if exc_type == "technosphere":
+                                    consumers.append({
+                                        "key": activity.key,
+                                        "name": activity.get("name", ""),
+                                        "code": activity.get("code", ""),
+                                        "unit": activity.get("unit", ""),
+                                        "location": activity.get("location", ""),
+                                        "database": db_name,
+                                        "exchange_amount": float(exc.get("amount", 0)),
+                                        "exchange_unit": exc.get("unit", "")
+                                    })
+                                    count += 1
+                                    break  # Only count each activity once
+
+                except Exception as db_error:
+                    logger.error(f"Error searching database {db_name} for consumers: {db_error}")
+                    continue
+
+            logger.info(f"Found {len(consumers)} consumers for {database}::{code}")
+            return consumers
+
+        except Exception as e:
+            logger.error(f"Error finding consumers for ({database}, {code}): {e}")
+            raise
+
 
 # Global service instance for single-user mode
 brightway_service = BrightwayService()

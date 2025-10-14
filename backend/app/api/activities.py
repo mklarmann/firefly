@@ -1,9 +1,9 @@
 """Activity management API endpoints."""
 from fastapi import APIRouter, HTTPException, Query
-from typing import Optional
+from typing import Optional, List
 from pydantic import BaseModel
 
-from app.models.activity import ActivityList, ActivityDetail
+from app.models.activity import ActivityList, ActivityDetail, Activity
 from app.services.brightway_service import brightway_service
 
 router = APIRouter(prefix="/activities", tags=["activities"])
@@ -136,4 +136,44 @@ async def update_exchange(request: UpdateExchangeRequest):
         raise HTTPException(
             status_code=500,
             detail=f"Failed to update exchange: {str(e)}"
+        )
+
+
+# Note: search_activities endpoint commented out - service method not yet implemented
+# @router.get("/search", response_model=List[Activity])
+# async def search_activities(
+#     q: str = Query(..., description="Search term for activity name or code"),
+#     limit: int = Query(50, ge=1, le=500, description="Maximum results")
+# ):
+#     """Search activities across all databases for adding as exchanges."""
+#     try:
+#         results = brightway_service.search_activities_for_exchange(q, limit)
+#         return results
+#     except Exception as e:
+#         raise HTTPException(
+#             status_code=500,
+#             detail=f"Search failed: {str(e)}"
+#         )
+
+
+@router.get("/{database}/{code}/consumers", response_model=List[Activity])
+async def get_consumers(
+    database: str,
+    code: str,
+    limit: int = Query(50, ge=1, le=500, description="Maximum consumers to return")
+):
+    """
+    Get activities that consume this activity (downstream consumers).
+
+    Finds activities that have technosphere exchanges where the input
+    is the specified activity. This is used for building output/downstream
+    sections of supply chain graphs.
+    """
+    try:
+        consumers = brightway_service.get_consumers(database, code, limit)
+        return consumers
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to find consumers: {str(e)}"
         )
