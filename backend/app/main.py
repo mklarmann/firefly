@@ -4,7 +4,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
-from app.api import projects, databases, activities, calculations
+from app.core.process_manager import get_process_manager
+from app.core.init_permissions import initialize_permissions_db
+from app.api import projects, databases, activities, calculations, auth
 from app.services.brightway_service import brightway_service
 
 # Configure logging
@@ -35,6 +37,7 @@ app.add_middleware(
 
 
 # Include API routers
+app.include_router(auth.router, prefix=settings.API_V1_STR, tags=["Authentication"])
 app.include_router(projects.router, prefix=settings.API_V1_STR)
 app.include_router(databases.router, prefix=settings.API_V1_STR)
 app.include_router(activities.router, prefix=settings.API_V1_STR)
@@ -45,19 +48,50 @@ app.include_router(calculations.router, prefix=settings.API_V1_STR)
 async def startup_event():
     """Run on application startup."""
     logger.info(f"Starting {settings.PROJECT_NAME} v{settings.VERSION}")
-    logger.info(f"Brightway directory: {settings.BRIGHTWAY_DIR}")
+    logger.info(f"Brightway directory: {settings.BRIGHTWAY2_DIR}")
+    logger.info(f"Multi-user mode: {'enabled' if settings.MULTI_USER else 'disabled'}")
 
-    # Initialize brightway service
-    try:
-        brightway_service.initialize()
-    except Exception as e:
-        logger.error(f"Failed to initialize brightway: {e}")
+    if settings.MULTI_USER:
+        # Initialize permissions database (create admin user if needed)
+        try:
+            initialize_permissions_db(
+                brightway_dir=settings.BRIGHTWAY2_DIR,
+                admin_username=settings.ADMIN_USERNAME,
+                admin_password=settings.ADMIN_PASSWORD
+            )
+            logger.info("Permissions database initialized successfully")
+        except Exception as e:
+            logger.error(f"Failed to initialize permissions database: {e}")
+            # Don't fail startup, just log the error
+
+        # Initialize process manager for multi-user mode
+        try:
+            process_manager = get_process_manager()
+            await process_manager.start()
+            logger.info("Process manager started successfully")
+        except Exception as e:
+            logger.error(f"Failed to start process manager: {e}")
+    else:
+        # Initialize single-user brightway service
+        try:
+            brightway_service.initialize()
+        except Exception as e:
+            logger.error(f"Failed to initialize brightway: {e}")
 
 
 @app.on_event("shutdown")
 async def shutdown_event():
     """Run on application shutdown."""
     logger.info("Shutting down application")
+
+    if settings.MULTI_USER:
+        # Stop process manager
+        try:
+            process_manager = get_process_manager()
+            await process_manager.stop()
+            logger.info("Process manager stopped successfully")
+        except Exception as e:
+            logger.error(f"Failed to stop process manager: {e}")
 
 
 @app.get("/health")

@@ -2,10 +2,10 @@
 
 ## Executive Summary
 
-This document provides a **comprehensive, production-ready plan** for implementing multi-user support in the Web Activity Browser. The architecture uses a **single shared BRIGHTWAY_DIR** with a dedicated SQLite database for user permissions and session management.
+This document provides a **comprehensive, production-ready plan** for implementing multi-user support in the Web Activity Browser. The architecture uses a **single shared BRIGHTWAY2_DIR** with a dedicated SQLite database for user permissions and session management.
 
 **Key Design Decisions:**
-- ✅ **Single BRIGHTWAY_DIR** - All users share one Brightway data directory
+- ✅ **Single BRIGHTWAY2_DIR** - All users share one Brightway data directory
 - ✅ **SQLite permissions database** - Stores users and their project permissions (read/write/owner)
 - ✅ **Process-per-project** - One worker process per Brightway project (not per user)
 - ✅ **Permission-based access control** - Users can only access projects they have permissions for
@@ -44,7 +44,7 @@ This document provides a **comprehensive, production-ready plan** for implementi
 │ Worker:        │    │ Worker:        │    │ Worker:        │
 │ project_eco39  │    │ project_test   │    │ project_custom │
 │                │    │                │    │                │
-│ BRIGHTWAY_DIR  │    │ BRIGHTWAY_DIR  │    │ BRIGHTWAY_DIR  │
+│ BRIGHTWAY2_DIR  │    │ BRIGHTWAY2_DIR  │    │ BRIGHTWAY2_DIR  │
 │ (shared)       │    │ (shared)       │    │ (shared)       │
 │                │    │                │    │                │
 │ Users: A, C    │    │ Users: B       │    │ Users: D, E    │
@@ -53,8 +53,8 @@ This document provides a **comprehensive, production-ready plan** for implementi
 
 ### Core Concepts
 
-1. **Single BRIGHTWAY_DIR**: All Brightway projects live in one shared directory
-2. **SQLite Permissions DB**: Separate database at `{BRIGHTWAY_DIR}/permissions.db`
+1. **Single BRIGHTWAY2_DIR**: All Brightway projects live in one shared directory
+2. **SQLite Permissions DB**: Separate database at `{BRIGHTWAY2_DIR}/permissions.db`
 3. **Process-Per-Project**: Each Brightway project has one dedicated worker process
 4. **User Permissions**: Each user has read/write/owner permissions per project
 5. **Session Management**: Redis tracks which user is in which project
@@ -66,7 +66,7 @@ This document provides a **comprehensive, production-ready plan** for implementi
 
 ### SQLite Permissions Database
 
-**Location**: `{BRIGHTWAY_DIR}/permissions.db`
+**Location**: `{BRIGHTWAY2_DIR}/permissions.db`
 
 **Schema**:
 
@@ -158,7 +158,7 @@ class PermissionsDB:
         """Initialize permissions database.
 
         Args:
-            brightway_dir: Path to BRIGHTWAY_DIR (shared across all users)
+            brightway_dir: Path to BRIGHTWAY2_DIR (shared across all users)
         """
         self.db_path = os.path.join(brightway_dir, "permissions.db")
         self._init_database()
@@ -518,7 +518,7 @@ class Settings(BaseSettings):
     ]
 
     # Brightway Settings - SINGLE SHARED DIRECTORY
-    BRIGHTWAY_DIR: str = get_default_brightway_dir()
+    BRIGHTWAY2_DIR: str = get_default_brightway_dir()
 
     # Multi-User Mode
     MULTI_USER: bool = False  # Set to True to enable multi-user mode
@@ -576,7 +576,7 @@ security = HTTPBearer()
 settings = get_settings()
 
 # Initialize permissions database
-permissions_db = PermissionsDB(settings.BRIGHTWAY_DIR)
+permissions_db = PermissionsDB(settings.BRIGHTWAY2_DIR)
 
 
 class LoginRequest(BaseModel):
@@ -1101,7 +1101,7 @@ import logging
 # Set BRIGHTWAY2_DIR before importing brightway
 from app.core.config import get_settings
 settings = get_settings()
-os.environ['BRIGHTWAY2_DIR'] = settings.BRIGHTWAY_DIR
+os.environ['BRIGHTWAY2_DIR'] = settings.BRIGHTWAY2_DIR
 
 import bw2data as bd
 
@@ -1346,7 +1346,7 @@ services:
       - REDIS_URL=redis://redis:6379
       - SECRET_KEY=${JWT_SECRET:-dev-secret-change-in-production}
     volumes:
-      # SINGLE SHARED BRIGHTWAY_DIR
+      # SINGLE SHARED BRIGHTWAY2_DIR
       - brightway_data:/app/.local/share/Brightway3
     depends_on:
       redis:
@@ -1383,7 +1383,7 @@ REDIS_URL=redis://localhost:6379
 SECRET_KEY=your-secret-key-here-use-openssl-rand-hex-64
 
 # Brightway Directory (shared across all users)
-BRIGHTWAY_DIR=/app/.local/share/Brightway3
+BRIGHTWAY2_DIR=/app/.local/share/Brightway3
 
 # Process Management
 WORKER_IDLE_TIMEOUT=3600
@@ -1450,7 +1450,7 @@ async def test_multiple_users_same_project():
 2. **Initialize permissions database**:
    ```bash
    cd backend
-   python -c "from app.core.permissions_db import PermissionsDB; from app.core.config import get_settings; PermissionsDB(get_settings().BRIGHTWAY_DIR)"
+   python -c "from app.core.permissions_db import PermissionsDB; from app.core.config import get_settings; PermissionsDB(get_settings().BRIGHTWAY2_DIR)"
    ```
 
 3. **Create admin user**:
@@ -1494,7 +1494,7 @@ async def test_multiple_users_same_project():
 | 100   | 20       | 20      | ~20 GB        | Shared     |
 
 **Key Points**:
-- All users share the same BRIGHTWAY_DIR (disk space efficiency)
+- All users share the same BRIGHTWAY2_DIR (disk space efficiency)
 - One worker per project (memory efficiency)
 - SQLite permissions DB is lightweight (<10 MB for 1000s of users)
 - Redis memory usage: ~100 MB for session management
@@ -1505,7 +1505,7 @@ async def test_multiple_users_same_project():
 
 This implementation plan provides:
 
-1. ✅ **Single BRIGHTWAY_DIR** - All Brightway data in one shared location
+1. ✅ **Single BRIGHTWAY2_DIR** - All Brightway data in one shared location
 2. ✅ **SQLite permissions database** - User authentication and project permissions
 3. ✅ **Process-per-project** - Efficient resource usage (one worker per project)
 4. ✅ **Permission levels** - Read/Write/Owner access control

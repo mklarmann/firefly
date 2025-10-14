@@ -36,23 +36,27 @@ export function BackendSettings() {
   const [error, setError] = useState<string | null>(null)
 
   // Listen for settings dialog open event from native menu
+  // Only available in Tauri desktop app, not in browser
   useEffect(() => {
-    const unlisten = listen('open-backend-settings', async () => {
-      try {
-        // Load current config when dialog opens
-        const currentConfig = await invoke<BackendConfig>('get_backend_config')
-        setConfig(currentConfig)
-        setRemoteUrl(currentConfig.remote_url || '')
-        setError(null)
-        setOpen(true)
-      } catch (err) {
-        console.error('Failed to load backend config:', err)
-        setError('Failed to load backend configuration')
-      }
-    })
+    // Check if we're running in Tauri
+    if (typeof window !== 'undefined' && '__TAURI__' in window) {
+      const unlisten = listen('open-backend-settings', async () => {
+        try {
+          // Load current config when dialog opens
+          const currentConfig = await invoke<BackendConfig>('get_backend_config')
+          setConfig(currentConfig)
+          setRemoteUrl(currentConfig.remote_url || '')
+          setError(null)
+          setOpen(true)
+        } catch (err) {
+          console.error('Failed to load backend config:', err)
+          setError('Failed to load backend configuration')
+        }
+      })
 
-    return () => {
-      unlisten.then(fn => fn())
+      return () => {
+        unlisten.then(fn => fn())
+      }
     }
   }, [])
 

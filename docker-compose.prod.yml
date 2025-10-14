@@ -14,7 +14,7 @@ services:
       - brightway-data:/root/.local/share/Brightway3
     environment:
       - PYTHONUNBUFFERED=1
-      - BRIGHTWAY_DIR=/root/.local/share/Brightway3
+      - BRIGHTWAY2_DIR=/root/.local/share/Brightway3
       - API_V1_STR=/api/v1
       - BACKEND_CORS_ORIGINS=http://localhost,http://localhost:80,http://frontend
       # Set these via .env file in production

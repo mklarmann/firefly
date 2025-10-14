@@ -7,7 +7,7 @@ import logging
 # This must happen before any brightway imports
 from app.core.config import get_settings
 settings = get_settings()
-os.environ['BRIGHTWAY2_DIR'] = settings.BRIGHTWAY_DIR
+os.environ['BRIGHTWAY2_DIR'] = settings.BRIGHTWAY2_DIR
 
 import bw2data as bd
 

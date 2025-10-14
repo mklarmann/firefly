@@ -42,11 +42,11 @@ function App() {
   }, [fetchProjects])
 
   const loadAllActivities = useCallback(async () => {
-    if (!selectedDatabase) return
+    if (!selectedDatabase || !currentProject) return
 
     setLoadingActivities(true)
     try {
-      const result = await api.getActivities(selectedDatabase, 0, 10000)
+      const result = await api.getActivities(currentProject.name, selectedDatabase, 0, 10000)
       setAllActivities(result.activities)
       setSearch('')
     } catch (err) {
@@ -54,7 +54,7 @@ function App() {
     } finally {
       setLoadingActivities(false)
     }
-  }, [selectedDatabase])
+  }, [selectedDatabase, currentProject])
 
   useEffect(() => {
     if (selectedDatabase) {
@@ -71,9 +71,10 @@ function App() {
   }
 
   const handleActivityClick = async (activity: Activity) => {
+    if (!currentProject) return
     setLoadingDetail(true)
     try {
-      const detail = await api.getActivity(activity.database, activity.code)
+      const detail = await api.getActivity(currentProject.name, activity.database, activity.code)
       setSelectedActivity(detail)
     } catch (err) {
       console.error('Failed to load activity detail:', err)

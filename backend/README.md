@@ -155,7 +155,7 @@ Create a `.env` file in the backend directory:
 
 ```bash
 # Optional - defaults shown
-BRIGHTWAY_DIR=~/.local/share/Brightway3
+BRIGHTWAY2_DIR=~/.local/share/Brightway3
 API_V1_STR=/api/v1
 ```
 
