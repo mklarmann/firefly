@@ -124,7 +124,74 @@ npm run preview                                    # Preview production build
 # Lint
 npm run lint                                       # ESLint
 npm run type-check                                # TypeScript check
+
+# Adding shadcn/ui components
+npx shadcn@latest add component-name              # Add a specific component
+npx shadcn@latest add button dialog table         # Add multiple components
 ```
+
+### shadcn/ui Components
+
+**IMPORTANT: Always use shadcn/ui components for UI elements**
+
+This project uses [shadcn/ui](https://ui.shadcn.com/) as the primary component library. shadcn/ui components are:
+- Built on Radix UI primitives (accessible, composable)
+- Styled with Tailwind CSS
+- Fully customizable (source code is in your project)
+- Type-safe with TypeScript
+
+**Adding Components:**
+
+1. **ALWAYS use the shadcn CLI to add components:**
+   ```bash
+   cd frontend
+   npx shadcn@latest add component-name
+   ```
+
+2. **NEVER fetch components directly from the web or GitHub** - The CLI ensures:
+   - Correct file paths (uses `components.json` configuration)
+   - Proper dependencies are installed
+   - Components match your project's configuration (style, colors, etc.)
+   - TypeScript types are correct
+
+3. **Component Installation Examples:**
+   ```bash
+   # Single component
+   npx shadcn@latest add button
+
+   # Multiple components at once
+   npx shadcn@latest add dropdown-menu command popover
+
+   # List all available components
+   npx shadcn@latest add
+   ```
+
+4. **Path Resolution Fix:**
+   - The `components.json` file uses relative paths (`src/components`) instead of TypeScript aliases (`@/`)
+   - This prevents the CLI from creating a literal `@` directory
+   - Your code still uses `@/` imports (e.g., `import { Button } from '@/components/ui/button'`)
+   - The CLI just needs actual filesystem paths to know where to write files
+
+5. **Available Components:** See https://ui.shadcn.com/docs/components for the full list
+   - Form controls: button, input, select, checkbox, radio, switch, textarea
+   - Layout: card, separator, sheet, dialog, drawer
+   - Navigation: tabs, accordion, dropdown-menu, breadcrumb
+   - Data display: table, badge, avatar, skeleton
+   - Feedback: alert, toast (sonner), progress
+   - Advanced: command (searchable combobox), calendar, date-picker
+
+6. **Customization:**
+   - Components are in `frontend/src/components/ui/`
+   - Modify them directly as needed (they're just React components)
+   - Use Tailwind CSS classes for styling
+   - Extend with additional props or functionality
+
+**When to Use shadcn/ui:**
+- ✅ **Always prefer shadcn/ui** for standard UI elements (buttons, forms, dialogs, etc.)
+- ✅ Use shadcn/ui as the base, then customize if needed
+- ✅ Check https://ui.shadcn.com/docs/components before building custom components
+- ❌ Don't build custom components for things shadcn/ui already provides
+- ❌ Don't copy component code from the web - use the CLI
 
 ### Docker Compose
 
