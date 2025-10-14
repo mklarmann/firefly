@@ -263,14 +263,14 @@ export function ActivityDetailSheet({
                     <FileText className="h-5 w-5 text-primary" />
                     <span>Metadata</span>
                     <Badge variant="outline" className="ml-auto">
-                      {Object.keys(activity.metadata).length} fields
+                      {activity.metadata ? Object.keys(activity.metadata).length : 0} fields
                     </Badge>
                   </CardTitle>
                 </CardHeader>
 
                 {!metadataCollapsed && (
                   <CardContent>
-                    {Object.keys(activity.metadata).length > 0 ? (
+                    {activity.metadata && Object.keys(activity.metadata).length > 0 ? (
                       <div className="space-y-3">
                         {Object.entries(activity.metadata).map(([key, value]) => (
                           <div

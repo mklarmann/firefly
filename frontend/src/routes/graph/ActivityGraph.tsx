@@ -22,7 +22,16 @@ import {
   type Edge,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import * as d3 from 'd3-force'
+import {
+  forceSimulation,
+  forceManyBody,
+  forceCollide,
+  forceX,
+  forceY,
+  forceLink,
+  forceCenter,
+  type ForceLink,
+} from 'd3-force'
 import { useAppStore } from '@/stores/appStore'
 import { api } from '@/services/api'
 import type { Activity, ActivityDetail } from '@/types/api'
@@ -438,18 +447,16 @@ function ActivityGraphInner() {
       console.log('D3 nodes have id property?', d3Nodes[0].hasOwnProperty('id'))
 
       // First phase: Strong separation to eliminate overlaps
-      const initialSimulation = d3
-        .forceSimulation(d3Nodes)
-        .force('charge', d3.forceManyBody().strength(-3000).distanceMax(1000))
+      const initialSimulation = forceSimulation(d3Nodes)
+        .force('charge', forceManyBody().strength(-3000).distanceMax(1000))
         .force(
           'collision',
-          d3
-            .forceCollide()
+          forceCollide()
             .radius((d: any) => d.radius || 150)
             .strength(1)
         )
-        .force('x', d3.forceX(500).strength(0.1))
-        .force('y', d3.forceY(500).strength(0.1))
+        .force('x', forceX(500).strength(0.1))
+        .force('y', forceY(500).strength(0.1))
 
       // Run initial separation phase
       for (let i = 0; i < 100; i++) {
@@ -457,22 +464,19 @@ function ActivityGraphInner() {
       }
 
       // Second phase: Layout with links
-      const mainSimulation = d3
-        .forceSimulation(d3Nodes)
+      const mainSimulation = forceSimulation(d3Nodes)
         .force(
           'link',
-          d3
-            .forceLink()
+          forceLink()
             .id((d: any) => d.id)
             .distance(distance)
             .strength(0.3)
         )
-        .force('charge', d3.forceManyBody().strength(strength).distanceMax(800))
-        .force('center', d3.forceCenter(500, 500))
+        .force('charge', forceManyBody().strength(strength).distanceMax(800))
+        .force('center', forceCenter(500, 500))
         .force(
           'collision',
-          d3
-            .forceCollide()
+          forceCollide()
             .radius((d: any) => {
               // Find the node by index or id
               const nodeIndex = typeof d.index === 'number' ? d.index : d3Nodes.findIndex(n => n.id === d.id)
@@ -480,8 +484,8 @@ function ActivityGraphInner() {
             })
             .strength(1)
         )
-        .force('x', d3.forceX(500).strength(0.05))
-        .force('y', d3.forceY(500).strength(0.05))
+        .force('x', forceX(500).strength(0.05))
+        .force('y', forceY(500).strength(0.05))
 
       // Create links with node references, not just IDs
       // D3 will replace string IDs with actual node references
@@ -504,7 +508,7 @@ function ActivityGraphInner() {
       console.log('Sample d3Link:', d3Links[0])
 
       // Set the links for the simulation
-      ;(mainSimulation.force('link') as d3.ForceLink<any, any>).links(d3Links)
+      ;(mainSimulation.force('link') as ForceLink<any, any>).links(d3Links)
 
       // Run the main simulation
       for (let i = 0; i < iterations; i++) {

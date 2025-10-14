@@ -154,14 +154,17 @@ class LCACalculationService:
         contributions = []
 
         try:
+            # Use Brightway's built-in reverse_dict to map indices to activity keys
+            reverse_activity_dict = lca.reverse_dict()
+
             # Get characterized inventory
             characterized_inventory = lca.characterized_inventory
 
             # Iterate through activities and calculate contributions
-            for activity_index in lca.dicts.activity.keys():
+            for activity_index in lca.activity_dict.values():
                 try:
-                    # Get activity ID from index
-                    activity_id = lca.dicts.activity[activity_index]
+                    # Get activity key from index using reverse dict
+                    activity_key = reverse_activity_dict[activity_index]
 
                     # Get contribution for this activity (sum of all flows)
                     # characterized_inventory is a sparse matrix with flows x activities
@@ -173,17 +176,17 @@ class LCACalculationService:
 
                     # Get activity details
                     try:
-                        activity = bd.get_activity(activity_id)
+                        activity = bd.get_activity(activity_key)
                         activity_name = activity.get("name", "Unknown")
                         location = activity.get("location", "")
-                        database = activity_id[0] if isinstance(activity_id, tuple) else ""
+                        database = activity_key[0] if isinstance(activity_key, tuple) else ""
                     except:
-                        activity_name = f"Activity {activity_id}"
+                        activity_name = f"Activity {activity_key}"
                         location = ""
                         database = ""
 
                     contributions.append({
-                        "activity_key": list(activity_id) if isinstance(activity_id, tuple) else activity_id,
+                        "activity_key": list(activity_key) if isinstance(activity_key, tuple) else activity_key,
                         "activity_name": activity_name,
                         "database": database,
                         "location": location,
