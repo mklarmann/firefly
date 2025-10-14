@@ -55,6 +55,7 @@ import { cn } from '@/lib/utils'
 import { SearchForm } from '@/components/SearchForm'
 import { useAppStore } from '@/stores/appStore'
 import { SearchProvider, useSearch } from '@/contexts/SearchContext'
+import type { Project } from '@/types/api'
 
 export function MainLayout() {
   const { projects, currentProject, fetchProjects, switchProject } = useAppStore()
@@ -80,8 +81,8 @@ export function MainLayout() {
 }
 
 interface MainLayoutContentProps {
-  projects: any[]
-  currentProject: any
+  projects: Project[]
+  currentProject: Project | null
   handleProjectSwitch: (projectName: string) => Promise<void>
 }
 

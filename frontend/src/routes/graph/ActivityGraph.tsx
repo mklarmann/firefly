@@ -69,6 +69,21 @@ import type { Connection } from '@xyflow/react'
 type GraphNode = Node<ActivityNodeData, 'activity'>
 type GraphEdge = Edge<EditableEdgeData, 'editable'>
 
+// D3 Force Simulation Node Type
+interface D3Node {
+  id: string
+  x: number
+  y: number
+  radius: number
+  type?: string
+  originalNode: GraphNode
+  index: number
+  vx?: number
+  vy?: number
+  fx?: number | null
+  fy?: number | null
+}
+
 const VERTICAL_SPACING = 120
 const HORIZONTAL_SPACING = 300
 
@@ -128,7 +143,7 @@ function ActivityGraphInner() {
   }, [])
 
   // Handle node click for detail sheet
-  const handleNodeClick = useCallback(async (nodeId: string, _nodeData: ActivityNodeData) => {
+  const handleNodeClick = useCallback(async (nodeId: string) => {
     try {
       const [database, code] = nodeId.split('::')
       const detail = await api.getActivity(database, code)
@@ -404,7 +419,7 @@ function ActivityGraphInner() {
       }))
 
       // Calculate node sizes for collision detection
-      const nodeSizes = nodesCopy.map((_node) => {
+      const nodeSizes = nodesCopy.map(() => {
         const width = 250
         const height = 150
         return Math.max(width, height) / 2 + 50 // Add 50px padding
@@ -412,7 +427,7 @@ function ActivityGraphInner() {
 
       // Create D3 nodes with size information FIRST
       // IMPORTANT: D3 force simulation mutates these objects, adding vx, vy, etc.
-      const d3Nodes: any[] = nodesCopy.map((node, i) => ({
+      const d3Nodes: D3Node[] = nodesCopy.map((node, i) => ({
         id: node.id,
         x: node.position.x || 0,
         y: node.position.y || 0,
@@ -425,15 +440,15 @@ function ActivityGraphInner() {
       console.log('D3 nodes created:', d3Nodes.length)
       console.log('Sample d3Node:', d3Nodes[0])
       console.log('D3 nodes are objects?', typeof d3Nodes[0] === 'object')
-      console.log('D3 nodes have id property?', d3Nodes[0].hasOwnProperty('id'))
+      console.log('D3 nodes have id property?', Object.prototype.hasOwnProperty.call(d3Nodes[0], 'id'))
 
       // First phase: Strong separation to eliminate overlaps
       const initialSimulation = forceSimulation(d3Nodes)
         .force('charge', forceManyBody().strength(-3000).distanceMax(1000))
         .force(
           'collision',
-          forceCollide()
-            .radius((d: any) => d.radius || 150)
+          forceCollide<D3Node>()
+            .radius((d) => d.radius || 150)
             .strength(1)
         )
         .force('x', forceX(500).strength(0.1))
@@ -448,8 +463,8 @@ function ActivityGraphInner() {
       const mainSimulation = forceSimulation(d3Nodes)
         .force(
           'link',
-          forceLink()
-            .id((d: any) => d.id)
+          forceLink<D3Node, { source: D3Node; target: D3Node }>()
+            .id((d) => d.id)
             .distance(distance)
             .strength(0.3)
         )
@@ -457,8 +472,8 @@ function ActivityGraphInner() {
         .force('center', forceCenter(500, 500))
         .force(
           'collision',
-          forceCollide()
-            .radius((d: any) => {
+          forceCollide<D3Node>()
+            .radius((d) => {
               // Find the node by index or id
               const nodeIndex = typeof d.index === 'number' ? d.index : d3Nodes.findIndex(n => n.id === d.id)
               return nodeSizes[nodeIndex] || 150
@@ -470,26 +485,28 @@ function ActivityGraphInner() {
 
       // Create links with node references, not just IDs
       // D3 will replace string IDs with actual node references
-      const d3Links = layoutEdges.map((edge) => {
-        const sourceNode = d3Nodes.find(n => n.id === edge.source)
-        const targetNode = d3Nodes.find(n => n.id === edge.target)
+      const d3Links: { source: D3Node; target: D3Node }[] = layoutEdges
+        .map((edge) => {
+          const sourceNode = d3Nodes.find(n => n.id === edge.source)
+          const targetNode = d3Nodes.find(n => n.id === edge.target)
 
-        if (!sourceNode || !targetNode) {
-          console.warn(`Could not find nodes for edge ${edge.source} -> ${edge.target}`)
-          return null
-        }
+          if (!sourceNode || !targetNode) {
+            console.warn(`Could not find nodes for edge ${edge.source} -> ${edge.target}`)
+            return null
+          }
 
-        return {
-          source: sourceNode,
-          target: targetNode,
-        }
-      }).filter(Boolean) // Remove null links
+          return {
+            source: sourceNode,
+            target: targetNode,
+          }
+        })
+        .filter((link): link is { source: D3Node; target: D3Node } => link !== null) // Remove null links with type predicate
 
       console.log('D3 links created:', d3Links.length)
       console.log('Sample d3Link:', d3Links[0])
 
       // Set the links for the simulation
-      ;(mainSimulation.force('link') as ForceLink<any, any>).links(d3Links)
+      ;(mainSimulation.force('link') as ForceLink<D3Node, { source: D3Node; target: D3Node }>).links(d3Links)
 
       // Run the main simulation
       for (let i = 0; i < iterations; i++) {
@@ -497,7 +514,7 @@ function ActivityGraphInner() {
       }
 
       // Update the positions of the original nodes
-      d3Nodes.forEach((d3Node: any) => {
+      d3Nodes.forEach((d3Node) => {
         const node = d3Node.originalNode
         node.position = {
           x: d3Node.x,
@@ -803,8 +820,7 @@ function ActivityGraphInner() {
       // Recursive function to traverse inputs (upstream dependencies)
       const traverseInputs = async (
         activity: Activity,
-        currentDepth: number,
-        _parentId: string | null
+        currentDepth: number
       ): Promise<void> => {
         if (currentDepth > inputDepth) return
 
@@ -882,7 +898,7 @@ function ActivityGraphInner() {
                 // Store activity info for later use
                 activityInfoMap.set(inputNodeId, inputActivity)
 
-                await traverseInputs(inputActivity, currentDepth + 1, nodeId)
+                await traverseInputs(inputActivity, currentDepth + 1)
               }
             }
           }
@@ -903,7 +919,7 @@ function ActivityGraphInner() {
       })
 
       // Traverse inputs (upstream) - start from depth 0 to process center activity's inputs
-      await traverseInputs(centerActivity, 0, null)
+      await traverseInputs(centerActivity, 0)
 
       // Now mark center as visited to prevent duplicate processing
       visitedNodes.add(centerNodeId)
@@ -984,7 +1000,7 @@ function ActivityGraphInner() {
     } finally {
       setLoadingGraph(false)
     }
-  }, [inputDepth, activities, setNodes, setEdges, handleAmountChange, handleEdgeDelete])
+  }, [inputDepth, activities, setNodes, setEdges, handleAmountChange, handleEdgeDelete, handleNodeClick, handleToggleCollapse])
 
   const handleActivitySelect = (activityCode: string) => {
     const activity = activities.find(a => a.code === activityCode)
@@ -1036,7 +1052,7 @@ function ActivityGraphInner() {
         hidden: hiddenNodeIds.has(edge.source) || hiddenNodeIds.has(edge.target),
       }))
     )
-  }, [collapsedNodes, setNodes, setEdges])
+  }, [collapsedNodes, setNodes, setEdges, edges, nodes.length])
 
   // Loading and error states
   if (isLoading) {

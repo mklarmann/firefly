@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef } from 'react'
+import { useEffect, useState, useMemo, useRef, useCallback } from 'react'
 import { useAppStore } from './stores/appStore'
 import { api } from './services/api'
 import type { Activity, ActivityDetail, Method, LCAResponse } from './types/api'
@@ -6,6 +6,16 @@ import Fuse from 'fuse.js'
 import './index.css'
 
 type TabType = 'projects' | 'databases' | 'lca-setup' | 'parameters'
+
+// API Error type
+interface APIError {
+  response?: {
+    data?: {
+      detail?: string
+    }
+  }
+  message?: string
+}
 
 function App() {
   const { projects, currentProject, databases, fetchProjects, switchProject, isLoading, error } = useAppStore()
@@ -78,15 +88,7 @@ function App() {
     fetchProjects()
   }, [fetchProjects])
 
-  useEffect(() => {
-    if (selectedDatabase) {
-      loadAllActivities()
-    } else {
-      setSelectedActivity(null)
-    }
-  }, [selectedDatabase])
-
-  const loadAllActivities = async () => {
+  const loadAllActivities = useCallback(async () => {
     if (!selectedDatabase) return
 
     setLoadingActivities(true)
@@ -100,7 +102,15 @@ function App() {
     } finally {
       setLoadingActivities(false)
     }
-  }
+  }, [selectedDatabase])
+
+  useEffect(() => {
+    if (selectedDatabase) {
+      loadAllActivities()
+    } else {
+      setSelectedActivity(null)
+    }
+  }, [selectedDatabase, loadAllActivities])
 
   // Configure Fuse.js for fuzzy search
   const fuse = useMemo(() => {
@@ -175,8 +185,9 @@ function App() {
       setShowCreateDatabaseModal(false)
       // Refresh databases
       await fetchProjects()
-    } catch (err: any) {
-      alert(`Failed to create database: ${err.response?.data?.detail || err.message}`)
+    } catch (err) {
+      const error = err as APIError
+      alert(`Failed to create database: ${error.response?.data?.detail || error.message}`)
     } finally {
       setIsCreatingDatabase(false)
     }
@@ -203,8 +214,9 @@ function App() {
       setCopyNewCode('')
       setCopyNewName('')
       setShowCopyActivityModal(false)
-    } catch (err: any) {
-      alert(`Failed to copy activity: ${err.response?.data?.detail || err.message}`)
+    } catch (err) {
+      const error = err as APIError
+      alert(`Failed to copy activity: ${error.response?.data?.detail || error.message}`)
     } finally {
       setIsCopyingActivity(false)
     }
@@ -256,8 +268,9 @@ function App() {
       if (selectedDatabase === targetDbName) {
         await loadAllActivities()
       }
-    } catch (err: any) {
-      alert(`Failed to copy activity: ${err.response?.data?.detail || err.message}`)
+    } catch (err) {
+      const error = err as APIError
+      alert(`Failed to copy activity: ${error.response?.data?.detail || error.message}`)
     } finally {
       setDraggedActivity(null)
     }
@@ -312,8 +325,9 @@ function App() {
         const detail = await api.getActivity(targetActivity.database, targetActivity.code)
         setPinnedActivity(detail)
       }
-    } catch (err: any) {
-      alert(`Failed to add exchange: ${err.response?.data?.detail || err.message}`)
+    } catch (err) {
+      const error = err as APIError
+      alert(`Failed to add exchange: ${error.response?.data?.detail || error.message}`)
     } finally {
       setDraggedActivity(null)
     }
@@ -367,8 +381,9 @@ function App() {
       if (selectedDatabase === newActivityDatabase) {
         await loadAllActivities()
       }
-    } catch (err: any) {
-      alert(`Failed to create activity: ${err.response?.data?.detail || err.message}`)
+    } catch (err) {
+      const error = err as APIError
+      alert(`Failed to create activity: ${error.response?.data?.detail || error.message}`)
     } finally {
       setIsCreatingActivity(false)
     }
@@ -931,8 +946,9 @@ function App() {
                                           // Refresh the activity to show updated amounts
                                           const detail = await api.getActivity(pinnedActivity.database, pinnedActivity.code)
                                           setSelectedActivity(detail)
-                                        } catch (err: any) {
-                                          alert(`Failed to save exchange amounts: ${err.response?.data?.detail || err.message}`)
+                                        } catch (err) {
+                                          const error = err as APIError
+                                          alert(`Failed to save exchange amounts: ${error.response?.data?.detail || error.message}`)
                                           return // Don't unpin if save failed
                                         }
                                       }

@@ -19,7 +19,7 @@ export interface ActivityNodeData extends Record<string, unknown> {
   direction: 'input' | 'output' | 'center'
   productionAmount?: number
   onToggleCollapse?: (nodeId: string) => void
-  onNodeClick?: (nodeId: string, data: ActivityNodeData) => void
+  onNodeClick?: (nodeId: string) => void
 }
 
 export type ActivityNodeType = Node<ActivityNodeData, 'activity'>
@@ -34,7 +34,7 @@ const ActivityNode = memo(({ data, id }: ActivityNodeProps) => {
 
   const handleClick = () => {
     if (onNodeClick) {
-      onNodeClick(id, data)
+      onNodeClick(id)
     }
   }
 

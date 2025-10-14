@@ -227,7 +227,7 @@ export function MaterialsFlowSection({
 
       return getExchangeName(a as ExchangeDisplay).localeCompare(getExchangeName(b as ExchangeDisplay))
     })
-  }, [inputMaterials, exchanges.biosphere])
+  }, [inputMaterials, isBiosphereExchange])
 
   // Handler for removing exchange from canvas grid
   const handleRemoveExchangeFromGrid = async (type: 'production' | 'technosphere' | 'biosphere', index: number) => {
@@ -656,7 +656,7 @@ export function MaterialsFlowSection({
                   </tr>
                 </thead>
                 <tbody>
-                  {outputMaterials.map((material, _index) => {
+                  {outputMaterials.map((material) => {
                     const ex = material as ExchangeDisplay
                     const exchangeId = getExchangeId(ex)
                     const isDeleting = deletingExchange === exchangeId
