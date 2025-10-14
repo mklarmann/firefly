@@ -95,13 +95,13 @@ export function ActivityDetailSheet({
     if (!activity) return
 
     try {
-      const updated = await api.addExchange(
+      const response = await api.addExchange(
         activity.database,
         activity.code,
         exchange
       )
       if (onActivityUpdate) {
-        onActivityUpdate(updated)
+        onActivityUpdate(response.activity)
       }
     } catch (error) {
       console.error('Failed to add exchange:', error)
@@ -135,7 +135,7 @@ export function ActivityDetailSheet({
     if (!activity) return
 
     try {
-      const updated = await api.updateExchange(
+      const response = await api.updateExchange(
         activity.database,
         activity.code,
         inputDatabase,
@@ -143,7 +143,7 @@ export function ActivityDetailSheet({
         { amount }
       )
       if (onActivityUpdate) {
-        onActivityUpdate(updated)
+        onActivityUpdate(response.activity)
       }
     } catch (error) {
       console.error('Failed to update exchange:', error)
