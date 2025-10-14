@@ -10,6 +10,7 @@ import { BrowserV1 } from '@/routes/browser/v1/BrowserV1'
 import { BrowserV2 } from '@/routes/browser/v2/BrowserV2'
 import { BrowserV3 } from '@/routes/browser/v3/BrowserV3'
 import { ActivityGraph } from '@/routes/graph/ActivityGraph'
+import { ProjectPermissions } from '@/routes/permissions/ProjectPermissions'
 
 // Placeholder for unimplemented routes
 function ComingSoon({ title }: { title: string }) {
@@ -59,6 +60,10 @@ export const router = createBrowserRouter([
       {
         path: 'docs',
         element: <ComingSoon title="Documentation" />,
+      },
+      {
+        path: 'permissions/:projectName?',
+        element: <ProjectPermissions />,
       },
     ],
   },
