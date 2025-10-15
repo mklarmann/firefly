@@ -467,7 +467,7 @@ release:windows:
 
     # Install Python and uv (required for building backend with PyInstaller)
     - echo "Installing Python and uv..."
-    - choco install python --version=3.13.0 -y
+    - choco install python313 -y
     - refreshenv
     - python --version
     - powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
