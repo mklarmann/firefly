@@ -457,6 +457,146 @@ function ActivityGraphInner() {
     [currentProject, pendingConnection, handleSelectExistingActivity]
   )
 
+  // Handle selecting biosphere flow from dialog
+  const handleSelectBiosphereFlow = useCallback(
+    async (database: string, code: string) => {
+      if (!pendingConnection) return
+
+      const inputNodeId = `${database}::${code}`
+      const targetNodeId = pendingConnection.sourceNodeId
+
+      // Check if node already exists in graph
+      const existingNode = nodes.find((n) => n.id === inputNodeId)
+
+      if (existingNode) {
+        // Node exists, just add the edge with biosphere exchange type
+        const nodeUnit = existingNode.data.unit || 'unit'
+        try {
+          if (!currentProject) return
+
+          const [targetDb, targetCode] = targetNodeId.split('::')
+          const edgeId = `${inputNodeId}->${targetNodeId}`
+
+          // Check if edge already exists
+          const existingEdge = edges.find((e) => e.id === edgeId)
+          if (existingEdge) {
+            console.log('Edge already exists, skipping creation')
+            return
+          }
+
+          // Add biosphere exchange in backend
+          await api.addExchange(targetDb, targetCode, database, code, 1, 'biosphere')
+
+          // Add edge to graph with biosphere styling
+          const newEdge: GraphEdge = {
+            id: edgeId,
+            source: inputNodeId,
+            target: targetNodeId,
+            type: 'editable',
+            animated: false,
+            style: {
+              stroke: '#10b981', // Green for biosphere
+              strokeWidth: 2,
+              strokeDasharray: '5,5', // Dashed line
+            },
+            label: `${(1).toFixed(2)} ${nodeUnit}`,
+            data: {
+              amount: 1,
+              unit: nodeUnit,
+              onAmountChange: handleAmountChange,
+              onDelete: handleEdgeDelete,
+            },
+          }
+
+          setEdges((eds) => [...eds, newEdge])
+          console.log('Successfully added biosphere flow')
+        } catch (err) {
+          console.error('Failed to add biosphere flow:', err)
+        }
+      } else {
+        // Fetch flow details to add to graph
+        try {
+          if (!currentProject) return
+          const flow = await api.getActivity(database, code)
+
+          // Calculate position for new node (place it to the right of the target)
+          const targetNode = nodes.find((n) => n.id === targetNodeId)
+          const newX = targetNode ? targetNode.position.x + HORIZONTAL_SPACING : HORIZONTAL_SPACING
+          const newY = targetNode ? targetNode.position.y : 0
+
+          // Add node to graph (marked as biosphere)
+          const newNode: GraphNode = {
+            id: inputNodeId,
+            type: 'activity',
+            position: { x: newX, y: newY },
+            data: {
+              label: flow.name,
+              name: flow.name,
+              location: flow.location || 'Biosphere',
+              database: database,
+              code: code,
+              unit: flow.unit || '',
+              isCenter: false,
+              depth: 0,
+              direction: 'input',
+              isBiosphere: true,
+              onToggleCollapse: handleToggleCollapse,
+              onNodeClick: handleNodeClick,
+            },
+          }
+
+          setNodes((nds) => [...nds, newNode])
+
+          // Add biosphere exchange and edge
+          const [targetDb, targetCode] = targetNodeId.split('::')
+          const flowUnit = flow.unit || 'unit'
+
+          await api.addExchange(targetDb, targetCode, database, code, 1, 'biosphere')
+
+          const edgeId = `${inputNodeId}->${targetNodeId}`
+          const newEdge: GraphEdge = {
+            id: edgeId,
+            source: inputNodeId,
+            target: targetNodeId,
+            type: 'editable',
+            animated: false,
+            style: {
+              stroke: '#10b981', // Green for biosphere
+              strokeWidth: 2,
+              strokeDasharray: '5,5', // Dashed line
+            },
+            label: `${(1).toFixed(2)} ${flowUnit}`,
+            data: {
+              amount: 1,
+              unit: flowUnit,
+              onAmountChange: handleAmountChange,
+              onDelete: handleEdgeDelete,
+            },
+          }
+
+          setEdges((eds) => [...eds, newEdge])
+          console.log('Successfully added biosphere flow and node')
+        } catch (err) {
+          console.error('Failed to add biosphere flow:', err)
+        }
+      }
+
+      setPendingConnection(null)
+    },
+    [
+      pendingConnection,
+      nodes,
+      edges,
+      currentProject,
+      setNodes,
+      setEdges,
+      handleAmountChange,
+      handleEdgeDelete,
+      handleToggleCollapse,
+      handleNodeClick,
+    ]
+  )
+
   // Handle creating standalone activity
   const handleCreateStandaloneActivity = useCallback(async () => {
     if (!selectedDatabase || !currentProject) return
@@ -1221,8 +1361,8 @@ function ActivityGraphInner() {
           y = verticalOffset
         }
 
-        // Check if this is a biosphere node
-        const isBiosphere = nodeId.startsWith('biosphere::')
+        // Check if this is a biosphere node (database name contains 'biosphere')
+        const isBiosphere = db.toLowerCase().includes('biosphere')
 
         newNodes.push({
           id: nodeId,
@@ -1627,6 +1767,7 @@ function ActivityGraphInner() {
         }}
         onSelectExisting={handleSelectExistingActivity}
         onCreateNew={handleCreateNewActivity}
+        onSelectBiosphereFlow={handleSelectBiosphereFlow}
         databases={databases}
         sourceNodeId={pendingConnection?.sourceNodeId || null}
       />

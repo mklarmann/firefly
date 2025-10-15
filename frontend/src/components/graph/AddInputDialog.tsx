@@ -47,6 +47,7 @@ interface AddInputDialogProps {
   onClose: () => void
   onSelectExisting: (database: string, code: string) => void
   onCreateNew: (database: string, code: string, name: string, unit: string, location: string) => void
+  onSelectBiosphereFlow: (database: string, code: string) => void
   databases: Database[]
   sourceNodeId: string | null
 }
@@ -56,10 +57,11 @@ export function AddInputDialog({
   onClose,
   onSelectExisting,
   onCreateNew,
+  onSelectBiosphereFlow,
   databases,
   sourceNodeId,
 }: AddInputDialogProps) {
-  const [mode, setMode] = useState<'existing' | 'new'>('existing')
+  const [mode, setMode] = useState<'existing' | 'new' | 'biosphere'>('existing')
 
   // Existing activity selection
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
@@ -74,6 +76,13 @@ export function AddInputDialog({
   const [newName, setNewName] = useState<string>('')
   const [newUnit, setNewUnit] = useState<string>('kilogram')
   const [newLocation, setNewLocation] = useState<string>('GLO')
+
+  // Biosphere flow selection
+  const [biosphereDatabase, setBiosphereDatabase] = useState<string>('')
+  const [selectedBiosphereFlow, setSelectedBiosphereFlow] = useState<Activity | null>(null)
+  const [biosphereFlowOpen, setBiosphereFlowOpen] = useState(false)
+  const [biosphereFlows, setBiosphereFlows] = useState<Activity[]>([])
+  const [loadingBiosphereFlows, setLoadingBiosphereFlows] = useState(false)
 
   // Fetch activities when database changes
   useEffect(() => {
@@ -101,6 +110,32 @@ export function AddInputDialog({
     fetchActivities()
   }, [selectedDatabase])
 
+  // Fetch biosphere flows when biosphere database changes
+  useEffect(() => {
+    const fetchBiosphereFlows = async () => {
+      if (!biosphereDatabase) {
+        setBiosphereFlows([])
+        setSelectedBiosphereFlow(null)
+        return
+      }
+
+      // Clear selected flow when database changes
+      setSelectedBiosphereFlow(null)
+      setLoadingBiosphereFlows(true)
+      try {
+        const result = await api.getActivities(biosphereDatabase, 0, 50000)
+        setBiosphereFlows(result.activities)
+      } catch (error) {
+        console.error('Failed to load biosphere flows:', error)
+        setBiosphereFlows([])
+      } finally {
+        setLoadingBiosphereFlows(false)
+      }
+    }
+
+    fetchBiosphereFlows()
+  }, [biosphereDatabase])
+
   // Reset state when dialog opens/closes
   useEffect(() => {
     if (!open) {
@@ -112,6 +147,8 @@ export function AddInputDialog({
       setNewName('')
       setNewUnit('kilogram')
       setNewLocation('GLO')
+      setBiosphereDatabase('')
+      setSelectedBiosphereFlow(null)
     }
   }, [open])
 
@@ -129,11 +166,18 @@ export function AddInputDialog({
     }
   }
 
+  const handleSelectBiosphereFlow = () => {
+    if (selectedBiosphereFlow) {
+      onSelectBiosphereFlow(selectedBiosphereFlow.database, selectedBiosphereFlow.code)
+      onClose()
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[600px]" data-testid="add-input-dialog">
         <DialogHeader>
-          <DialogTitle>Add Input Activity</DialogTitle>
+          <DialogTitle>Connect To</DialogTitle>
           <DialogDescription>
             {sourceNodeId
               ? `Select or create an activity to add as input`
@@ -141,13 +185,16 @@ export function AddInputDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <Tabs value={mode} onValueChange={(v) => setMode(v as 'existing' | 'new')}>
-          <TabsList className="grid w-full grid-cols-2">
+        <Tabs value={mode} onValueChange={(v) => setMode(v as 'existing' | 'new' | 'biosphere')}>
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="existing" data-testid="tab-existing">
-              Select Existing
+              Existing Activity
             </TabsTrigger>
             <TabsTrigger value="new" data-testid="tab-new">
-              Create New
+              New Activity
+            </TabsTrigger>
+            <TabsTrigger value="biosphere" data-testid="tab-biosphere">
+              Elementary Flow
             </TabsTrigger>
           </TabsList>
 
@@ -319,6 +366,109 @@ export function AddInputDialog({
               </div>
             </div>
           </TabsContent>
+
+          {/* Tab 3: Select Elementary Flow (Biosphere) */}
+          <TabsContent value="biosphere" className="space-y-4">
+            {/* Biosphere Database Selection */}
+            <div className="space-y-2">
+              <Label htmlFor="biosphere-database-select">Biosphere Database</Label>
+              <Select value={biosphereDatabase} onValueChange={setBiosphereDatabase}>
+                <SelectTrigger id="biosphere-database-select" data-testid="biosphere-database-select">
+                  <SelectValue placeholder="Select biosphere database..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {databases
+                    .filter(db => db.name.toLowerCase().includes('biosphere'))
+                    .map((db) => (
+                      <SelectItem key={db.name} value={db.name}>
+                        {db.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Biosphere Flow Selection */}
+            {biosphereDatabase && (
+              <div className="space-y-2">
+                <Label htmlFor="biosphere-flow-select">Elementary Flow</Label>
+                <Popover open={biosphereFlowOpen} onOpenChange={setBiosphereFlowOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      id="biosphere-flow-select"
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={biosphereFlowOpen}
+                      className="w-full justify-between"
+                      data-testid="biosphere-flow-select"
+                      disabled={loadingBiosphereFlows}
+                    >
+                      {loadingBiosphereFlows ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                          <span>Loading flows...</span>
+                        </>
+                      ) : selectedBiosphereFlow ? (
+                        <span className="truncate">{selectedBiosphereFlow.name}</span>
+                      ) : (
+                        "Select elementary flow..."
+                      )}
+                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[550px] p-0" align="start">
+                    <Command>
+                      <CommandInput placeholder="Search flows..." />
+                      <CommandList>
+                        {loadingBiosphereFlows ? (
+                          <div className="flex items-center justify-center p-4">
+                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                            <span className="text-sm text-muted-foreground">
+                              Loading flows...
+                            </span>
+                          </div>
+                        ) : (
+                          <>
+                            <CommandEmpty>No elementary flows found.</CommandEmpty>
+                            <CommandGroup>
+                              {biosphereFlows.slice(0, 100).map((flow) => (
+                                <CommandItem
+                                  key={`${flow.database}-${flow.code}`}
+                                  value={`${flow.name} ${flow.location} ${flow.code}`}
+                                  onSelect={() => {
+                                    setSelectedBiosphereFlow(flow)
+                                    setBiosphereFlowOpen(false)
+                                  }}
+                                  data-testid={`biosphere-flow-option-${flow.code}`}
+                                >
+                                  <Check
+                                    className={cn(
+                                      "mr-2 h-4 w-4",
+                                      selectedBiosphereFlow?.code === flow.code
+                                        ? "opacity-100"
+                                        : "opacity-0"
+                                    )}
+                                  />
+                                  <div className="flex-1 overflow-hidden">
+                                    <div className="font-medium truncate">
+                                      {flow.name}
+                                    </div>
+                                    <div className="text-sm text-muted-foreground truncate">
+                                      {flow.location} • {flow.unit}
+                                    </div>
+                                  </div>
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </>
+                        )}
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+              </div>
+            )}
+          </TabsContent>
         </Tabs>
 
         <DialogFooter>
@@ -333,13 +483,21 @@ export function AddInputDialog({
             >
               Add Input
             </Button>
-          ) : (
+          ) : mode === 'new' ? (
             <Button
               onClick={handleCreateNew}
               disabled={!newDatabase || !newCode || !newName}
               data-testid="create-new-button"
             >
               Create & Add
+            </Button>
+          ) : (
+            <Button
+              onClick={handleSelectBiosphereFlow}
+              disabled={!selectedBiosphereFlow}
+              data-testid="add-biosphere-button"
+            >
+              Add Elementary Flow
             </Button>
           )}
         </DialogFooter>
