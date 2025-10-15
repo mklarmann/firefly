@@ -4,7 +4,7 @@
  * Displays a single activity with its inputs (left) and outputs (right)
  * with configurable depth for upstream and downstream traversal
  */
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import {
   ReactFlow,
   Controls,
@@ -119,6 +119,12 @@ function ActivityGraphInner() {
   // Depth controls
   const [inputDepth, setInputDepth] = useState<number>(1)
 
+  // Per-node depth overrides (for manual expansion)
+  const [nodeDepthOverrides, setNodeDepthOverrides] = useState<Map<string, number>>(new Map())
+
+  // Track actual node depths (ref to avoid circular dependencies)
+  const nodeDepthsRef = useRef<Map<string, number>>(new Map())
+
   // Collapsed nodes tracking
   const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(new Set())
 
@@ -174,6 +180,37 @@ function ActivityGraphInner() {
       console.error('Failed to load activity detail:', error)
     }
   }, [currentProject])
+
+  // Handle node expansion (show one more level of inputs for a specific node)
+  const handleNodeExpand = useCallback((nodeId: string) => {
+    console.log(`Expanding node: ${nodeId}`)
+
+    // Update depth override for this node
+    // This will trigger a graph rebuild via the useEffect below
+    setNodeDepthOverrides((prev) => {
+      // Get the node's depth from the ref (populated during graph building)
+      const nodeDepth = nodeDepthsRef.current.get(nodeId)
+      if (nodeDepth === undefined) {
+        console.error(`Node ${nodeId} depth not found for expansion`)
+        return prev
+      }
+
+      const currentLimit = prev.get(nodeId) || inputDepth
+
+      // New limit should allow showing one more level beyond the node's current depth
+      // If node is at depth 2 with limit 2, new limit should be 3 to show depth 3 inputs
+      const newLimit = Math.max(currentLimit, nodeDepth) + 1
+
+      console.log(
+        `Expanding ${nodeId}: nodeDepth=${nodeDepth}, ` +
+        `currentLimit=${currentLimit}, newLimit=${newLimit}`
+      )
+
+      const newMap = new Map(prev)
+      newMap.set(nodeId, newLimit)
+      return newMap
+    })
+  }, [inputDepth])
 
   // Handle edge amount change
   const handleAmountChange = useCallback(
@@ -907,21 +944,40 @@ function ActivityGraphInner() {
     const nodePositions = new Map<string, { depth: number; index: number; direction: 'input' | 'output' | 'center' }>()
     const activityInfoMap = new Map<string, Activity>()
     const productionAmounts = new Map<string, number>() // Track production amounts per node
+    const nodesWithHiddenInputs = new Map<string, boolean>() // Track nodes with hidden inputs
 
     try {
-      // Track nodes at each depth for positioning
-      const inputLayers: string[][] = Array.from({ length: inputDepth + 1 }, () => [])
+      // Calculate maximum depth needed for all layers (considering overrides)
+      const maxDepth = Math.max(
+        inputDepth,
+        ...Array.from(nodeDepthOverrides.values())
+      )
+      const inputLayers: string[][] = Array.from({ length: maxDepth + 2 }, () => [])
 
       const createNodeId = (db: string, code: string) => `${db}::${code}`
+
+      // Get effective depth limit for a specific node
+      const getNodeDepthLimit = (nodeId: string): number => {
+        return nodeDepthOverrides.get(nodeId) || inputDepth
+      }
 
       // Recursive function to traverse inputs (upstream dependencies)
       const traverseInputs = async (
         activity: Activity,
-        currentDepth: number
+        currentDepth: number,
+        parentNodeId?: string
       ): Promise<void> => {
-        if (currentDepth > inputDepth) return
-
         const nodeId = createNodeId(activity.database, activity.code)
+
+        // Check depth limit for parent node (if we're traversing from a parent)
+        if (parentNodeId) {
+          const parentDepthLimit = getNodeDepthLimit(parentNodeId)
+          if (currentDepth > parentDepthLimit) {
+            return
+          }
+        } else if (currentDepth > inputDepth) {
+          return
+        }
 
         if (visitedNodes.has(nodeId)) return
         visitedNodes.add(nodeId)
@@ -950,53 +1006,68 @@ function ActivityGraphInner() {
             console.log(`Production amount for ${nodeId}: ${productionExchange.amount}`)
           }
 
+          // Check if we're at the depth limit for this node
+          const nodeDepthLimit = getNodeDepthLimit(nodeId)
+          const isAtDepthLimit = currentDepth >= nodeDepthLimit
+
           // Process technosphere inputs (these are the upstream dependencies)
-          if (detail.exchanges.technosphere && currentDepth <= inputDepth) {
-            console.log(`Found ${detail.exchanges.technosphere.length} technosphere exchanges for ${activity.database}::${activity.code}`)
-            for (const exchange of detail.exchanges.technosphere) {
-              if (exchange.input_key) {
-                const [inputDb, inputCode] = exchange.input_key
-                const inputNodeId = createNodeId(inputDb, inputCode)
-                const edgeId = `${inputNodeId}->${nodeId}`
+          if (detail.exchanges.technosphere && detail.exchanges.technosphere.length > 0) {
+            console.log(
+              `Found ${detail.exchanges.technosphere.length} technosphere exchanges ` +
+              `for ${activity.database}::${activity.code}`
+            )
 
-                // Only add edge if it doesn't already exist
-                if (!visitedEdges.has(edgeId)) {
-                  visitedEdges.add(edgeId)
+            // If we're at the depth limit and there are inputs, mark node as having hidden inputs
+            if (isAtDepthLimit) {
+              nodesWithHiddenInputs.set(nodeId, true)
+              console.log(`Node ${nodeId} at depth limit with hidden inputs`)
+            } else {
+              // Process inputs normally
+              for (const exchange of detail.exchanges.technosphere) {
+                if (exchange.input_key) {
+                  const [inputDb, inputCode] = exchange.input_key
+                  const inputNodeId = createNodeId(inputDb, inputCode)
+                  const edgeId = `${inputNodeId}->${nodeId}`
 
-                  // Add edge from input to current (left to right)
-                  newEdges.push({
-                    id: edgeId,
-                    source: inputNodeId,
-                    target: nodeId,
-                    type: 'editable', // Use custom editable edge
-                    animated: false,
-                    style: {
-                      stroke: '#94a3b8',
-                      strokeWidth: 2,
-                    },
-                    data: {
-                      amount: exchange.amount,
-                      unit: exchange.unit,
-                      onAmountChange: handleAmountChange,
-                      onDelete: handleEdgeDelete,
-                    },
-                  })
+                  // Only add edge if it doesn't already exist
+                  if (!visitedEdges.has(edgeId)) {
+                    visitedEdges.add(edgeId)
+
+                    // Add edge from input to current (left to right)
+                    newEdges.push({
+                      id: edgeId,
+                      source: inputNodeId,
+                      target: nodeId,
+                      type: 'editable', // Use custom editable edge
+                      animated: false,
+                      style: {
+                        stroke: '#94a3b8',
+                        strokeWidth: 2,
+                      },
+                      data: {
+                        amount: exchange.amount,
+                        unit: exchange.unit,
+                        onAmountChange: handleAmountChange,
+                        onDelete: handleEdgeDelete,
+                      },
+                    })
+                  }
+
+                  // Recursively traverse this input (pass nodeId as parent)
+                  const inputActivity: Activity = {
+                    key: [inputDb, inputCode],
+                    name: exchange.input_name,
+                    code: inputCode,
+                    unit: exchange.unit,
+                    location: exchange.input_location,
+                    database: inputDb,
+                  }
+
+                  // Store activity info for later use
+                  activityInfoMap.set(inputNodeId, inputActivity)
+
+                  await traverseInputs(inputActivity, currentDepth + 1, nodeId)
                 }
-
-                // Recursively traverse this input
-                const inputActivity: Activity = {
-                  key: [inputDb, inputCode],
-                  name: exchange.input_name,
-                  code: inputCode,
-                  unit: exchange.unit,
-                  location: exchange.input_location,
-                  database: inputDb,
-                }
-
-                // Store activity info for later use
-                activityInfoMap.set(inputNodeId, inputActivity)
-
-                await traverseInputs(inputActivity, currentDepth + 1)
               }
             }
           }
@@ -1025,9 +1096,15 @@ function ActivityGraphInner() {
       // Store center activity info
       activityInfoMap.set(centerNodeId, centerActivity)
 
+      // Clear and populate node depths ref
+      nodeDepthsRef.current.clear()
+
       // Create nodes with calculated positions
       for (const [nodeId, position] of nodePositions.entries()) {
         const [db, code] = nodeId.split('::')
+
+        // Store node depth in ref for expand handler
+        nodeDepthsRef.current.set(nodeId, position.depth)
 
         // Find activity info - first check our map, then fall back to the activities array
         let activityInfo = activityInfoMap.get(nodeId)
@@ -1071,6 +1148,7 @@ function ActivityGraphInner() {
             depth: position.depth,
             direction: position.direction,
             productionAmount: productionAmounts.get(nodeId),
+            hasHiddenInputs: nodesWithHiddenInputs.get(nodeId) || false,
           },
         })
       }
@@ -1088,6 +1166,7 @@ function ActivityGraphInner() {
           ...node.data,
           onToggleCollapse: handleToggleCollapse,
           onNodeClick: handleNodeClick,
+          onExpand: handleNodeExpand,
         },
       }))
 
@@ -1098,7 +1177,19 @@ function ActivityGraphInner() {
     } finally {
       setLoadingGraph(false)
     }
-  }, [currentProject, inputDepth, activities, setNodes, setEdges, handleAmountChange, handleEdgeDelete, handleToggleCollapse, handleNodeClick])
+  }, [
+    currentProject,
+    inputDepth,
+    nodeDepthOverrides,
+    activities,
+    setNodes,
+    setEdges,
+    handleAmountChange,
+    handleEdgeDelete,
+    handleToggleCollapse,
+    handleNodeClick,
+    handleNodeExpand,
+  ])
 
   const handleActivitySelect = (activityCode: string) => {
     const activity = activities.find(a => a.code === activityCode)
@@ -1108,12 +1199,17 @@ function ActivityGraphInner() {
     }
   }
 
+  // Reset depth overrides when activity or global depth changes
+  useEffect(() => {
+    setNodeDepthOverrides(new Map())
+  }, [selectedActivity, inputDepth])
+
   // Auto-build graph when activity or depth settings change
   useEffect(() => {
     if (selectedActivity) {
       buildGraph(selectedActivity)
     }
-  }, [selectedActivity, inputDepth, buildGraph])
+  }, [selectedActivity, inputDepth, nodeDepthOverrides, buildGraph])
 
   // Filter nodes and edges based on collapsed state
   useEffect(() => {
@@ -1266,7 +1362,7 @@ function ActivityGraphInner() {
         {selectedActivity && (
           <div className="bg-card p-4 rounded-lg border">
             <Label htmlFor="input-depth" className="text-sm font-medium mb-2 block">
-              Input Depth (Upstream)
+              Graph Depth
             </Label>
             <Select
               value={inputDepth.toString()}
@@ -1283,9 +1379,6 @@ function ActivityGraphInner() {
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground mt-1">
-              Levels of upstream dependencies
-            </p>
           </div>
         )}
 
@@ -1308,18 +1401,18 @@ function ActivityGraphInner() {
                 <SelectItem value="force">Force-Directed</SelectItem>
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground mt-1">
-              Automatic graph layout algorithm
-            </p>
           </div>
         )}
       </div>
 
-      {/* Loading indicator */}
+      {/* Loading indicator - Floating */}
       {loadingGraph && (
-        <div className="flex items-center justify-center p-4 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
+        <div
+          className="fixed top-20 right-6 z-50 flex items-center p-3 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800 shadow-lg"
+          style={{ animation: 'fadeIn 0.2s ease-in' }}
+        >
           <Loader2 className="h-4 w-4 animate-spin mr-2 text-blue-700 dark:text-blue-300" />
-          <span className="text-blue-700 dark:text-blue-300">Building Graph...</span>
+          <span className="text-blue-700 dark:text-blue-300 font-medium">Building Graph...</span>
         </div>
       )}
 

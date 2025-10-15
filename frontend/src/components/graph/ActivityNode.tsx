@@ -5,6 +5,7 @@
 import { memo } from 'react'
 import { Handle, Position, type NodeProps, type Node } from '@xyflow/react'
 import { Badge } from '@/components/ui/badge'
+import { ChevronRight } from 'lucide-react'
 
 export interface ActivityNodeData extends Record<string, unknown> {
   label: string
@@ -17,8 +18,10 @@ export interface ActivityNodeData extends Record<string, unknown> {
   depth: number
   direction: 'input' | 'output' | 'center'
   productionAmount?: number
+  hasHiddenInputs?: boolean
   onToggleCollapse?: (nodeId: string) => void
   onNodeClick?: (nodeId: string) => void
+  onExpand?: (nodeId: string) => void
 }
 
 export type ActivityNodeType = Node<ActivityNodeData, 'activity'>
@@ -29,11 +32,18 @@ interface ActivityNodeProps extends NodeProps {
 }
 
 const ActivityNode = memo(({ data, id }: ActivityNodeProps) => {
-  const { name, isCenter, productionAmount, unit, onNodeClick } = data
+  const { name, isCenter, productionAmount, unit, hasHiddenInputs, onNodeClick, onExpand } = data
 
   const handleClick = () => {
     if (onNodeClick) {
       onNodeClick(id)
+    }
+  }
+
+  const handleExpandClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (onExpand) {
+      onExpand(id)
     }
   }
 
@@ -57,6 +67,7 @@ const ActivityNode = memo(({ data, id }: ActivityNodeProps) => {
         fontSize: '11px',
         transition: 'all 0.2s ease',
         cursor: 'pointer',
+        position: 'relative',
       }}
     >
       {/* Output Handle (Left side - where edges go OUT to downstream) */}
@@ -137,6 +148,44 @@ const ActivityNode = memo(({ data, id }: ActivityNodeProps) => {
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
       />
+
+      {/* Expand Button - Shows when there are hidden inputs */}
+      {hasHiddenInputs && (
+        <button
+          onClick={handleExpandClick}
+          className="expand-button"
+          style={{
+            position: 'absolute',
+            right: '2px',
+            top: '50%',
+            transform: 'translateY(-50%)',
+            width: '24px',
+            height: '24px',
+            borderRadius: '50%',
+            backgroundColor: '#f59e0b',
+            border: '2px solid white',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            zIndex: 20,
+            boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
+            transition: 'all 0.2s ease',
+          }}
+          title="Expand to show more inputs"
+          data-testid={`expand-node-${id}`}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.backgroundColor = '#f97316'
+            e.currentTarget.style.transform = 'translateY(-50%) scale(1.1)'
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.backgroundColor = '#f59e0b'
+            e.currentTarget.style.transform = 'translateY(-50%) scale(1)'
+          }}
+        >
+          <ChevronRight size={14} color="white" strokeWidth={3} />
+        </button>
+      )}
     </div>
   )
 })
