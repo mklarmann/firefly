@@ -1,4 +1,5 @@
 """Project management API endpoints."""
+
 from fastapi import APIRouter, HTTPException, Depends
 from typing import List, Optional
 
@@ -28,21 +29,23 @@ async def list_projects(user: Optional[dict] = Depends(get_current_user_optional
             process_manager = get_process_manager()
 
             # Get all projects user has access to
-            user_projects = process_manager.permissions_db.get_user_projects(user['user_id'])
+            user_projects = process_manager.permissions_db.get_user_projects(user["user_id"])
 
             # Get user's current project
-            current_project_name = process_manager.get_current_project(user['user_id'])
+            current_project_name = process_manager.get_current_project(user["user_id"])
 
             # Build projects list with current project marked
             projects_list = []
             for proj in user_projects:
-                projects_list.append(Project(
-                    name=proj['project_name'],
-                    current=(proj['project_name'] == current_project_name),
-                    num_databases=0,  # TODO: Get actual database count from worker
-                    databases=[],  # TODO: Get actual databases list from worker
-                    permission=proj['permission']
-                ))
+                projects_list.append(
+                    Project(
+                        name=proj["project_name"],
+                        current=(proj["project_name"] == current_project_name),
+                        num_databases=0,  # TODO: Get actual database count from worker
+                        databases=[],  # TODO: Get actual databases list from worker
+                        permission=proj["permission"],
+                    )
+                )
 
             return projects_list
         else:
@@ -57,8 +60,7 @@ async def list_projects(user: Optional[dict] = Depends(get_current_user_optional
 
 @router.post("/{project_name}/switch", response_model=ProjectSwitch)
 async def switch_project(
-    project_name: str,
-    user: Optional[dict] = Depends(get_current_user_optional)
+    project_name: str, user: Optional[dict] = Depends(get_current_user_optional)
 ):
     """Switch to a different project.
 
@@ -74,16 +76,16 @@ async def switch_project(
             process_manager = get_process_manager()
 
             # Get or create worker (checks permissions automatically)
-            await process_manager.get_or_create_worker(project_name, user['user_id'])
+            await process_manager.get_or_create_worker(project_name, user["user_id"])
 
             # Store user's current project
-            process_manager.set_current_project(user['user_id'], project_name)
+            process_manager.set_current_project(user["user_id"], project_name)
 
             return ProjectSwitch(
                 success=True,
                 project=project_name,
                 num_databases=0,  # TODO: Get actual count from worker
-                message=f"Switched to project '{project_name}'"
+                message=f"Switched to project '{project_name}'",
             )
         else:
             # Single-user mode: use brightway service
@@ -92,10 +94,7 @@ async def switch_project(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to switch project: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to switch project: {str(e)}")
 
 
 @router.get("/current")
@@ -112,7 +111,7 @@ async def get_current_project(user: Optional[dict] = Depends(get_current_user_op
                 raise HTTPException(401, "Authentication required in multi-user mode")
 
             process_manager = get_process_manager()
-            current_project = process_manager.get_current_project(user['user_id'])
+            current_project = process_manager.get_current_project(user["user_id"])
 
             if not current_project:
                 return {"project": None, "message": "No project selected"}
@@ -125,7 +124,4 @@ async def get_current_project(user: Optional[dict] = Depends(get_current_user_op
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get current project: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to get current project: {str(e)}")

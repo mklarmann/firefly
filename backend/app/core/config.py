@@ -57,9 +57,9 @@ class Settings(BaseSettings):
 
         bw_dir = self.BRIGHTWAY2_DIR
         # Remove trailing slash
-        bw_dir = bw_dir.rstrip('/')
+        bw_dir = bw_dir.rstrip("/")
         # If directory ends with Base.<hash>, use parent directory
-        if 'Base.' in os.path.basename(bw_dir):
+        if "Base." in os.path.basename(bw_dir):
             bw_dir = os.path.dirname(bw_dir)
         return bw_dir
 

@@ -1,4 +1,5 @@
 """Initialize permissions database with admin user and project assignments."""
+
 import os
 import logging
 from typing import List
@@ -6,11 +7,7 @@ from typing import List
 logger = logging.getLogger(__name__)
 
 
-def initialize_permissions_db(
-    brightway_dir: str,
-    admin_username: str,
-    admin_password: str
-) -> None:
+def initialize_permissions_db(brightway_dir: str, admin_username: str, admin_password: str) -> None:
     """Initialize permissions database if it doesn't exist.
 
     Creates:
@@ -44,7 +41,7 @@ def initialize_permissions_db(
             username=admin_username,
             email=f"{admin_username}@example.com",  # Default email
             password=admin_password,
-            is_admin=True
+            is_admin=True,
         )
         logger.info(f"Created admin user '{admin_username}' (id={admin_user_id})")
 
@@ -58,7 +55,9 @@ def initialize_permissions_db(
         logger.info(f"Found {len(project_names)} Brightway projects")
 
         # Get projects admin already has access to
-        admin_projects = {p['project_name'] for p in permissions_db.get_user_projects(admin_user_id)}
+        admin_projects = {
+            p["project_name"] for p in permissions_db.get_user_projects(admin_user_id)
+        }
 
         # Assign all projects to admin user as owner (only if not already assigned)
         assigned_count = 0
@@ -69,7 +68,7 @@ def initialize_permissions_db(
                         user_id=admin_user_id,
                         project_name=project_name,
                         permission="owner",
-                        granted_by=None  # Self-granted during initialization
+                        granted_by=None,  # Self-granted during initialization
                     )
                     logger.info(f"Granted owner permission for project '{project_name}' to admin")
                     assigned_count += 1
@@ -78,7 +77,9 @@ def initialize_permissions_db(
             except Exception as e:
                 logger.error(f"Failed to grant permission for project '{project_name}': {e}")
 
-        logger.info(f"Successfully initialized permissions database with {len(project_names)} projects")
+        logger.info(
+            f"Successfully initialized permissions database with {len(project_names)} projects"
+        )
 
     except Exception as e:
         logger.error(f"Failed to initialize permissions database: {e}")
