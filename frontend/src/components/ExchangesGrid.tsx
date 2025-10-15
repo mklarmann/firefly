@@ -25,11 +25,13 @@ interface ExchangesGridProps {
   onRemoveExchange?: (index: number) => void
   onUpdateExchange?: (index: number, field: 'amount' | 'unit', value: string | number) => void
   height?: number
+  isActive?: boolean
+  onFocus?: () => void
 }
 
-const HEADER_HEIGHT = 40
-const ROW_HEIGHT = 50
-const COLUMN_WIDTHS = [350, 120, 100, 150, 80] // name, amount, unit, location, remove
+const HEADER_HEIGHT = 35
+const ROW_HEIGHT = 45
+const COLUMN_WIDTHS = [40, 300, 120, 100, 120] // remove, name, amount, unit, location
 
 export function ExchangesGrid({
   exchanges,
@@ -37,6 +39,8 @@ export function ExchangesGrid({
   onRemoveExchange,
   onUpdateExchange,
   height = 400,
+  isActive = true,
+  onFocus,
 }: ExchangesGridProps) {
   const gridRef = useRef<any>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -49,12 +53,12 @@ export function ExchangesGrid({
   const [selectionStart, setSelectionStart] = useState<{ rowIndex: number; columnIndex: number } | null>(null)
 
   // Column headers
-  const headers = ['Name', 'Amount', 'Unit', 'Location', '']
+  const headers = ['', 'Name', 'Amount', 'Unit', 'Location']
 
   // Handle cell editing
   const handleCellEdit = useCallback((rowIndex: number, columnIndex: number, currentValue: string, x: number, y: number, width: number) => {
-    // Only allow editing Amount (col 1) and Unit (col 2)
-    if (columnIndex === 1 || columnIndex === 2) {
+    // Only allow editing Amount (col 2) and Unit (col 3)
+    if (columnIndex === 2 || columnIndex === 3) {
       setEditingCell({ row: rowIndex, col: columnIndex, x, y, width })
       setEditValue(currentValue)
     }
@@ -63,13 +67,13 @@ export function ExchangesGrid({
   const handleEditComplete = useCallback((save: boolean) => {
     if (editingCell && save && onUpdateExchange) {
       const dataIndex = editingCell.row - 1
-      if (editingCell.col === 1) {
+      if (editingCell.col === 2) {
         // Amount column
         const numValue = parseFloat(editValue)
         if (!isNaN(numValue)) {
           onUpdateExchange(dataIndex, 'amount', numValue)
         }
-      } else if (editingCell.col === 2) {
+      } else if (editingCell.col === 3) {
         // Unit column
         onUpdateExchange(dataIndex, 'unit', editValue)
       }
@@ -104,6 +108,9 @@ export function ExchangesGrid({
 
   // Keyboard navigation handler
   useEffect(() => {
+    // Only set up keyboard handler if this grid is active
+    if (!isActive) return
+
     const handleKeyDown = (e: KeyboardEvent) => {
       // Don't handle if editing
       if (editingCell) return
@@ -164,11 +171,11 @@ export function ExchangesGrid({
         case 'Enter':
           e.preventDefault()
           // Start editing if on editable cell (Amount or Unit)
-          if (activeCell.columnIndex === 1 || activeCell.columnIndex === 2) {
+          if (activeCell.columnIndex === 2 || activeCell.columnIndex === 3) {
             const dataIndex = activeCell.rowIndex - 1
             if (dataIndex >= 0 && dataIndex < exchanges.length) {
               const exchange = exchanges[dataIndex]
-              const value = activeCell.columnIndex === 1 ? exchange.amount.toString() : exchange.unit
+              const value = activeCell.columnIndex === 2 ? exchange.amount.toString() : exchange.unit
               // Calculate cell position
               let x = 0
               for (let i = 0; i < activeCell.columnIndex; i++) {
@@ -247,7 +254,7 @@ export function ExchangesGrid({
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [activeCell, editingCell, exchanges.length, handleCellEdit, selectionStart])
+  }, [activeCell, editingCell, exchanges.length, handleCellEdit, selectionStart, isActive])
 
   // Focus container on mount to enable keyboard navigation
   useEffect(() => {
@@ -276,11 +283,16 @@ export function ExchangesGrid({
     setSelections([])
     setSelectionStart(null)
 
+    // Notify parent that this grid is focused
+    if (onFocus) {
+      onFocus()
+    }
+
     // Focus container to enable keyboard navigation
     if (containerRef.current) {
       containerRef.current.focus()
     }
-  }, [])
+  }, [onFocus])
 
   // Cell renderer for the grid
   const itemRenderer = (props: RendererProps) => {
@@ -319,8 +331,52 @@ export function ExchangesGrid({
     const exchange = exchanges[dataIndex]
     const isEvenRow = rowIndex % 2 === 0
 
-    // Name column with badge
+    // Remove button column (col 0)
     if (columnIndex === 0) {
+      return (
+        <Group
+          onClick={() => onRemoveExchange && onRemoveExchange(dataIndex)}
+          onTap={() => onRemoveExchange && onRemoveExchange(dataIndex)}
+        >
+          <Rect
+            x={x}
+            y={y}
+            width={width}
+            height={height}
+            fill={isEvenRow ? '#ffffff' : '#f9fafb'}
+            stroke="#e5e7eb"
+            strokeWidth={0.5}
+          />
+
+          {/* Remove button - only show if handler provided */}
+          {onRemoveExchange && (
+            <>
+              <Rect
+                x={x + (width - 20) / 2}
+                y={y + (height - 20) / 2}
+                width={20}
+                height={20}
+                fill="#ef4444"
+                cornerRadius={4}
+              />
+              <Text
+                x={x + (width - 20) / 2}
+                y={y + height / 2 - 7}
+                width={20}
+                text="✕"
+                fontSize={14}
+                fill="#ffffff"
+                fontStyle="bold"
+                align="center"
+              />
+            </>
+          )}
+        </Group>
+      )
+    }
+
+    // Name column with badge (col 1)
+    if (columnIndex === 1) {
       return (
         <Group
           onClick={() => handleCellClick(rowIndex, columnIndex)}
@@ -351,16 +407,16 @@ export function ExchangesGrid({
           {/* Type badge */}
           <Rect
             x={x + width - 85}
-            y={y + 15}
+            y={y + (height - 20) / 2}
             width={70}
             height={20}
             fill={getBadgeColor(type)}
             cornerRadius={10}
           />
           <Text
-            x={x + width - 83}
-            y={y + 17}
-            width={66}
+            x={x + width - 85}
+            y={y + height / 2 - 5}
+            width={70}
             text={type}
             fontSize={10}
             fill="#ffffff"
@@ -371,8 +427,8 @@ export function ExchangesGrid({
       )
     }
 
-    // Amount column (editable)
-    if (columnIndex === 1) {
+    // Amount column (editable) (col 2)
+    if (columnIndex === 2) {
       const isEditing = editingCell?.row === rowIndex && editingCell?.col === columnIndex
       const isEditable = onUpdateExchange !== undefined
 
@@ -421,8 +477,8 @@ export function ExchangesGrid({
       )
     }
 
-    // Unit column (editable)
-    if (columnIndex === 2) {
+    // Unit column (editable) (col 3)
+    if (columnIndex === 3) {
       const isEditing = editingCell?.row === rowIndex && editingCell?.col === columnIndex
       const isEditable = onUpdateExchange !== undefined
 
@@ -470,8 +526,8 @@ export function ExchangesGrid({
       )
     }
 
-    // Location column
-    if (columnIndex === 3) {
+    // Location column (col 4)
+    if (columnIndex === 4) {
       const location = exchange.location || exchange.input_location || '—'
       return (
         <Group
@@ -498,44 +554,6 @@ export function ExchangesGrid({
       )
     }
 
-    // Remove button column
-    if (columnIndex === 4 && onRemoveExchange) {
-      return (
-        <Group
-          onClick={() => onRemoveExchange(dataIndex)}
-          onTap={() => onRemoveExchange(dataIndex)}
-        >
-          <Rect
-            x={x}
-            y={y}
-            width={width}
-            height={height}
-            fill={isEvenRow ? '#ffffff' : '#f9fafb'}
-            stroke="#e5e7eb"
-            strokeWidth={0.5}
-          />
-
-          {/* Remove button */}
-          <Rect
-            x={x + 20}
-            y={y + 15}
-            width={40}
-            height={20}
-            fill="#ef4444"
-            cornerRadius={4}
-          />
-          <Text
-            x={x + 25}
-            y={y + 17}
-            text="✕"
-            fontSize={14}
-            fill="#ffffff"
-            fontStyle="bold"
-          />
-        </Group>
-      )
-    }
-
     return null
   }
 
@@ -553,9 +571,12 @@ export function ExchangesGrid({
   return (
     <div
       ref={containerRef}
-      className="border border-border rounded-lg overflow-hidden relative focus:outline-none focus:ring-2 focus:ring-primary"
+      className={`border rounded-lg overflow-hidden relative focus:outline-none ${
+        isActive ? 'border-primary ring-2 ring-primary' : 'border-border'
+      }`}
       data-testid={`exchanges-grid-${type}`}
       tabIndex={0}
+      onClick={() => onFocus && onFocus()}
     >
       <Grid
         ref={gridRef}

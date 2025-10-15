@@ -18,7 +18,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { ExchangesByType, ExchangeCreate, Activity } from '@/types/api'
 import { api } from '@/services/api'
-import { ExchangesGridExample } from './ExchangesGridExample'
+import { ExchangesSideBySideGrid } from './ExchangesSideBySideGrid'
 import { formatExchangeAmount } from '@/utils/formatNumber'
 
 // Extended Exchange type with all fields that may come from backend
@@ -231,23 +231,21 @@ export function MaterialsFlowSection({
   }, [inputMaterials, isBiosphereExchange])
 
   // Handler for removing exchange from canvas grid
-  const handleRemoveExchangeFromGrid = async (type: 'production' | 'technosphere' | 'biosphere', index: number) => {
-    const exchangeArray = type === 'production' ? exchanges.production :
-                         type === 'technosphere' ? exchanges.technosphere :
-                         exchanges.biosphere
-
+  const handleRemoveExchangeFromGrid = async (type: 'input' | 'output', index: number) => {
+    // For input: combined technosphere + biosphere array
+    // For output: production array
+    const exchangeArray = type === 'input' ? inputMaterials : outputMaterials
     const exchange = exchangeArray[index] as ExchangeDisplay
     await handleDeleteExchange(exchange)
   }
 
   // Handler for updating exchange from canvas grid
-  const handleUpdateExchangeFromGrid = async (type: 'production' | 'technosphere' | 'biosphere', index: number, field: 'amount' | 'unit', value: string | number) => {
+  const handleUpdateExchangeFromGrid = async (type: 'input' | 'output', index: number, field: 'amount' | 'unit', value: string | number) => {
     if (!onUpdateExchange) return
 
-    const exchangeArray = type === 'production' ? exchanges.production :
-                         type === 'technosphere' ? exchanges.technosphere :
-                         exchanges.biosphere
-
+    // For input: combined technosphere + biosphere array
+    // For output: production array
+    const exchangeArray = type === 'input' ? inputMaterials : outputMaterials
     const exchange = exchangeArray[index] as ExchangeDisplay
     const inputDb = exchange.input_database || (exchange.input_key ? exchange.input_key[0] : '')
     const inputCode = exchange.input_code || (exchange.input_key ? exchange.input_key[1] : '')
@@ -274,31 +272,134 @@ export function MaterialsFlowSection({
   // Grid view mode
   if (viewMode === 'grid') {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Package className="h-5 w-5 text-primary" />
-              <span>Materials Flow</span>
+      <div className="space-y-4">
+        {/* View mode toggle */}
+        <div className="flex justify-end">
+          <ToggleGroup type="single" value={viewMode} onValueChange={(value) => value && setViewMode(value as 'table' | 'grid')}>
+            <ToggleGroupItem value="table" aria-label="Table view">
+              <Table2 className="h-4 w-4 mr-2" />
+              Table
+            </ToggleGroupItem>
+            <ToggleGroupItem value="grid" aria-label="Grid view">
+              <Grid2x2 className="h-4 w-4 mr-2" />
+              Canvas Grid
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
+
+        {/* Search panel overlay - positioned absolutely */}
+        {showSearch && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20" onClick={() => setShowSearch(false)}>
+            <div
+              className="w-[400px] rounded-lg border border-slate-200 bg-white p-4 shadow-lg"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="text-lg font-semibold">
+                  {selectedMaterialType === 'input' ? 'Add Input Flow' : 'Add Output Flow'}
+                </h3>
+                <Button variant="ghost" size="sm" onClick={() => setShowSearch(false)}>
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+
+              <Input
+                type="text"
+                placeholder="Search materials..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-9 mb-3"
+                autoFocus
+              />
+
+              <div className="mb-3 flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={`flex-1 gap-1 ${
+                    !showBiosphereOnly ? 'bg-primary/5' : ''
+                  }`}
+                  onClick={() => setShowBiosphereOnly(false)}
+                >
+                  <Package className="h-4 w-4" />
+                  Products
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={`flex-1 gap-1 ${
+                    showBiosphereOnly ? 'bg-primary/5' : ''
+                  }`}
+                  onClick={() => setShowBiosphereOnly(true)}
+                >
+                  <TreePine className="h-4 w-4" />
+                  Elementary Flows
+                </Button>
+              </div>
+
+              <ScrollArea className="h-[300px]">
+                <div className="space-y-2">
+                  {searchResults.map((material) => (
+                    <div
+                      key={`${material.database}-${material.code}`}
+                      className="flex items-center justify-between rounded-lg border p-3 hover:bg-slate-50 cursor-pointer transition-colors"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        handleAddMaterial(material, selectedMaterialType)
+                      }}
+                    >
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-sm truncate">{material.name}</p>
+                        <div className="flex items-center gap-2 text-xs text-slate-500">
+                          <span>{material.database}</span>
+                          <span>•</span>
+                          <span>{material.location || 'Global'}</span>
+                        </div>
+                      </div>
+                      <Button size="sm" className="ml-3 h-8">
+                        Add
+                      </Button>
+                    </div>
+                  ))}
+                  {searchQuery.length >= 2 && searchResults.length === 0 && !isSearching && (
+                    <div className="p-4 text-center text-sm text-slate-500">
+                      No existing materials found
+                    </div>
+                  )}
+                  {searchQuery.length < 2 && (
+                    <div className="p-4 text-center text-sm text-slate-500">
+                      Type at least 2 characters to search
+                    </div>
+                  )}
+                  {isSearching && (
+                    <div className="p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Searching...
+                    </div>
+                  )}
+                </div>
+              </ScrollArea>
             </div>
-            <ToggleGroup type="single" value={viewMode} onValueChange={(value) => value && setViewMode(value as 'table' | 'grid')}>
-              <ToggleGroupItem value="table" aria-label="Table view">
-                <Table2 className="h-4 w-4" />
-              </ToggleGroupItem>
-              <ToggleGroupItem value="grid" aria-label="Grid view">
-                <Grid2x2 className="h-4 w-4" />
-              </ToggleGroupItem>
-            </ToggleGroup>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ExchangesGridExample
-            exchanges={exchanges}
-            onRemoveExchange={isEditable ? handleRemoveExchangeFromGrid : undefined}
-            onUpdateExchange={isEditable ? handleUpdateExchangeFromGrid : undefined}
-          />
-        </CardContent>
-      </Card>
+          </div>
+        )}
+
+        <ExchangesSideBySideGrid
+          exchanges={exchanges}
+          onRemoveExchange={isEditable ? handleRemoveExchangeFromGrid : undefined}
+          onUpdateExchange={isEditable ? handleUpdateExchangeFromGrid : undefined}
+          onAddInputClick={isEditable ? () => {
+            setSelectedMaterialType('input')
+            setSearchQuery('')
+            setShowSearch(true)
+          } : undefined}
+          onAddOutputClick={isEditable ? () => {
+            setSelectedMaterialType('output')
+            setSearchQuery('')
+            setShowSearch(true)
+          } : undefined}
+          isEditable={isEditable}
+        />
+      </div>
     )
   }
 
