@@ -106,7 +106,8 @@ const edgeTypes = {
 }
 
 function ActivityGraphInner() {
-  const { currentProject, databases, fetchProjects, isLoading, error } = useAppStore()
+  const { currentProject, databases, fetchProjects, fetchDatabases, isLoading, error } =
+    useAppStore()
   const { fitView } = useReactFlow()
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
   const [activities, setActivities] = useState<Activity[]>([])
@@ -1184,6 +1185,7 @@ function ActivityGraphInner() {
               databases={databases}
               selectedDatabase={selectedDatabase}
               onSelectDatabase={setSelectedDatabase}
+              onDatabaseCreated={fetchDatabases}
             />
           </div>
         )}
@@ -1415,7 +1417,6 @@ function ActivityGraphInner() {
         onSelectExisting={handleSelectExistingActivity}
         onCreateNew={handleCreateNewActivity}
         databases={databases}
-        activities={activities}
         sourceNodeId={pendingConnection?.sourceNodeId || null}
       />
 

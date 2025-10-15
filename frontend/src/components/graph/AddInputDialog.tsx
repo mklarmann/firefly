@@ -37,8 +37,9 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Check, ChevronsUpDown } from 'lucide-react'
+import { Check, ChevronsUpDown, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { api } from '@/services/api'
 import type { Activity, Database } from '@/types/api'
 
 interface AddInputDialogProps {
@@ -47,7 +48,6 @@ interface AddInputDialogProps {
   onSelectExisting: (database: string, code: string) => void
   onCreateNew: (database: string, code: string, name: string, unit: string, location: string) => void
   databases: Database[]
-  activities: Activity[]
   sourceNodeId: string | null
 }
 
@@ -57,7 +57,6 @@ export function AddInputDialog({
   onSelectExisting,
   onCreateNew,
   databases,
-  activities,
   sourceNodeId,
 }: AddInputDialogProps) {
   const [mode, setMode] = useState<'existing' | 'new'>('existing')
@@ -67,6 +66,7 @@ export function AddInputDialog({
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null)
   const [activityOpen, setActivityOpen] = useState(false)
   const [filteredActivities, setFilteredActivities] = useState<Activity[]>([])
+  const [loadingActivities, setLoadingActivities] = useState(false)
 
   // New activity creation
   const [newDatabase, setNewDatabase] = useState<string>('')
@@ -75,16 +75,31 @@ export function AddInputDialog({
   const [newUnit, setNewUnit] = useState<string>('kilogram')
   const [newLocation, setNewLocation] = useState<string>('GLO')
 
-  // Filter activities by selected database
+  // Fetch activities when database changes
   useEffect(() => {
-    if (selectedDatabase) {
-      setFilteredActivities(
-        activities.filter(a => a.database === selectedDatabase)
-      )
-    } else {
-      setFilteredActivities([])
+    const fetchActivities = async () => {
+      if (!selectedDatabase) {
+        setFilteredActivities([])
+        setSelectedActivity(null)
+        return
+      }
+
+      // Clear selected activity when database changes
+      setSelectedActivity(null)
+      setLoadingActivities(true)
+      try {
+        const result = await api.getActivities(selectedDatabase, 0, 50000)
+        setFilteredActivities(result.activities)
+      } catch (error) {
+        console.error('Failed to load activities:', error)
+        setFilteredActivities([])
+      } finally {
+        setLoadingActivities(false)
+      }
     }
-  }, [selectedDatabase, activities])
+
+    fetchActivities()
+  }, [selectedDatabase])
 
   // Reset state when dialog opens/closes
   useEffect(() => {
@@ -168,8 +183,14 @@ export function AddInputDialog({
                       aria-expanded={activityOpen}
                       className="w-full justify-between"
                       data-testid="existing-activity-select"
+                      disabled={loadingActivities}
                     >
-                      {selectedActivity ? (
+                      {loadingActivities ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                          <span>Loading activities...</span>
+                        </>
+                      ) : selectedActivity ? (
                         <span className="truncate">{selectedActivity.name}</span>
                       ) : (
                         "Select activity..."
@@ -181,33 +202,48 @@ export function AddInputDialog({
                     <Command>
                       <CommandInput placeholder="Search activities..." />
                       <CommandList>
-                        <CommandEmpty>No activities found.</CommandEmpty>
-                        <CommandGroup>
-                          {filteredActivities.slice(0, 100).map((activity) => (
-                            <CommandItem
-                              key={`${activity.database}-${activity.code}`}
-                              value={`${activity.name} ${activity.location} ${activity.code}`}
-                              onSelect={() => {
-                                setSelectedActivity(activity)
-                                setActivityOpen(false)
-                              }}
-                              data-testid={`activity-option-${activity.code}`}
-                            >
-                              <Check
-                                className={cn(
-                                  "mr-2 h-4 w-4",
-                                  selectedActivity?.code === activity.code ? "opacity-100" : "opacity-0"
-                                )}
-                              />
-                              <div className="flex-1 overflow-hidden">
-                                <div className="font-medium truncate">{activity.name}</div>
-                                <div className="text-sm text-muted-foreground truncate">
-                                  {activity.location} • {activity.unit}
-                                </div>
-                              </div>
-                            </CommandItem>
-                          ))}
-                        </CommandGroup>
+                        {loadingActivities ? (
+                          <div className="flex items-center justify-center p-4">
+                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                            <span className="text-sm text-muted-foreground">
+                              Loading activities...
+                            </span>
+                          </div>
+                        ) : (
+                          <>
+                            <CommandEmpty>No activities found.</CommandEmpty>
+                            <CommandGroup>
+                              {filteredActivities.slice(0, 100).map((activity) => (
+                                <CommandItem
+                                  key={`${activity.database}-${activity.code}`}
+                                  value={`${activity.name} ${activity.location} ${activity.code}`}
+                                  onSelect={() => {
+                                    setSelectedActivity(activity)
+                                    setActivityOpen(false)
+                                  }}
+                                  data-testid={`activity-option-${activity.code}`}
+                                >
+                                  <Check
+                                    className={cn(
+                                      "mr-2 h-4 w-4",
+                                      selectedActivity?.code === activity.code
+                                        ? "opacity-100"
+                                        : "opacity-0"
+                                    )}
+                                  />
+                                  <div className="flex-1 overflow-hidden">
+                                    <div className="font-medium truncate">
+                                      {activity.name}
+                                    </div>
+                                    <div className="text-sm text-muted-foreground truncate">
+                                      {activity.location} • {activity.unit}
+                                    </div>
+                                  </div>
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </>
+                        )}
                       </CommandList>
                     </Command>
                   </PopoverContent>
