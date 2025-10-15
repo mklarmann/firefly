@@ -12,7 +12,6 @@ settings = get_settings()
 os.environ["BRIGHTWAY2_DIR"] = settings.BRIGHTWAY2_DIR
 
 import bw2data as bd  # noqa: E402
-import bw2io  # noqa: E402
 import bw2calc  # noqa: E402
 from bw2io.remote import get_projects as get_remote_projects  # noqa: E402
 from bw2io.remote import install_project  # noqa: E402
@@ -551,12 +550,7 @@ class BrightwayService:
             raise
 
     def create_grouped_activity(
-        self,
-        database_name: str,
-        name: str,
-        location: str,
-        unit: str,
-        components: List[Dict]
+        self, database_name: str, name: str, location: str, unit: str, components: List[Dict]
     ) -> Dict:
         """
         Create a new grouped activity with multiple component exchanges.
@@ -577,6 +571,7 @@ class BrightwayService:
 
             # Generate unique code
             import time
+
             code = f"grouped_{int(time.time() * 1000)}"
 
             # Check if activity already exists (shouldn't happen with timestamp)
@@ -586,31 +581,23 @@ class BrightwayService:
             db = bd.Database(database_name)
 
             # Create the grouped activity
-            activity = db.new_activity(
-                code=code,
-                name=name,
-                unit=unit,
-                location=location
-            )
+            activity = db.new_activity(code=code, name=name, unit=unit, location=location)
 
             # Add comment to indicate it's a grouped activity
-            activity['comment'] = f"Grouped activity composed of {len(components)} components"
+            activity["comment"] = f"Grouped activity composed of {len(components)} components"
             activity.save()
 
             # Add production exchange
             activity.new_exchange(
-                amount=1.0,
-                type='production',
-                input=activity.key,
-                unit=unit
+                amount=1.0, type="production", input=activity.key, unit=unit
             ).save()
 
             # Add component exchanges
             for component in components:
                 try:
-                    comp_database = component.get('database')
-                    comp_code = component.get('code')
-                    comp_amount = component.get('amount', 1.0)
+                    comp_database = component.get("database")
+                    comp_code = component.get("code")
+                    comp_amount = component.get("amount", 1.0)
 
                     # Get the component activity
                     comp_activity = bd.get_activity((comp_database, comp_code))
@@ -618,12 +605,14 @@ class BrightwayService:
                     # Add as technosphere exchange
                     activity.new_exchange(
                         amount=comp_amount,
-                        type='technosphere',
+                        type="technosphere",
                         input=comp_activity.key,
-                        unit=comp_activity.get('unit', '')
+                        unit=comp_activity.get("unit", ""),
                     ).save()
 
-                    logger.info(f"Added component ({comp_database}, {comp_code}) with amount {comp_amount}")
+                    logger.info(
+                        f"Added component ({comp_database}, {comp_code}) with amount {comp_amount}"
+                    )
 
                 except Exception as comp_error:
                     logger.error(f"Failed to add component {component}: {comp_error}")
@@ -631,7 +620,10 @@ class BrightwayService:
 
             activity.save()
 
-            logger.info(f"Created grouped activity: ({database_name}, {code}) with {len(components)} components")
+            logger.info(
+                f"Created grouped activity: ({database_name}, {code}) "
+                f"with {len(components)} components"
+            )
 
             return {
                 "success": True,
@@ -639,18 +631,13 @@ class BrightwayService:
                 "code": code,
                 "name": name,
                 "num_components": len(components),
-                "message": f"Grouped activity '{name}' created successfully"
+                "message": f"Grouped activity '{name}' created successfully",
             }
         except Exception as e:
             logger.error(f"Failed to create grouped activity: {e}")
             raise
 
-    def get_consumers(
-        self,
-        database: str,
-        code: str,
-        limit: int = 50
-    ) -> List[Dict]:
+    def get_consumers(self, database: str, code: str, limit: int = 50) -> List[Dict]:
         """
         Find activities that consume this activity (downstream consumers).
 
@@ -738,7 +725,8 @@ class BrightwayService:
 
         Args:
             project_name: Name for the new project
-            remote_seed: Optional name of remote project to install (e.g., 'ecoinvent-3.10-biosphere')
+            remote_seed: Optional name of remote project to install
+                (e.g., 'ecoinvent-3.10-biosphere')
 
         Returns:
             Dictionary with success status and project information
@@ -840,9 +828,7 @@ class BrightwayService:
             # Get the score
             score = lca.score
 
-            logger.info(
-                f"LCA calculation for ({database}, {code}) with method {method}: {score}"
-            )
+            logger.info(f"LCA calculation for ({database}, {code}) with method {method}: {score}")
 
             return {
                 "activity": {"database": database, "code": code, "name": activity.get("name", "")},

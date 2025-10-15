@@ -7,7 +7,8 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
-import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield } from 'lucide-react'
+import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield, Plus } from 'lucide-react'
+import { NewProjectDialog } from '@/components/NewProjectDialog'
 import {
   Sidebar,
   SidebarContent,
@@ -93,11 +94,18 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
   const { searchQuery, setSearchQuery } = useSearch()
   const { user, logout } = useAuthStore()
   const { toggleUI } = useUI()
+  const { fetchProjects } = useAppStore()
   const [projectDropdownOpen, setProjectDropdownOpen] = useState(false)
+  const [newProjectDialogOpen, setNewProjectDialogOpen] = useState(false)
 
   const handleProjectSelect = (projectName: string) => {
     handleProjectSwitch(projectName)
     setProjectDropdownOpen(false)
+  }
+
+  const handleProjectCreated = async () => {
+    // Refresh the project list after creating a new project
+    await fetchProjects()
   }
 
   // Generate breadcrumb text from current path
@@ -133,7 +141,7 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
               {/* Projects Section */}
               <SidebarGroup>
                 <SidebarGroupLabel>Project</SidebarGroupLabel>
-                <div className="px-2">
+                <div className="px-2 space-y-2">
                   <Popover open={projectDropdownOpen} onOpenChange={setProjectDropdownOpen}>
                     <PopoverTrigger asChild>
                       <Button
@@ -185,6 +193,15 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                       </Command>
                     </PopoverContent>
                   </Popover>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start"
+                    onClick={() => setNewProjectDialogOpen(true)}
+                    data-testid="new-project-button"
+                  >
+                    <Plus className="mr-2 h-4 w-4" />
+                    New Project
+                  </Button>
                 </div>
               </SidebarGroup>
 
@@ -413,6 +430,13 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
           </main>
         </div>
       </div>
+
+      {/* New Project Dialog */}
+      <NewProjectDialog
+        open={newProjectDialogOpen}
+        onOpenChange={setNewProjectDialogOpen}
+        onProjectCreated={handleProjectCreated}
+      />
     </SidebarProvider>
   )
 }

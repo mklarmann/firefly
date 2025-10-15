@@ -19,6 +19,9 @@ import type {
   PermissionGrantRequest,
   PermissionResponse,
   UserSearchResponse,
+  RemoteProject,
+  ProjectCreateRequest,
+  ProjectCreateResponse,
 } from '@/types/api'
 
 // Check if running in Tauri
@@ -140,6 +143,16 @@ export const api = {
     const response = await apiClient.post<ProjectSwitchResponse>(
       `/projects/${projectName}/switch`
     )
+    return response.data
+  },
+
+  async getRemoteProjects(): Promise<RemoteProject[]> {
+    const response = await apiClient.get<RemoteProject[]>('/projects/remote')
+    return response.data
+  },
+
+  async createProject(data: ProjectCreateRequest): Promise<ProjectCreateResponse> {
+    const response = await apiClient.post<ProjectCreateResponse>('/projects/', data)
     return response.data
   },
 

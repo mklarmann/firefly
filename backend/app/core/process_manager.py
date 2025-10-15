@@ -206,6 +206,89 @@ class ProcessManager:
 
             raise
 
+    async def create_project(
+        self, user_id: int, project_name: str, remote_seed: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Create a new Brightway project and grant user owner permission.
+
+        Args:
+            user_id: User creating the project
+            project_name: Name for the new project
+            remote_seed: Optional remote project to seed from
+
+        Returns:
+            Project creation response
+
+        Raises:
+            ValueError: If project already exists
+            HTTPException: On other errors
+        """
+        import os
+        import bw2data as bd
+        from bw2io.remote import install_project
+
+        # Ensure BRIGHTWAY2_DIR is set
+        os.environ["BRIGHTWAY2_DIR"] = settings.BRIGHTWAY2_DIR
+
+        try:
+            # Check if project already exists
+            if project_name in bd.projects:
+                raise ValueError(f"Project '{project_name}' already exists")
+
+            if remote_seed:
+                # Install from remote project
+                logger.info(
+                    f"Creating project '{project_name}' with remote seed '{remote_seed}' "
+                    f"for user {user_id}..."
+                )
+                install_project(remote_seed, project_name, overwrite_existing=False)
+                bd.projects.set_current(project_name)
+
+                # Get project info
+                num_databases = len(bd.databases)
+                databases = list(bd.databases.keys())
+
+                logger.info(
+                    f"Created project '{project_name}' from remote: "
+                    f"{num_databases} databases installed"
+                )
+            else:
+                # Create empty project
+                logger.info(f"Creating empty project '{project_name}' for user {user_id}...")
+                bd.projects.set_current(project_name)
+
+                num_databases = 0
+                databases = []
+
+            # Grant user owner permission
+            if settings.MULTI_USER:
+                self.permissions_db.grant_permission(user_id, project_name, "owner")
+                logger.info(f"Granted owner permission on '{project_name}' to user {user_id}")
+
+            return {
+                "success": True,
+                "project": project_name,
+                "num_databases": num_databases,
+                "databases": databases,
+                "message": (
+                    f"Project '{project_name}' created successfully"
+                    + (
+                        f" with {num_databases} databases from '{remote_seed}'"
+                        if remote_seed
+                        else ""
+                    )
+                ),
+            }
+
+        except ValueError as e:
+            # Project already exists
+            logger.error(f"Failed to create project '{project_name}': {e}")
+            raise
+        except Exception as e:
+            logger.error(f"Failed to create project '{project_name}': {e}")
+            raise HTTPException(500, f"Failed to create project: {str(e)}")
+
     def _get_required_permission(self, operation_type: str) -> str:
         """Determine required permission level for an operation."""
         # Write operations require 'write' permission
