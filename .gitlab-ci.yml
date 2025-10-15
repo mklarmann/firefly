@@ -449,50 +449,55 @@ release:windows:
     - release:backend
   when: manual
   before_script:
-    - echo "Setting up Windows build environment..."
+    # All commands use PowerShell
+    - |
+      Write-Host "Setting up Windows build environment..."
 
-    # Install Rust using chocolatey
-    - choco install rust -y
-    - refreshenv
-    - rustc --version
+      # Install Rust using chocolatey
+      choco install rust -y
+      $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+      rustc --version
 
-    # Install Node.js using chocolatey
-    - choco install nodejs --version=${NODE_VERSION} -y
-    - refreshenv
-    - node --version
-    - npm --version
+      # Install Node.js using chocolatey
+      choco install nodejs --version=$env:NODE_VERSION -y
+      $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+      node --version
+      npm --version
 
-    # Install Visual Studio Build Tools if not present
-    - choco install visualstudio2022buildtools --package-parameters "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --passive" -y || echo "VS Build Tools already installed"
+      # Install Visual Studio Build Tools if not present (ignore errors if already installed)
+      $vsInstall = choco install visualstudio2022buildtools --package-parameters "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --passive" -y
+      if ($LASTEXITCODE -ne 0) { Write-Host "VS Build Tools already installed or installation skipped" }
 
-    # Install Python and uv (required for building backend with PyInstaller)
-    - echo "Installing Python and uv..."
-    - choco install python313 -y
-    - refreshenv
-    - python --version
-    - powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
-    - refreshenv
-    - $env:PATH += ";$env:USERPROFILE\.local\bin"
-    - uv --version
+      # Install Python and uv (required for building backend with PyInstaller)
+      Write-Host "Installing Python and uv..."
+      choco install python313 -y --force
+      $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+      python --version
+
+      # Install uv
+      irm https://astral.sh/uv/install.ps1 | iex
+      $env:PATH += ";$env:USERPROFILE\.local\bin"
+      uv --version
   script:
-    # Step 1: Build backend sidecar with PyInstaller
-    - echo "Building backend sidecar for Windows..."
-    - cd backend
-    - bash build_sidecar.sh
-    - cd ..
+    - |
+      # Step 1: Build backend sidecar with PyInstaller
+      Write-Host "Building backend sidecar for Windows..."
+      cd backend
+      bash build_sidecar.sh
+      cd ..
 
-    # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
-    - cd frontend
-    - npm ci
-    - npm run tauri build
+      # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
+      cd frontend
+      npm ci
+      npm run tauri build
 
-    # List built artifacts
-    - echo "Built artifacts:"
-    - dir src-tauri\target\release\bundle\msi\
+      # List built artifacts
+      Write-Host "Built artifacts:"
+      Get-ChildItem src-tauri\target\release\bundle\msi\
 
-    # Rename with version
-    - $VERSION = node -p "require('./package.json').version"
-    - ren "src-tauri\target\release\bundle\msi\*.msi" "Activity-Browser-${VERSION}-windows-x64.msi"
+      # Rename with version
+      $VERSION = node -p "require('./package.json').version"
+      Get-ChildItem "src-tauri\target\release\bundle\msi\*.msi" | Rename-Item -NewName "Activity-Browser-$VERSION-windows-x64.msi"
   artifacts:
     paths:
       - frontend/src-tauri/target/release/bundle/msi/*.msi
