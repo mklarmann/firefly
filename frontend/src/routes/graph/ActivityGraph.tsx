@@ -19,6 +19,7 @@ import {
   ReactFlowProvider,
   type Node,
   type Edge,
+  type OnConnectEnd,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {
@@ -251,7 +252,7 @@ function ActivityGraphInner() {
 
   // Handle connecting two existing nodes
   const handleConnectExistingNodes = useCallback(
-    async (sourceNodeId: string, targetNodeId: string) => {
+    async (sourceNodeId: string, targetNodeId: string, defaultAmount: number = 1, defaultUnit: string = 'unit') => {
       console.log(`Connecting existing nodes: ${sourceNodeId} -> ${targetNodeId}`)
 
       const [sourceDb, sourceCode] = sourceNodeId.split('::')
@@ -269,7 +270,7 @@ function ActivityGraphInner() {
 
         // Add exchange in backend (source is input to target)
         if (!currentProject) return
-        await api.addExchange(targetDb, targetCode, sourceDb, sourceCode, 0, 'technosphere')
+        await api.addExchange(targetDb, targetCode, sourceDb, sourceCode, defaultAmount, 'technosphere')
 
         // Add edge to graph
         const newEdge: GraphEdge = {
@@ -282,9 +283,10 @@ function ActivityGraphInner() {
             stroke: '#94a3b8',
             strokeWidth: 2,
           },
+          label: `${defaultAmount.toFixed(2)} ${defaultUnit}`,
           data: {
-            amount: 0,
-            unit: 'unit', // Will be updated when user edits
+            amount: defaultAmount,
+            unit: defaultUnit,
             onAmountChange: handleAmountChange,
             onDelete: handleEdgeDelete,
           },
@@ -307,22 +309,26 @@ function ActivityGraphInner() {
 
       console.log('Connection created:', connection)
 
-      // Check if target node exists (connecting to existing node)
-      const targetNode = nodes.find(n => n.id === connection.target)
+      // Connecting two existing nodes
+      handleConnectExistingNodes(connection.source, connection.target)
+    },
+    [handleConnectExistingNodes]
+  )
 
-      if (targetNode) {
-        // Connecting two existing nodes
-        handleConnectExistingNodes(connection.source, connection.target)
-      } else {
-        // Dragging to empty space - open dialog
+  // Handle connection end (for dragging to empty space)
+  const onConnectEnd: OnConnectEnd = useCallback(
+    (_event, connectionState) => {
+      // Only open dialog if we started from a node but didn't connect to anything
+      if (connectionState.fromNode && !connectionState.toNode) {
+        console.log('Connection dragged to empty space from:', connectionState.fromNode.id)
         setPendingConnection({
-          sourceNodeId: connection.source,
+          sourceNodeId: connectionState.fromNode.id,
           targetNodeId: null,
         })
         setAddInputDialogOpen(true)
       }
     },
-    [nodes, handleConnectExistingNodes]
+    []
   )
 
   // Handle selecting existing activity from dialog
@@ -337,8 +343,9 @@ function ActivityGraphInner() {
       const existingNode = nodes.find(n => n.id === inputNodeId)
 
       if (existingNode) {
-        // Node exists, just add the edge
-        await handleConnectExistingNodes(inputNodeId, targetNodeId)
+        // Node exists, just add the edge with amount 1 and the existing node's unit
+        const nodeUnit = existingNode.data.unit || 'unit'
+        await handleConnectExistingNodes(inputNodeId, targetNodeId, 1, nodeUnit)
       } else {
         // Fetch activity details to add to graph
         try {
@@ -372,8 +379,9 @@ function ActivityGraphInner() {
 
           setNodes((nds) => [...nds, newNode])
 
-          // Add exchange and edge
-          await handleConnectExistingNodes(inputNodeId, targetNodeId)
+          // Add exchange and edge with amount 1 and the activity's unit
+          const activityUnit = activity.unit || 'unit'
+          await handleConnectExistingNodes(inputNodeId, targetNodeId, 1, activityUnit)
 
           // Note: We don't rebuild the entire graph to avoid duplicate edges
           // The user can manually adjust node positions if needed
@@ -1322,6 +1330,7 @@ function ActivityGraphInner() {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            onConnectEnd={onConnectEnd}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
             fitView
