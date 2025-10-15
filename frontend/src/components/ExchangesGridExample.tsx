@@ -13,11 +13,13 @@ import type { ExchangesByType } from '@/types/api'
 interface ExchangesGridExampleProps {
   exchanges: ExchangesByType
   onRemoveExchange?: (type: 'production' | 'technosphere' | 'biosphere', index: number) => void
+  onUpdateExchange?: (type: 'production' | 'technosphere' | 'biosphere', index: number, field: 'amount' | 'unit', value: string | number) => void
 }
 
 export function ExchangesGridExample({
   exchanges,
   onRemoveExchange,
+  onUpdateExchange,
 }: ExchangesGridExampleProps) {
   const [activeTab, setActiveTab] = useState<'production' | 'technosphere' | 'biosphere'>('technosphere')
 
@@ -26,6 +28,14 @@ export function ExchangesGridExample({
       onRemoveExchange(activeTab, index)
     } else {
       console.log(`Remove ${activeTab} exchange at index ${index}`)
+    }
+  }
+
+  const handleUpdate = (index: number, field: 'amount' | 'unit', value: string | number) => {
+    if (onUpdateExchange) {
+      onUpdateExchange(activeTab, index, field, value)
+    } else {
+      console.log(`Update ${activeTab} exchange at index ${index}: ${field} = ${value}`)
     }
   }
 
@@ -56,6 +66,7 @@ export function ExchangesGridExample({
             exchanges={exchanges.production}
             type="production"
             onRemoveExchange={handleRemove}
+            onUpdateExchange={handleUpdate}
             height={400}
           />
         </TabsContent>
@@ -65,6 +76,7 @@ export function ExchangesGridExample({
             exchanges={exchanges.technosphere}
             type="technosphere"
             onRemoveExchange={handleRemove}
+            onUpdateExchange={handleUpdate}
             height={400}
           />
         </TabsContent>
@@ -74,6 +86,7 @@ export function ExchangesGridExample({
             exchanges={exchanges.biosphere}
             type="biosphere"
             onRemoveExchange={handleRemove}
+            onUpdateExchange={handleUpdate}
             height={400}
           />
         </TabsContent>

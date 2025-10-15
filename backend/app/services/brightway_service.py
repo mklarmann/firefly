@@ -179,6 +179,7 @@ class BrightwayService:
                     "input_key": exc.input.key if exc.input else None,
                     "input_name": exc.input.get("name", "") if exc.input else "",
                     "input_database": exc.input.key[0] if exc.input else "",
+                    "input_code": exc.input.key[1] if exc.input else "",
                     "input_location": exc.input.get("location", "") if exc.input else "",
                     "formula": exc.get("formula", ""),
                     "uncertainty_type": exc.get("uncertainty type", 0),
@@ -456,16 +457,25 @@ class BrightwayService:
     ) -> Dict:
         """Delete an exchange from an activity."""
         try:
+            logger.info(
+                f"delete_exchange called with: target=({target_database}, {target_code}), "
+                f"input=({input_database}, {input_code})"
+            )
+
             # Get target activity
             target_activity = bd.get_activity((target_database, target_code))
+            logger.info(f"Got target activity: {target_activity.key}")
 
             # Find and delete the exchange
             exchange_found = False
             for exc in target_activity.exchanges():
                 if exc.input and exc.input.key == (input_database, input_code):
-                    # Don't delete production exchanges
-                    if exc.get("type") == "production":
-                        raise ValueError("Cannot delete production exchange")
+                    # Don't delete the self-referencing production exchange
+                    # (the one where input equals the activity itself)
+                    if exc.get("type") == "production" and exc.input.key == target_activity.key:
+                        raise ValueError(
+                            "Cannot delete the primary production exchange of an activity"
+                        )
                     exc.delete()
                     exchange_found = True
                     break
