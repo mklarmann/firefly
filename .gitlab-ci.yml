@@ -388,6 +388,9 @@ release:macos:
   needs:
     - release:backend
   when: manual
+  variables:
+    # Prevent Homebrew from auto-updating, which slows down CI
+    HOMEBREW_NO_AUTO_UPDATE: "1"
   before_script:
     - echo "Setting up macOS build environment..."
     - sw_vers
@@ -453,6 +456,11 @@ release:windows:
     - |
       Write-Host "Setting up Windows build environment..."
 
+      # Install Git (includes Git Bash needed for build scripts)
+      Write-Host "Installing Git with Git Bash..."
+      choco install git -y --params '/GitOnlyOnPath /NoAutoCrlf /SChannel'
+      $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+
       # Install MinGW-w64 (provides dlltool.exe and other GNU binutils)
       Write-Host "Installing MinGW-w64..."
       choco install mingw -y
@@ -509,9 +517,10 @@ release:windows:
     expire_in: 7 days
 
 # Linux build (runs on Ubuntu with necessary build tools)
+# Note: Using Ubuntu 24.04 for native webkit2gtk-4.1 support (Tauri 2.0 requirement)
 release:linux:
   stage: release
-  image: ubuntu:22.04
+  image: ubuntu:24.04
   needs:
     - release:backend
   when: manual
@@ -535,7 +544,8 @@ release:linux:
 
     # Install Python and uv (required for building backend with PyInstaller)
     - echo "Installing Python and uv..."
-    - apt-get install -y python3.13 python3-pip || apt-get install -y python3 python3-pip
+    # Ubuntu 24.04 comes with Python 3.12, which is sufficient
+    - apt-get install -y python3 python3-pip python3-venv
     - python3 --version
     - curl -LsSf https://astral.sh/uv/install.sh | sh
     - export PATH="$HOME/.local/bin:$PATH"
