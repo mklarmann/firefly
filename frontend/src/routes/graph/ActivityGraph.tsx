@@ -4,7 +4,6 @@
  * Displays a single activity with its inputs (left) and outputs (right)
  * with configurable depth for upstream and downstream traversal
  */
-// @ts-nocheck - React Flow type compatibility issues
 import { useEffect, useState, useCallback } from 'react'
 import {
   ReactFlow,

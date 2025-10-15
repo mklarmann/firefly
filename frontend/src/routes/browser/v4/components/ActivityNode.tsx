@@ -1,4 +1,3 @@
-// @ts-nocheck - Type compatibility issues
 import { memo } from 'react'
 import { Handle, Position } from '@xyflow/react'
 import { Package, MapPin, Database } from 'lucide-react'

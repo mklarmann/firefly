@@ -23,7 +23,7 @@ type ReactFlowEdge = {
   type?: string
   animated?: boolean
   label?: string
-  style?: Record<string, any>
+  style?: React.CSSProperties
   selected?: boolean
 }
 

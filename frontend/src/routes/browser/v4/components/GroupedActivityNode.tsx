@@ -1,11 +1,17 @@
-// @ts-nocheck - Type compatibility issues
 import { memo } from 'react'
 import { Handle, Position } from '@xyflow/react'
 import { Layers, MapPin, Database, ChevronRight } from 'lucide-react'
 import type { Activity } from '@/types/api'
 
+interface ComponentActivity {
+  database: string
+  code: string
+  name: string
+  amount: number
+}
+
 interface GroupedActivityNodeData {
-  activity: Activity
+  activity: Activity & { _components?: ComponentActivity[] }
   amount: number
   label: string
   isMultiSelected?: boolean
@@ -18,7 +24,7 @@ interface GroupedActivityNodeProps {
 
 export const GroupedActivityNode = memo(({ data, selected }: GroupedActivityNodeProps) => {
   const { activity, amount, isMultiSelected } = data
-  const componentCount = (activity as any)._components?.length || 0
+  const componentCount = activity._components?.length || 0
 
   return (
     <div
