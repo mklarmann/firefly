@@ -722,12 +722,15 @@ class BrightwayService:
         Get list of available remote projects that can be installed.
 
         Returns:
-            List of remote projects with their names
+            List of remote projects with their names (excludes broken projects)
         """
         try:
             remote_projects = get_remote_projects()
-            # Convert dict to list format
-            return [{"name": name} for name in remote_projects.keys()]
+            # Convert dict to list format, excluding broken projects
+            # ecoinvent-3.8 is broken and should not be shown
+            return [
+                {"name": name} for name in remote_projects.keys() if "ecoinvent-3.8" not in name
+            ]
         except Exception as e:
             logger.error(f"Failed to get remote projects: {e}")
             raise
