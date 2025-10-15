@@ -3,7 +3,13 @@
 from fastapi import APIRouter, HTTPException, Depends
 from typing import List, Optional
 
-from app.models.project import Project, ProjectSwitch
+from app.models.project import (
+    Project,
+    ProjectSwitch,
+    RemoteProject,
+    ProjectCreate,
+    ProjectCreateResponse,
+)
 from app.services.brightway_service import brightway_service
 from app.core.config import get_settings
 from app.core.process_manager import get_process_manager
@@ -125,3 +131,53 @@ async def get_current_project(user: Optional[dict] = Depends(get_current_user_op
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to get current project: {str(e)}")
+
+
+@router.get("/remote", response_model=List[RemoteProject])
+async def list_remote_projects():
+    """List available remote projects that can be installed.
+
+    Returns projects like 'ecoinvent-3.10-biosphere' that include
+    biosphere flows and LCIA methods for LCA calculations.
+    """
+    try:
+        remote_projects = brightway_service.get_remote_projects()
+        return remote_projects
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to get remote projects: {str(e)}")
+
+
+@router.post("/", response_model=ProjectCreateResponse, status_code=201)
+async def create_project(
+    project_data: ProjectCreate, user: Optional[dict] = Depends(get_current_user_optional)
+):
+    """Create a new brightway project, optionally seeding from a remote project.
+
+    In single-user mode, creates the project immediately.
+    In multi-user mode, creates the project and grants the user owner permission.
+    """
+    try:
+        if settings.MULTI_USER:
+            # Multi-user mode: create project and grant permission
+            if not user:
+                raise HTTPException(401, "Authentication required in multi-user mode")
+
+            process_manager = get_process_manager()
+
+            # Create project via worker
+            result = await process_manager.create_project(
+                user["user_id"], project_data.name, project_data.remote_seed
+            )
+
+            return result
+        else:
+            # Single-user mode: use brightway service
+            result = brightway_service.create_project(project_data.name, project_data.remote_seed)
+            return result
+    except HTTPException:
+        raise
+    except ValueError as e:
+        # Project already exists or invalid remote seed
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to create project: {str(e)}")

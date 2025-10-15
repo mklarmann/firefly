@@ -21,3 +21,26 @@ class ProjectSwitch(BaseModel):
     project: str
     num_databases: Optional[int] = 0  # Optional for multi-user mode
     message: Optional[str] = None  # For multi-user mode status messages
+
+
+class RemoteProject(BaseModel):
+    """Remote project available for installation."""
+
+    name: str
+
+
+class ProjectCreate(BaseModel):
+    """Request model for creating a new project."""
+
+    name: str
+    remote_seed: Optional[str] = None  # Optional remote project to seed from
+
+
+class ProjectCreateResponse(BaseModel):
+    """Response model for project creation."""
+
+    success: bool
+    project: str
+    num_databases: int
+    databases: List[str]
+    message: str

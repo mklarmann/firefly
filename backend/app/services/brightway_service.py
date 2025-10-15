@@ -12,6 +12,10 @@ settings = get_settings()
 os.environ["BRIGHTWAY2_DIR"] = settings.BRIGHTWAY2_DIR
 
 import bw2data as bd  # noqa: E402
+import bw2io  # noqa: E402
+import bw2calc  # noqa: E402
+from bw2io.remote import get_projects as get_remote_projects  # noqa: E402
+from bw2io.remote import install_project  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -703,6 +707,152 @@ class BrightwayService:
 
         except Exception as e:
             logger.error(f"Error finding consumers for ({database}, {code}): {e}")
+            raise
+
+    def get_current_project(self) -> Optional[str]:
+        """Get the currently active project name."""
+        return bd.projects.current
+
+    def get_remote_projects(self) -> List[Dict]:
+        """
+        Get list of available remote projects that can be installed.
+
+        Returns:
+            List of remote projects with their names
+        """
+        try:
+            remote_projects = get_remote_projects()
+            # Convert dict to list format
+            return [{"name": name} for name in remote_projects.keys()]
+        except Exception as e:
+            logger.error(f"Failed to get remote projects: {e}")
+            raise
+
+    def create_project(
+        self,
+        project_name: str,
+        remote_seed: Optional[str] = None,
+    ) -> Dict:
+        """
+        Create a new brightway project, optionally seeding from a remote project.
+
+        Args:
+            project_name: Name for the new project
+            remote_seed: Optional name of remote project to install (e.g., 'ecoinvent-3.10-biosphere')
+
+        Returns:
+            Dictionary with success status and project information
+        """
+        try:
+            # Check if project already exists
+            if project_name in bd.projects:
+                raise ValueError(f"Project '{project_name}' already exists")
+
+            if remote_seed:
+                # Install from remote project
+                logger.info(
+                    f"Creating project '{project_name}' with remote seed '{remote_seed}'..."
+                )
+                install_project(remote_seed, project_name, overwrite_existing=False)
+                bd.projects.set_current(project_name)
+
+                # Get project info
+                num_databases = len(bd.databases)
+                databases = list(bd.databases.keys())
+
+                logger.info(
+                    f"Created project '{project_name}' from remote: "
+                    f"{num_databases} databases installed"
+                )
+            else:
+                # Create empty project
+                logger.info(f"Creating empty project '{project_name}'...")
+                bd.projects.set_current(project_name)
+
+                num_databases = 0
+                databases = []
+
+            return {
+                "success": True,
+                "project": project_name,
+                "num_databases": num_databases,
+                "databases": databases,
+                "message": (
+                    f"Project '{project_name}' created successfully"
+                    + (f" (seeded from {remote_seed})" if remote_seed else " (empty)")
+                ),
+            }
+        except Exception as e:
+            logger.error(f"Failed to create project '{project_name}': {e}")
+            raise
+
+    def get_lcia_methods(self, limit: Optional[int] = None) -> List[Dict]:
+        """
+        Get available LCIA methods in the current project.
+
+        Args:
+            limit: Optional limit on number of methods to return
+
+        Returns:
+            List of LCIA methods with their names
+        """
+        try:
+            methods = list(bd.methods)
+            if limit:
+                methods = methods[:limit]
+
+            return [{"name": method} for method in methods]
+        except Exception as e:
+            logger.error(f"Failed to get LCIA methods: {e}")
+            raise
+
+    def calculate_lca(
+        self,
+        database: str,
+        code: str,
+        method: tuple,
+        amount: float = 1.0,
+    ) -> Dict:
+        """
+        Perform LCA calculation for an activity.
+
+        Args:
+            database: Database name
+            code: Activity code
+            method: LCIA method as tuple (e.g., ('IPCC 2013', 'climate change', 'GWP 100a'))
+            amount: Functional unit amount (default 1.0)
+
+        Returns:
+            Dictionary with LCA score and metadata
+        """
+        try:
+            # Get the activity
+            activity = bd.get_activity((database, code))
+
+            # Create functional unit
+            functional_unit = {activity: amount}
+
+            # Perform LCA calculation
+            lca = bw2calc.LCA(functional_unit, method)
+            lca.lci()
+            lca.lcia()
+
+            # Get the score
+            score = lca.score
+
+            logger.info(
+                f"LCA calculation for ({database}, {code}) with method {method}: {score}"
+            )
+
+            return {
+                "activity": {"database": database, "code": code, "name": activity.get("name", "")},
+                "method": method,
+                "amount": amount,
+                "score": float(score),
+                "unit": activity.get("unit", ""),
+            }
+        except Exception as e:
+            logger.error(f"Failed to calculate LCA for ({database}, {code}): {e}")
             raise
 
 
