@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
-import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, LogOut, User, Target, Shield } from 'lucide-react'
+import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
@@ -247,6 +247,20 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                                 <span>Browser v3</span>
                                 <SidebarMenuBadge className="bg-purple-500 text-white hover:bg-purple-600 ml-auto">
                                   Beta
+                                </SidebarMenuBadge>
+                              </Link>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                          <SidebarMenuSubItem>
+                            <SidebarMenuSubButton
+                              asChild
+                              isActive={location.pathname === '/browser/v4'}
+                            >
+                              <Link to="/browser/v4">
+                                <Network className="h-4 w-4" />
+                                <span>Browser v4: Designer</span>
+                                <SidebarMenuBadge className="bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600 ml-auto">
+                                  New
                                 </SidebarMenuBadge>
                               </Link>
                             </SidebarMenuSubButton>

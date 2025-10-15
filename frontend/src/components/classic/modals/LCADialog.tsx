@@ -1,0 +1,155 @@
+import React from 'react'
+import type { Activity, Method } from '../../../types/api'
+
+interface LCADialogProps {
+  isOpen: boolean
+  activity: Activity | null
+  amount: number
+  methods: Method[]
+  selectedMethod: string
+  isLoadingMethods: boolean
+  isCalculating: boolean
+  error: string | null
+  onAmountChange: (amount: number) => void
+  onMethodChange: (method: string) => void
+  onCalculate: () => void
+  onClose: () => void
+}
+
+export const LCADialog: React.FC<LCADialogProps> = ({
+  isOpen,
+  activity,
+  amount,
+  methods,
+  selectedMethod,
+  isLoadingMethods,
+  isCalculating,
+  error,
+  onAmountChange,
+  onMethodChange,
+  onCalculate,
+  onClose,
+}) => {
+  if (!isOpen || !activity) return null
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto m-4">
+        {/* Header */}
+        <div className="border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+          <h2 className="text-xl font-semibold text-gray-900">Calculate LCA</h2>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600"
+            data-testid="close-lca-dialog"
+          >
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="px-6 py-4 space-y-6">
+          {/* Activity Info */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Activity
+            </label>
+            <div className="text-sm text-gray-900 bg-gray-50 p-3 rounded border border-gray-200">
+              <div className="font-medium">{activity.name}</div>
+              <div className="text-gray-600 mt-1">
+                {activity.location && <span>{activity.location} • </span>}
+                <span>{activity.database}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Amount Input */}
+          <div>
+            <label htmlFor="amount" className="block text-sm font-medium text-gray-700 mb-1">
+              Amount
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                id="amount"
+                type="number"
+                value={amount}
+                onChange={(e) => onAmountChange(parseFloat(e.target.value) || 0)}
+                step="0.01"
+                min="0"
+                className="flex-1 border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                data-testid="lca-amount-input"
+              />
+              <span className="text-sm text-gray-600 min-w-[80px]">{activity.unit}</span>
+            </div>
+          </div>
+
+          {/* Method Selection */}
+          <div>
+            <label htmlFor="method" className="block text-sm font-medium text-gray-700 mb-1">
+              Impact Assessment Method
+            </label>
+            {isLoadingMethods ? (
+              <div className="text-sm text-gray-500 py-2">Loading methods...</div>
+            ) : methods.length > 0 ? (
+              <select
+                id="method"
+                value={selectedMethod}
+                onChange={(e) => onMethodChange(e.target.value)}
+                className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                data-testid="lca-method-select"
+              >
+                {methods.map((method) => (
+                  <option key={method.display_name} value={method.display_name}>
+                    {method.display_name} ({method.unit})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div className="text-sm text-amber-600 bg-amber-50 p-3 rounded border border-amber-200">
+                {error || 'No impact methods available'}
+              </div>
+            )}
+          </div>
+
+          {/* Error Display */}
+          {error && !isLoadingMethods && methods.length > 0 && (
+            <div className="bg-red-50 border border-red-200 rounded p-3 text-sm text-red-700" data-testid="lca-error">
+              {error}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="border-t border-gray-200 px-6 py-4 flex justify-end gap-3">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded"
+            disabled={isCalculating}
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onCalculate}
+            disabled={isCalculating || methods.length === 0 || amount <= 0}
+            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed flex items-center gap-2"
+            data-testid="calculate-lca-button-submit"
+          >
+            {isCalculating ? (
+              <>
+                <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span>Calculating...</span>
+              </>
+            ) : (
+              'Calculate'
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

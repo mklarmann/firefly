@@ -224,6 +224,23 @@ export const api = {
     return response.data
   },
 
+  async createGroupedActivity(
+    database: string,
+    name: string,
+    location: string,
+    unit: string,
+    components: Array<{ database: string; code: string; name: string; amount: number }>
+  ): Promise<{ success: boolean; database: string; code: string; name: string; message: string }> {
+    const response = await apiClient.post('/activities/create-grouped', {
+      database,
+      name,
+      location,
+      unit,
+      components,
+    })
+    return response.data
+  },
+
   /**
    * LCA Calculations API
    */

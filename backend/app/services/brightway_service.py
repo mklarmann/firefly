@@ -546,7 +546,107 @@ class BrightwayService:
             logger.error(f"Error searching for activities: {e}")
             raise
 
-    def get_consumers(self, database: str, code: str, limit: int = 50) -> List[Dict]:
+    def create_grouped_activity(
+        self,
+        database_name: str,
+        name: str,
+        location: str,
+        unit: str,
+        components: List[Dict]
+    ) -> Dict:
+        """
+        Create a new grouped activity with multiple component exchanges.
+
+        Args:
+            database_name: Target database for the new activity
+            name: Name of the grouped activity
+            location: Geographic location
+            unit: Unit of measurement
+            components: List of dicts with keys: database, code, amount
+
+        Returns:
+            Dict with success status and created activity details
+        """
+        try:
+            if database_name not in bd.databases:
+                raise ValueError(f"Database '{database_name}' does not exist")
+
+            # Generate unique code
+            import time
+            code = f"grouped_{int(time.time() * 1000)}"
+
+            # Check if activity already exists (shouldn't happen with timestamp)
+            if (database_name, code) in bd.mapping:
+                raise ValueError(f"Activity with code '{code}' already exists in '{database_name}'")
+
+            db = bd.Database(database_name)
+
+            # Create the grouped activity
+            activity = db.new_activity(
+                code=code,
+                name=name,
+                unit=unit,
+                location=location
+            )
+
+            # Add comment to indicate it's a grouped activity
+            activity['comment'] = f"Grouped activity composed of {len(components)} components"
+            activity.save()
+
+            # Add production exchange
+            activity.new_exchange(
+                amount=1.0,
+                type='production',
+                input=activity.key,
+                unit=unit
+            ).save()
+
+            # Add component exchanges
+            for component in components:
+                try:
+                    comp_database = component.get('database')
+                    comp_code = component.get('code')
+                    comp_amount = component.get('amount', 1.0)
+
+                    # Get the component activity
+                    comp_activity = bd.get_activity((comp_database, comp_code))
+
+                    # Add as technosphere exchange
+                    activity.new_exchange(
+                        amount=comp_amount,
+                        type='technosphere',
+                        input=comp_activity.key,
+                        unit=comp_activity.get('unit', '')
+                    ).save()
+
+                    logger.info(f"Added component ({comp_database}, {comp_code}) with amount {comp_amount}")
+
+                except Exception as comp_error:
+                    logger.error(f"Failed to add component {component}: {comp_error}")
+                    # Continue adding other components even if one fails
+
+            activity.save()
+
+            logger.info(f"Created grouped activity: ({database_name}, {code}) with {len(components)} components")
+
+            return {
+                "success": True,
+                "database": database_name,
+                "code": code,
+                "name": name,
+                "num_components": len(components),
+                "message": f"Grouped activity '{name}' created successfully"
+            }
+        except Exception as e:
+            logger.error(f"Failed to create grouped activity: {e}")
+            raise
+
+    def get_consumers(
+        self,
+        database: str,
+        code: str,
+        limit: int = 50
+    ) -> List[Dict]:
         """
         Find activities that consume this activity (downstream consumers).
 
