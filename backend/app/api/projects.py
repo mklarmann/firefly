@@ -180,8 +180,8 @@ async def create_project(
 ):
     """Create a new brightway project, optionally seeding from a remote project.
 
-    In single-user mode, creates the project immediately.
-    In multi-user mode, creates the project and grants the user owner permission.
+    In single-user mode, creates the project immediately and switches to it.
+    In multi-user mode, creates the project, grants the user owner permission, and switches to it.
     """
     try:
         if settings.MULTI_USER:
@@ -196,9 +196,13 @@ async def create_project(
                 user["user_id"], project_data.name, project_data.remote_seed
             )
 
+            # Automatically switch to the newly created project
+            process_manager.set_current_project(user["user_id"], project_data.name)
+
             return result
         else:
             # Single-user mode: use brightway service
+            # Note: brightway_service.create_project already calls bd.projects.set_current()
             result = brightway_service.create_project(project_data.name, project_data.remote_seed)
             return result
     except HTTPException:
@@ -331,6 +335,7 @@ async def restore_project(
 
     Accepts a backup file upload and restores the project.
     Optionally provide a new project name, otherwise uses the original name.
+    Automatically switches to the restored project.
     """
     try:
         # Validate file type
@@ -356,9 +361,15 @@ async def restore_project(
                     user["user_id"], temp_path, project_name=project_name, overwrite=overwrite
                 )
 
+                # Automatically switch to the restored project
+                restored_project_name = result.get("project", project_name)
+                if restored_project_name:
+                    process_manager.set_current_project(user["user_id"], restored_project_name)
+
                 return ProjectCreateResponse(**result)
             else:
                 # Single-user mode: use brightway service
+                # Note: brightway_service.restore_project already calls bd.projects.set_current()
                 result = brightway_service.restore_project(
                     temp_path, project_name=project_name, overwrite=overwrite
                 )
