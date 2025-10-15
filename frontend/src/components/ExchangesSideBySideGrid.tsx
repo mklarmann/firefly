@@ -62,8 +62,11 @@ export function ExchangesSideBySideGrid({
   const [activeGrid, setActiveGrid] = useState<'input' | 'output' | null>('input')
 
   // Combine technosphere and biosphere into input materials
+  // Add type information to each exchange
   const inputMaterials = useMemo(() => {
-    return [...exchanges.technosphere, ...exchanges.biosphere]
+    const techWithType = exchanges.technosphere.map(ex => ({...ex, type: 'technosphere' as const}))
+    const bioWithType = exchanges.biosphere.map(ex => ({...ex, type: 'biosphere' as const}))
+    return [...techWithType, ...bioWithType]
   }, [exchanges.technosphere, exchanges.biosphere])
 
   // Production flows are output materials

@@ -408,14 +408,14 @@ export function ExchangesGrid({
             y={y + (height - 20) / 2}
             width={70}
             height={20}
-            fill={getBadgeColor(type)}
+            fill={getBadgeColor((exchange as any).type || type)}
             cornerRadius={10}
           />
           <Text
             x={x + width - 85}
             y={y + height / 2 - 5}
             width={70}
-            text={type}
+            text={(exchange as any).type || type}
             fontSize={10}
             fill="#ffffff"
             align="center"
