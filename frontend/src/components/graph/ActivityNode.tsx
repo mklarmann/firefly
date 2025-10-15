@@ -167,23 +167,26 @@ const ActivityNode = memo(({ data, id }: ActivityNodeProps) => {
       </div>
 
       {/* Input Handle (Right side - where edges come IN from upstream) */}
-      <Handle
-        type="target"
-        position={Position.Right}
-        isConnectable={true}
-        style={{
-          width: '12px',
-          height: '12px',
-          background: style.borderColor,
-          border: '2px solid white',
-          borderRadius: '50%',
-          right: '-6px',
-          cursor: 'crosshair',
-          zIndex: 10,
-        }}
-        onMouseDown={(e) => e.stopPropagation()}
-        onClick={(e) => e.stopPropagation()}
-      />
+      {/* Hide for biosphere nodes - they cannot have inputs */}
+      {!isBiosphere && (
+        <Handle
+          type="target"
+          position={Position.Right}
+          isConnectable={true}
+          style={{
+            width: '12px',
+            height: '12px',
+            background: style.borderColor,
+            border: '2px solid white',
+            borderRadius: '50%',
+            right: '-6px',
+            cursor: 'crosshair',
+            zIndex: 10,
+          }}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+        />
+      )}
 
       {/* Expand Button - Shows when there are hidden inputs (not for biosphere nodes) */}
       {hasHiddenInputs && !isBiosphere && (
