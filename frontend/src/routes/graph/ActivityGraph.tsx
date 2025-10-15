@@ -4,7 +4,6 @@
  * Displays a single activity with its inputs (left) and outputs (right)
  * with configurable depth for upstream and downstream traversal
  */
-// @ts-nocheck - React Flow type compatibility issues
 import { useEffect, useState, useCallback } from 'react'
 import {
   ReactFlow,
@@ -1054,7 +1053,8 @@ function ActivityGraphInner() {
         hidden: hiddenNodeIds.has(edge.source) || hiddenNodeIds.has(edge.target),
       }))
     )
-  }, [collapsedNodes, setNodes, setEdges, edges, nodes.length])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collapsedNodes])
 
   // Loading and error states
   if (isLoading) {

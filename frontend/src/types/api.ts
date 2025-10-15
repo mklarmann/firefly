@@ -192,4 +192,36 @@ export interface UserSearchResponse {
   users: UserSearchResult[]
 }
 
+// Project Creation Types
+
+export interface RemoteProject {
+  name: string
+}
+
+export interface ProjectCreateRequest {
+  name: string
+  remote_seed?: string
+}
+
+export interface ProjectCreateResponse {
+  success: boolean
+  project: string
+  num_databases: number
+  databases: string[]
+  message: string
+}
+
+export interface ProjectBackupResponse {
+  success: boolean
+  project: string
+  backup_path: string
+  message: string
+}
+
+export interface ProjectRestoreRequest {
+  file: File
+  project_name?: string
+  overwrite?: boolean
+}
+
 // Force reload timestamp: 2025-10-14

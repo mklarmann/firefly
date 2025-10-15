@@ -12,6 +12,10 @@ settings = get_settings()
 os.environ["BRIGHTWAY2_DIR"] = settings.BRIGHTWAY2_DIR
 
 import bw2data as bd  # noqa: E402
+import bw2calc  # noqa: E402
+from bw2io.remote import get_projects as get_remote_projects  # noqa: E402
+from bw2io.remote import install_project  # noqa: E402
+from bw2io.backup import backup_project_directory, restore_project_directory  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -547,12 +551,7 @@ class BrightwayService:
             raise
 
     def create_grouped_activity(
-        self,
-        database_name: str,
-        name: str,
-        location: str,
-        unit: str,
-        components: List[Dict]
+        self, database_name: str, name: str, location: str, unit: str, components: List[Dict]
     ) -> Dict:
         """
         Create a new grouped activity with multiple component exchanges.
@@ -573,6 +572,7 @@ class BrightwayService:
 
             # Generate unique code
             import time
+
             code = f"grouped_{int(time.time() * 1000)}"
 
             # Check if activity already exists (shouldn't happen with timestamp)
@@ -582,31 +582,23 @@ class BrightwayService:
             db = bd.Database(database_name)
 
             # Create the grouped activity
-            activity = db.new_activity(
-                code=code,
-                name=name,
-                unit=unit,
-                location=location
-            )
+            activity = db.new_activity(code=code, name=name, unit=unit, location=location)
 
             # Add comment to indicate it's a grouped activity
-            activity['comment'] = f"Grouped activity composed of {len(components)} components"
+            activity["comment"] = f"Grouped activity composed of {len(components)} components"
             activity.save()
 
             # Add production exchange
             activity.new_exchange(
-                amount=1.0,
-                type='production',
-                input=activity.key,
-                unit=unit
+                amount=1.0, type="production", input=activity.key, unit=unit
             ).save()
 
             # Add component exchanges
             for component in components:
                 try:
-                    comp_database = component.get('database')
-                    comp_code = component.get('code')
-                    comp_amount = component.get('amount', 1.0)
+                    comp_database = component.get("database")
+                    comp_code = component.get("code")
+                    comp_amount = component.get("amount", 1.0)
 
                     # Get the component activity
                     comp_activity = bd.get_activity((comp_database, comp_code))
@@ -614,12 +606,14 @@ class BrightwayService:
                     # Add as technosphere exchange
                     activity.new_exchange(
                         amount=comp_amount,
-                        type='technosphere',
+                        type="technosphere",
                         input=comp_activity.key,
-                        unit=comp_activity.get('unit', '')
+                        unit=comp_activity.get("unit", ""),
                     ).save()
 
-                    logger.info(f"Added component ({comp_database}, {comp_code}) with amount {comp_amount}")
+                    logger.info(
+                        f"Added component ({comp_database}, {comp_code}) with amount {comp_amount}"
+                    )
 
                 except Exception as comp_error:
                     logger.error(f"Failed to add component {component}: {comp_error}")
@@ -627,7 +621,10 @@ class BrightwayService:
 
             activity.save()
 
-            logger.info(f"Created grouped activity: ({database_name}, {code}) with {len(components)} components")
+            logger.info(
+                f"Created grouped activity: ({database_name}, {code}) "
+                f"with {len(components)} components"
+            )
 
             return {
                 "success": True,
@@ -635,18 +632,13 @@ class BrightwayService:
                 "code": code,
                 "name": name,
                 "num_components": len(components),
-                "message": f"Grouped activity '{name}' created successfully"
+                "message": f"Grouped activity '{name}' created successfully",
             }
         except Exception as e:
             logger.error(f"Failed to create grouped activity: {e}")
             raise
 
-    def get_consumers(
-        self,
-        database: str,
-        code: str,
-        limit: int = 50
-    ) -> List[Dict]:
+    def get_consumers(self, database: str, code: str, limit: int = 50) -> List[Dict]:
         """
         Find activities that consume this activity (downstream consumers).
 
@@ -703,6 +695,250 @@ class BrightwayService:
 
         except Exception as e:
             logger.error(f"Error finding consumers for ({database}, {code}): {e}")
+            raise
+
+    def get_current_project(self) -> Optional[str]:
+        """Get the currently active project name."""
+        return bd.projects.current
+
+    def get_remote_projects(self) -> List[Dict]:
+        """
+        Get list of available remote projects that can be installed.
+
+        Returns:
+            List of remote projects with their names
+        """
+        try:
+            remote_projects = get_remote_projects()
+            # Convert dict to list format
+            return [{"name": name} for name in remote_projects.keys()]
+        except Exception as e:
+            logger.error(f"Failed to get remote projects: {e}")
+            raise
+
+    def create_project(
+        self,
+        project_name: str,
+        remote_seed: Optional[str] = None,
+    ) -> Dict:
+        """
+        Create a new brightway project, optionally seeding from a remote project.
+
+        Args:
+            project_name: Name for the new project
+            remote_seed: Optional name of remote project to install
+                (e.g., 'ecoinvent-3.10-biosphere')
+
+        Returns:
+            Dictionary with success status and project information
+        """
+        try:
+            # Check if project already exists
+            if project_name in bd.projects:
+                raise ValueError(f"Project '{project_name}' already exists")
+
+            if remote_seed:
+                # Install from remote project
+                logger.info(
+                    f"Creating project '{project_name}' with remote seed '{remote_seed}'..."
+                )
+                install_project(remote_seed, project_name, overwrite_existing=False)
+                bd.projects.set_current(project_name)
+
+                # Get project info
+                num_databases = len(bd.databases)
+                databases = list(bd.databases.keys())
+
+                logger.info(
+                    f"Created project '{project_name}' from remote: "
+                    f"{num_databases} databases installed"
+                )
+            else:
+                # Create empty project
+                logger.info(f"Creating empty project '{project_name}'...")
+                bd.projects.set_current(project_name)
+
+                num_databases = 0
+                databases = []
+
+            return {
+                "success": True,
+                "project": project_name,
+                "num_databases": num_databases,
+                "databases": databases,
+                "message": (
+                    f"Project '{project_name}' created successfully"
+                    + (f" (seeded from {remote_seed})" if remote_seed else " (empty)")
+                ),
+            }
+        except Exception as e:
+            logger.error(f"Failed to create project '{project_name}': {e}")
+            raise
+
+    def get_lcia_methods(self, limit: Optional[int] = None) -> List[Dict]:
+        """
+        Get available LCIA methods in the current project.
+
+        Args:
+            limit: Optional limit on number of methods to return
+
+        Returns:
+            List of LCIA methods with their names
+        """
+        try:
+            methods = list(bd.methods)
+            if limit:
+                methods = methods[:limit]
+
+            return [{"name": method} for method in methods]
+        except Exception as e:
+            logger.error(f"Failed to get LCIA methods: {e}")
+            raise
+
+    def calculate_lca(
+        self,
+        database: str,
+        code: str,
+        method: tuple,
+        amount: float = 1.0,
+    ) -> Dict:
+        """
+        Perform LCA calculation for an activity.
+
+        Args:
+            database: Database name
+            code: Activity code
+            method: LCIA method as tuple (e.g., ('IPCC 2013', 'climate change', 'GWP 100a'))
+            amount: Functional unit amount (default 1.0)
+
+        Returns:
+            Dictionary with LCA score and metadata
+        """
+        try:
+            # Get the activity
+            activity = bd.get_activity((database, code))
+
+            # Create functional unit
+            functional_unit = {activity: amount}
+
+            # Perform LCA calculation
+            lca = bw2calc.LCA(functional_unit, method)
+            lca.lci()
+            lca.lcia()
+
+            # Get the score
+            score = lca.score
+
+            logger.info(f"LCA calculation for ({database}, {code}) with method {method}: {score}")
+
+            return {
+                "activity": {"database": database, "code": code, "name": activity.get("name", "")},
+                "method": method,
+                "amount": amount,
+                "score": float(score),
+                "unit": activity.get("unit", ""),
+            }
+        except Exception as e:
+            logger.error(f"Failed to calculate LCA for ({database}, {code}): {e}")
+            raise
+
+    def backup_project(self, project_name: str) -> str:
+        """
+        Backup a brightway project to a .tar.gz file.
+
+        Note: bw2io.backup_project_directory creates the file in home directory.
+        We find it, move it to a temp directory, and return the temp path.
+
+        Args:
+            project_name: Name of the project to backup
+
+        Returns:
+            Path to the backup file (in temp directory, should be cleaned up after download)
+        """
+        try:
+            # Check if project exists
+            if project_name not in bd.projects:
+                raise ValueError(f"Project '{project_name}' does not exist")
+
+            logger.info(f"Creating backup for project '{project_name}'...")
+
+            import glob
+            import shutil
+            import tempfile
+            from pathlib import Path
+
+            # Create backup (creates file in home directory)
+            # Returns just the project name, not the path
+            backup_project_directory(project_name)
+
+            # Find the backup file that was just created
+            # Format: brightway2-project-{project}-backup.{timestamp}.tar.gz
+            home_dir = Path.home()
+            pattern = str(home_dir / f"brightway2-project-{project_name}-backup.*.tar.gz")
+
+            # Find the most recently created backup file
+            backup_files = glob.glob(pattern)
+            if not backup_files:
+                raise FileNotFoundError(f"Backup file not found. Searched pattern: {pattern}")
+
+            # Get the most recent file (in case multiple exist)
+            backup_file = max(backup_files, key=lambda x: Path(x).stat().st_mtime)
+            backup_file_path = Path(backup_file)
+
+            # Move to temp directory
+            temp_dir = tempfile.mkdtemp(prefix="brightway_backup_")
+            temp_backup_path = Path(temp_dir) / backup_file_path.name
+            shutil.move(str(backup_file_path), str(temp_backup_path))
+
+            backup_path_str = str(temp_backup_path.absolute())
+            logger.info(f"Backup created at: {backup_path_str}")
+
+            return backup_path_str
+        except Exception as e:
+            logger.error(f"Failed to backup project '{project_name}': {e}")
+            raise
+
+    def restore_project(
+        self, backup_file: str, project_name: Optional[str] = None, overwrite: bool = False
+    ) -> Dict:
+        """
+        Restore a brightway project from a .tar.gz backup file.
+
+        Args:
+            backup_file: Path to the backup .tar.gz file
+            project_name: Optional name for the restored project
+                         (if not provided, uses the original project name)
+            overwrite: Whether to overwrite existing project with same name
+
+        Returns:
+            Dictionary with success status and project information
+        """
+        try:
+            logger.info(f"Restoring project from backup: {backup_file}")
+
+            # Restore the project
+            restored_name = restore_project_directory(
+                backup_file, project_name=project_name, overwrite_existing=overwrite
+            )
+
+            # Switch to the restored project to get metadata
+            bd.projects.set_current(restored_name)
+            num_databases = len(bd.databases)
+            databases = list(bd.databases.keys())
+
+            logger.info(
+                f"Restored project '{restored_name}' from backup " f"with {num_databases} databases"
+            )
+
+            return {
+                "success": True,
+                "project": restored_name,
+                "num_databases": num_databases,
+                "databases": databases,
+                "message": f"Project '{restored_name}' restored successfully from backup",
+            }
+        except Exception as e:
+            logger.error(f"Failed to restore project from backup: {e}")
             raise
 
 

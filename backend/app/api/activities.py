@@ -48,6 +48,7 @@ class UpdateExchangeRequest(BaseModel):
 
 class ComponentActivity(BaseModel):
     """Model for a component activity in a grouped activity."""
+
     database: str
     code: str
     name: str
@@ -56,6 +57,7 @@ class ComponentActivity(BaseModel):
 
 class CreateGroupedActivityRequest(BaseModel):
     """Request model for creating a grouped activity."""
+
     database: str
     name: str
     location: str = "GLO"
@@ -366,11 +368,7 @@ async def create_grouped_activity(request: CreateGroupedActivityRequest):
     try:
         # Convert Pydantic models to dicts
         components = [
-            {
-                "database": comp.database,
-                "code": comp.code,
-                "amount": comp.amount
-            }
+            {"database": comp.database, "code": comp.code, "amount": comp.amount}
             for comp in request.components
         ]
 
@@ -379,16 +377,13 @@ async def create_grouped_activity(request: CreateGroupedActivityRequest):
             name=request.name,
             location=request.location,
             unit=request.unit,
-            components=components
+            components=components,
         )
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to create grouped activity: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to create grouped activity: {str(e)}")
 
 
 @router.get("/search", response_model=List[Activity])

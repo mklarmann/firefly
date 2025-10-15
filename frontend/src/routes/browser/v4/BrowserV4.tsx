@@ -1,4 +1,3 @@
-// @ts-nocheck - React Flow type compatibility issues
 import React, { useCallback, useState, useRef } from 'react'
 import {
   ReactFlow,
@@ -10,16 +9,17 @@ import {
   useEdgesState,
   Panel,
   BackgroundVariant,
+  ConnectionLineType,
+  type ReactFlowInstance,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { Plus, Search, Save, Download, Trash2, Package } from 'lucide-react'
+import { Plus, Search, Download, Trash2, Package } from 'lucide-react'
 import { ActivityNode } from './components/ActivityNode'
 import { GroupedActivityNode } from './components/GroupedActivityNode'
 import { SearchDialog } from './components/SearchDialog'
 import { NodePropertiesPanel } from './components/NodePropertiesPanel'
 import { GroupDialog } from './components/GroupDialog'
 import { CompositionModal } from './components/CompositionModal'
-import { api } from '@/services/api'
 import type { Activity } from '@/types/api'
 
 // Custom node types
@@ -28,10 +28,19 @@ const nodeTypes = {
   grouped: GroupedActivityNode,
 }
 
+interface ComponentActivity {
+  database: string
+  code: string
+  name: string
+  amount: number
+}
+
 interface ActivityNodeData {
-  activity: Activity
+  activity: Activity & { _components?: ComponentActivity[] }
   amount: number
   label: string
+  isMultiSelected?: boolean
+  [key: string]: unknown  // Index signature for ReactFlow compatibility
 }
 
 type ReactFlowNode = {
@@ -49,7 +58,7 @@ type ReactFlowEdge = {
   type?: string
   animated?: boolean
   label?: string
-  style?: Record<string, any>
+  style?: React.CSSProperties
   selected?: boolean
 }
 
@@ -71,7 +80,7 @@ export const BrowserV4: React.FC = () => {
   const [compositionActivity, setCompositionActivity] = useState<Activity | null>(null)
   const [compositionNodeId, setCompositionNodeId] = useState<string | null>(null)
   const reactFlowWrapper = useRef<HTMLDivElement>(null)
-  const [reactFlowInstance, setReactFlowInstance] = useState<any>(null)
+  const [, setReactFlowInstance] = useState<ReactFlowInstance<ReactFlowNode, ReactFlowEdge> | null>(null)
 
   // Handle connection between nodes (creates exchange relationship)
   const onConnect = useCallback(
@@ -200,7 +209,7 @@ export const BrowserV4: React.FC = () => {
 
   // Handle grouped activity creation
   const handleGroupCreated = useCallback(
-    (groupActivity: Activity) => {
+    (groupActivity: Activity & { _components?: ComponentActivity[] }) => {
       console.log('BrowserV4: Grouped activity created, adding to canvas:', groupActivity)
 
       // Calculate position for the new grouped activity node
@@ -224,14 +233,14 @@ export const BrowserV4: React.FC = () => {
       console.log('BrowserV4: New grouped node created:', newNode)
 
       // Get the components from the activity
-      const components = (groupActivity as any)._components || []
+      const components = groupActivity._components || []
 
       // Create edges from component nodes to the grouped node
       const newEdges: ReactFlowEdge[] = []
 
       nodes.forEach((node) => {
         const component = components.find(
-          (c: any) => c.database === node.data.activity.database && c.code === node.data.activity.code
+          (c: ComponentActivity) => c.database === node.data.activity.database && c.code === node.data.activity.code
         )
 
         if (component) {
@@ -277,8 +286,8 @@ export const BrowserV4: React.FC = () => {
           if (node.id === nodeId && node.type === 'grouped') {
             // Update the component amounts in the activity data
             const updatedActivity = { ...node.data.activity }
-            const components = ((updatedActivity as any)._components || []).map(
-              (comp: any) => {
+            const components = (updatedActivity._components || []).map(
+              (comp) => {
                 const key = `${comp.database}-${comp.code}`
                 return {
                   ...comp,
@@ -286,7 +295,7 @@ export const BrowserV4: React.FC = () => {
                 }
               }
             )
-            ;(updatedActivity as any)._components = components
+            updatedActivity._components = components
 
             return {
               ...node,
@@ -360,39 +369,8 @@ export const BrowserV4: React.FC = () => {
     URL.revokeObjectURL(url)
   }, [nodes, edges])
 
-  // Save flow to backend (create a new modular activity)
-  const saveFlow = useCallback(async () => {
-    if (nodes.length === 0) {
-      alert('Add some activities to the canvas first!')
-      return
-    }
-
-    // Find the root node (node with no incoming edges)
-    const nodesWithIncoming = new Set(edges.map((e) => e.target))
-    const rootNode = nodes.find((n) => !nodesWithIncoming.has(n.id))
-
-    if (!rootNode) {
-      alert('Please designate a root activity (the main output)')
-      return
-    }
-
-    try {
-      // Create a new activity based on the flow
-      const newActivityName = prompt('Enter name for the new modular activity:')
-      if (!newActivityName) return
-
-      // TODO: Implement backend endpoint to create modular activity from flow
-      alert(
-        `Flow saved! (Backend integration pending)\n\nRoot: ${rootNode.data.activity.name}\nTotal nodes: ${nodes.length}\nTotal connections: ${edges.length}`
-      )
-    } catch (error) {
-      console.error('Failed to save flow:', error)
-      alert('Failed to save flow. See console for details.')
-    }
-  }, [nodes, edges])
-
   return (
-    <div className="h-full w-full flex flex-col">
+    <div className="flex flex-col h-[calc(100vh-8rem)]">
       {/* Header */}
       <div className="bg-white border-b px-4 py-3 flex items-center justify-between">
         <div>
@@ -461,7 +439,7 @@ export const BrowserV4: React.FC = () => {
             animated: true,
           }}
           connectionLineStyle={{ stroke: '#3b82f6', strokeWidth: 2 }}
-          connectionLineType="smoothstep"
+          connectionLineType={ConnectionLineType.SmoothStep}
         >
           <Background variant={BackgroundVariant.Dots} gap={16} size={1} />
           <Controls />

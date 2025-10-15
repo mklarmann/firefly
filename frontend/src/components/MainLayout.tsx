@@ -7,7 +7,8 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
-import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield } from 'lucide-react'
+import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield, Plus, Download } from 'lucide-react'
+import { NewProjectDialog } from '@/components/NewProjectDialog'
 import {
   Sidebar,
   SidebarContent,
@@ -15,8 +16,8 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarHeader,
+  SidebarInset,
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -58,6 +59,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useUI } from '@/contexts/UIContext'
 import { SearchProvider, useSearch } from '@/contexts/SearchContext'
 import type { Project } from '@/types/api'
+import { api } from '@/services/api'
 
 export function MainLayout() {
   const { projects, currentProject, fetchProjects, switchProject } = useAppStore()
@@ -93,11 +95,44 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
   const { searchQuery, setSearchQuery } = useSearch()
   const { user, logout } = useAuthStore()
   const { toggleUI } = useUI()
+  const { fetchProjects } = useAppStore()
   const [projectDropdownOpen, setProjectDropdownOpen] = useState(false)
+  const [newProjectDialogOpen, setNewProjectDialogOpen] = useState(false)
+  const [isBackingUp, setIsBackingUp] = useState(false)
 
   const handleProjectSelect = (projectName: string) => {
     handleProjectSwitch(projectName)
     setProjectDropdownOpen(false)
+  }
+
+  const handleProjectCreated = async () => {
+    // Refresh the project list after creating a new project
+    await fetchProjects()
+  }
+
+  const handleBackupProject = async () => {
+    if (!currentProject) return
+
+    setIsBackingUp(true)
+    try {
+      // Download the backup file directly
+      const blob = await api.downloadBackup(currentProject.name)
+
+      // Create a download link and trigger it
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${currentProject.name}_backup_${new Date().toISOString().split('T')[0]}.tar.gz`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      window.URL.revokeObjectURL(url)
+    } catch (error) {
+      console.error('Failed to backup project:', error)
+      // TODO: Show error toast/notification
+    } finally {
+      setIsBackingUp(false)
+    }
   }
 
   // Generate breadcrumb text from current path
@@ -108,32 +143,30 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
 
   return (
     <SidebarProvider>
-      <div className="flex min-h-screen w-full flex-col">
-        <div className="flex flex-1 overflow-hidden">
-          <Sidebar>
-            <SidebarHeader>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <SidebarMenuButton size="lg" asChild>
-                    <Link to="/">
-                      <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                        <Database className="size-4" />
-                      </div>
-                      <div className="grid flex-1 text-left text-sm leading-tight">
-                        <span className="truncate font-semibold">Activity Browser</span>
-                        <span className="truncate text-xs">Brightway</span>
-                      </div>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarHeader>
+      <Sidebar>
+        <SidebarHeader>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton size="lg" asChild>
+                <Link to="/">
+                  <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                    <Database className="size-4" />
+                  </div>
+                  <div className="grid flex-1 text-left text-sm leading-tight">
+                    <span className="truncate font-semibold">Activity Browser</span>
+                    <span className="truncate text-xs">Brightway</span>
+                  </div>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarHeader>
 
-            <SidebarContent>
-              {/* Projects Section */}
-              <SidebarGroup>
-                <SidebarGroupLabel>Project</SidebarGroupLabel>
-                <div className="px-2">
+        <SidebarContent>
+          {/* Projects Section */}
+          <SidebarGroup>
+            <SidebarGroupLabel>Project</SidebarGroupLabel>
+            <div className="px-2 space-y-2">
                   <Popover open={projectDropdownOpen} onOpenChange={setProjectDropdownOpen}>
                     <PopoverTrigger asChild>
                       <Button
@@ -185,6 +218,25 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                       </Command>
                     </PopoverContent>
                   </Popover>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start"
+                    onClick={() => setNewProjectDialogOpen(true)}
+                    data-testid="new-project-button"
+                  >
+                    <Plus className="mr-2 h-4 w-4" />
+                    New Project
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start"
+                    onClick={handleBackupProject}
+                    disabled={!currentProject || isBackingUp}
+                    data-testid="backup-project-button"
+                  >
+                    <Download className="mr-2 h-4 w-4" />
+                    {isBackingUp ? 'Backing up...' : 'Backup Project'}
+                  </Button>
                 </div>
               </SidebarGroup>
 
@@ -217,9 +269,6 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                               <Link to="/browser/v1">
                                 <LayoutGrid className="h-4 w-4" />
                                 <span>Browser v1</span>
-                                <SidebarMenuBadge className="bg-blue-500 text-white hover:bg-blue-600 ml-auto">
-                                  Current
-                                </SidebarMenuBadge>
                               </Link>
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
@@ -231,9 +280,6 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                               <Link to="/graph">
                                 <LayoutGrid className="h-4 w-4" />
                                 <span>Graph Browser</span>
-                                <SidebarMenuBadge className="bg-green-500 text-white hover:bg-green-600 ml-auto">
-                                  New
-                                </SidebarMenuBadge>
                               </Link>
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
@@ -245,9 +291,6 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                               <Link to="/browser/v3">
                                 <LayoutGrid className="h-4 w-4" />
                                 <span>Browser v3</span>
-                                <SidebarMenuBadge className="bg-purple-500 text-white hover:bg-purple-600 ml-auto">
-                                  Beta
-                                </SidebarMenuBadge>
                               </Link>
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
@@ -259,9 +302,6 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                               <Link to="/browser/v4">
                                 <Network className="h-4 w-4" />
                                 <span>Browser v4: Designer</span>
-                                <SidebarMenuBadge className="bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600 ml-auto">
-                                  New
-                                </SidebarMenuBadge>
                               </Link>
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
@@ -346,29 +386,29 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
               </SidebarGroup>
             </SidebarContent>
 
-            <SidebarFooter>
-              <div className="px-4 py-2 text-xs text-muted-foreground space-y-1 group-data-[collapsible=icon]:hidden">
-                <div>Brightway Activity Browser</div>
-                <div>{projects.length} project{projects.length !== 1 ? 's' : ''}</div>
-                {currentProject && <div className="font-medium text-foreground">Current: {currentProject.name}</div>}
-              </div>
-            </SidebarFooter>
-            <SidebarRail />
-          </Sidebar>
+        <SidebarFooter>
+          <div className="px-4 py-2 text-xs text-muted-foreground space-y-1 group-data-[collapsible=icon]:hidden">
+            <div>Brightway Activity Browser</div>
+            <div>{projects.length} project{projects.length !== 1 ? 's' : ''}</div>
+            {currentProject && <div className="font-medium text-foreground">Current: {currentProject.name}</div>}
+          </div>
+        </SidebarFooter>
+        <SidebarRail />
+      </Sidebar>
 
-          <main className="flex-1 overflow-y-auto">
-            <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-4 sm:px-6">
-              <SidebarTrigger />
-              <div className="w-full flex-1">
-                <Breadcrumb>
-                  <BreadcrumbList>
-                    <BreadcrumbItem>
-                      <BreadcrumbPage className="capitalize">{pageName}</BreadcrumbPage>
-                    </BreadcrumbItem>
-                  </BreadcrumbList>
-                </Breadcrumb>
-              </div>
-              <div className="flex items-center gap-2">
+      <SidebarInset>
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-4 sm:px-6">
+          <SidebarTrigger />
+          <div className="w-full flex-1">
+            <Breadcrumb>
+              <BreadcrumbList>
+                <BreadcrumbItem>
+                  <BreadcrumbPage className="capitalize">{pageName}</BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
+          </div>
+          <div className="flex items-center gap-2">
                 <SearchForm
                   value={searchQuery}
                   onValueChange={setSearchQuery}
@@ -405,14 +445,19 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                     </Button>
                   </div>
                 )}
-              </div>
-            </header>
-            <div className="h-[calc(100dvh-56px)] overflow-y-auto p-4 md:px-8">
-              <Outlet />
-            </div>
-          </main>
+          </div>
+        </header>
+        <div className="flex-1 overflow-y-auto p-4 md:px-8">
+          <Outlet />
         </div>
-      </div>
+      </SidebarInset>
+
+      {/* New Project Dialog */}
+      <NewProjectDialog
+        open={newProjectDialogOpen}
+        onOpenChange={setNewProjectDialogOpen}
+        onProjectCreated={handleProjectCreated}
+      />
     </SidebarProvider>
   )
 }

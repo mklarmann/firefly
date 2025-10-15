@@ -1,9 +1,19 @@
 """Project management API endpoints."""
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form
+from fastapi.responses import FileResponse
 from typing import List, Optional
+import os
+import tempfile
 
-from app.models.project import Project, ProjectSwitch
+from app.models.project import (
+    Project,
+    ProjectSwitch,
+    RemoteProject,
+    ProjectCreate,
+    ProjectCreateResponse,
+    ProjectBackupResponse,
+)
 from app.services.brightway_service import brightway_service
 from app.core.config import get_settings
 from app.core.process_manager import get_process_manager
@@ -11,6 +21,29 @@ from app.api.auth import get_current_user_optional
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 settings = get_settings()
+
+
+def _cleanup_backup_file(backup_path: str):
+    """
+    Background task to clean up temporary backup files and directories.
+
+    Args:
+        backup_path: Path to the backup file to clean up
+    """
+    import shutil
+
+    def cleanup():
+        try:
+            if os.path.exists(backup_path):
+                # Remove the backup file and its temp directory
+                temp_dir = os.path.dirname(backup_path)
+                if "brightway_backup_" in temp_dir:
+                    shutil.rmtree(temp_dir, ignore_errors=True)
+        except Exception as e:
+            # Log but don't raise - cleanup failures shouldn't break the response
+            print(f"Warning: Failed to clean up backup file {backup_path}: {e}")
+
+    return cleanup
 
 
 @router.get("/", response_model=List[Project])
@@ -125,3 +158,220 @@ async def get_current_project(user: Optional[dict] = Depends(get_current_user_op
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to get current project: {str(e)}")
+
+
+@router.get("/remote", response_model=List[RemoteProject])
+async def list_remote_projects():
+    """List available remote projects that can be installed.
+
+    Returns projects like 'ecoinvent-3.10-biosphere' that include
+    biosphere flows and LCIA methods for LCA calculations.
+    """
+    try:
+        remote_projects = brightway_service.get_remote_projects()
+        return remote_projects
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to get remote projects: {str(e)}")
+
+
+@router.post("/", response_model=ProjectCreateResponse, status_code=201)
+async def create_project(
+    project_data: ProjectCreate, user: Optional[dict] = Depends(get_current_user_optional)
+):
+    """Create a new brightway project, optionally seeding from a remote project.
+
+    In single-user mode, creates the project immediately.
+    In multi-user mode, creates the project and grants the user owner permission.
+    """
+    try:
+        if settings.MULTI_USER:
+            # Multi-user mode: create project and grant permission
+            if not user:
+                raise HTTPException(401, "Authentication required in multi-user mode")
+
+            process_manager = get_process_manager()
+
+            # Create project via worker
+            result = await process_manager.create_project(
+                user["user_id"], project_data.name, project_data.remote_seed
+            )
+
+            return result
+        else:
+            # Single-user mode: use brightway service
+            result = brightway_service.create_project(project_data.name, project_data.remote_seed)
+            return result
+    except HTTPException:
+        raise
+    except ValueError as e:
+        # Project already exists or invalid remote seed
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to create project: {str(e)}")
+
+
+@router.post("/{project_name}/backup", response_model=ProjectBackupResponse)
+async def backup_project(
+    project_name: str, user: Optional[dict] = Depends(get_current_user_optional)
+):
+    """
+    Backup a brightway project to a .tar.gz file.
+
+    Creates a compressed archive of the project data directory
+    and returns the backup file for download.
+    """
+    try:
+        if settings.MULTI_USER:
+            # Multi-user mode: check permissions
+            if not user:
+                raise HTTPException(401, "Authentication required in multi-user mode")
+
+            process_manager = get_process_manager()
+
+            # Backup via worker process (permission check happens inside)
+            backup_path = await process_manager.backup_project(user["user_id"], project_name)
+
+            return ProjectBackupResponse(
+                success=True,
+                project=project_name,
+                backup_path=backup_path,
+                message=f"Project '{project_name}' backed up successfully",
+            )
+        else:
+            # Single-user mode: use brightway service
+            backup_path = brightway_service.backup_project(project_name)
+
+            return ProjectBackupResponse(
+                success=True,
+                project=project_name,
+                backup_path=backup_path,
+                message=f"Project '{project_name}' backed up successfully",
+            )
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to backup project: {str(e)}")
+
+
+@router.get("/{project_name}/backup/download")
+async def download_backup(
+    project_name: str, user: Optional[dict] = Depends(get_current_user_optional)
+):
+    """
+    Download the backup file for a project.
+
+    This endpoint is called after creating a backup to download the .tar.gz file.
+    The backup file is created in a temporary directory and will be cleaned up
+    after the response is sent.
+    """
+    backup_path = None
+    try:
+        if settings.MULTI_USER:
+            # Multi-user mode: check permissions
+            if not user:
+                raise HTTPException(401, "Authentication required in multi-user mode")
+
+            process_manager = get_process_manager()
+
+            # Create backup and return file (permission check happens inside)
+            backup_path = await process_manager.backup_project(user["user_id"], project_name)
+
+            if not os.path.exists(backup_path):
+                raise HTTPException(404, f"Backup file not found: {backup_path}")
+
+            # Return the file for download with background cleanup
+            return FileResponse(
+                path=backup_path,
+                filename=os.path.basename(backup_path),
+                media_type="application/gzip",
+                background=_cleanup_backup_file(backup_path),
+            )
+        else:
+            # Single-user mode: create backup and return file
+            backup_path = brightway_service.backup_project(project_name)
+
+            if not os.path.exists(backup_path):
+                raise HTTPException(404, f"Backup file not found: {backup_path}")
+
+            # Return the file for download with background cleanup
+            return FileResponse(
+                path=backup_path,
+                filename=os.path.basename(backup_path),
+                media_type="application/gzip",
+                background=_cleanup_backup_file(backup_path),
+            )
+    except HTTPException:
+        raise
+    except Exception as e:
+        # Clean up backup file if there was an error
+        if backup_path and os.path.exists(backup_path):
+            try:
+                # Also remove the temp directory
+                import shutil
+
+                temp_dir = os.path.dirname(backup_path)
+                if "brightway_backup_" in temp_dir:
+                    shutil.rmtree(temp_dir, ignore_errors=True)
+            except Exception:
+                pass
+        raise HTTPException(status_code=500, detail=f"Failed to download backup: {str(e)}")
+
+
+@router.post("/restore", response_model=ProjectCreateResponse)
+async def restore_project(
+    file: UploadFile = File(...),
+    project_name: Optional[str] = Form(None),
+    overwrite: bool = Form(False),
+    user: Optional[dict] = Depends(get_current_user_optional),
+):
+    """
+    Restore a brightway project from a .tar.gz backup file.
+
+    Accepts a backup file upload and restores the project.
+    Optionally provide a new project name, otherwise uses the original name.
+    """
+    try:
+        # Validate file type
+        if not file.filename or not file.filename.endswith(".tar.gz"):
+            raise HTTPException(400, "Invalid file type. Please upload a .tar.gz backup file")
+
+        # Save uploaded file to temporary location
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".tar.gz") as temp_file:
+            content = await file.read()
+            temp_file.write(content)
+            temp_path = temp_file.name
+
+        try:
+            if settings.MULTI_USER:
+                # Multi-user mode: restore via worker process
+                if not user:
+                    raise HTTPException(401, "Authentication required in multi-user mode")
+
+                process_manager = get_process_manager()
+
+                # Restore via worker (grants owner permission automatically)
+                result = await process_manager.restore_project(
+                    user["user_id"], temp_path, project_name=project_name, overwrite=overwrite
+                )
+
+                return ProjectCreateResponse(**result)
+            else:
+                # Single-user mode: use brightway service
+                result = brightway_service.restore_project(
+                    temp_path, project_name=project_name, overwrite=overwrite
+                )
+
+                return ProjectCreateResponse(**result)
+        finally:
+            # Clean up temporary file
+            if os.path.exists(temp_path):
+                os.unlink(temp_path)
+
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to restore project: {str(e)}")
