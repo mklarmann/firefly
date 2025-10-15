@@ -19,6 +19,11 @@ import type { Exchange } from '@/types/api'
 import type { RendererProps } from '@rowsncolumns/grid/dist/Grid'
 import { formatExchangeAmount } from '@/utils/formatNumber'
 
+// Extended exchange type with runtime type property
+type ExchangeWithType = Exchange & {
+  type?: 'production' | 'technosphere' | 'biosphere'
+}
+
 interface ExchangesGridProps {
   exchanges: Exchange[]
   type: 'production' | 'technosphere' | 'biosphere'
@@ -402,14 +407,14 @@ export function ExchangesGrid({
             y={y + (height - 20) / 2}
             width={70}
             height={20}
-            fill={getBadgeColor((exchange as any).type || type)}
+            fill={getBadgeColor((exchange as ExchangeWithType).type || type)}
             cornerRadius={10}
           />
           <Text
             x={x + width - 85}
             y={y + height / 2 - 5}
             width={70}
-            text={(exchange as any).type || type}
+            text={(exchange as ExchangeWithType).type || type}
             fontSize={10}
             fill="#ffffff"
             align="center"
