@@ -38,7 +38,7 @@ import type { Activity, ActivityDetail } from '@/types/api'
 import { DatabasesPanel } from '@/components/DatabasesPanel'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Loader2, Network, Check, ChevronsUpDown } from 'lucide-react'
+import { Loader2, Network, Check, ChevronsUpDown, Plus } from 'lucide-react'
 import {
   Select,
   SelectContent,
@@ -151,6 +151,9 @@ function ActivityGraphInner() {
     location: 'GLO',
     productionAmount: 1,
   })
+
+  // New database dialog state
+  const [createDatabaseDialogOpen, setCreateDatabaseDialogOpen] = useState(false)
 
   const [nodes, setNodes, onNodesChange] = useNodesState<GraphNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<GraphEdge>([])
@@ -1272,16 +1275,29 @@ function ActivityGraphInner() {
   return (
     <div className="space-y-4">
       {/* Controls Row - Side by Side */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Database Selection */}
         {currentProject && (
           <div className="bg-card p-4 rounded-lg border">
-            <Label className="text-sm font-medium mb-2 block">Database</Label>
+            <div className="flex items-center justify-between mb-2">
+              <Label className="text-sm font-medium">Database</Label>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCreateDatabaseDialogOpen(true)}
+                data-testid="create-database-button"
+              >
+                <Plus className="h-3.5 w-3.5 mr-1" />
+                New
+              </Button>
+            </div>
             <DatabasesPanel
               databases={databases}
               selectedDatabase={selectedDatabase}
               onSelectDatabase={setSelectedDatabase}
               onDatabaseCreated={fetchDatabases}
+              createDialogOpen={createDatabaseDialogOpen}
+              onCreateDialogChange={setCreateDatabaseDialogOpen}
             />
           </div>
         )}
@@ -1289,118 +1305,121 @@ function ActivityGraphInner() {
         {/* Activity Selection */}
         {selectedDatabase && (
           <div className="bg-card p-4 rounded-lg border">
-            <Label htmlFor="activity-select" className="text-sm font-medium mb-2 block">
-              Select Activity
-            </Label>
-            <div className="space-y-2">
-              <Popover open={open} onOpenChange={setOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    id="activity-select"
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={open}
-                    className="w-full justify-between"
-                    data-testid="activity-select-button"
-                  >
-                    {selectedActivity ? (
-                      <span className="truncate">
-                        {selectedActivity.name}
-                      </span>
-                    ) : (
-                      "Select activity..."
-                    )}
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[600px] p-0" align="start">
-                  <Command>
-                    <CommandInput placeholder="Search activities..." />
-                    <CommandList>
-                      <CommandEmpty>No activities found.</CommandEmpty>
-                      <CommandGroup>
-                        {activities.map((activity) => (
-                          <CommandItem
-                            key={`${activity.database}-${activity.code}`}
-                            value={`${activity.name} ${activity.location} ${activity.code}`}
-                            onSelect={() => handleActivitySelect(activity.code)}
-                            data-testid={`activity-option-${activity.code}`}
-                          >
-                            <Check
-                              className={cn(
-                                "mr-2 h-4 w-4",
-                                selectedActivity?.code === activity.code ? "opacity-100" : "opacity-0"
-                              )}
-                            />
-                            <div className="flex-1 overflow-hidden">
-                              <div className="font-medium truncate">{activity.name}</div>
-                              <div className="text-sm text-muted-foreground truncate">
-                                {activity.location} • {activity.unit}
-                              </div>
-                            </div>
-                          </CommandItem>
-                        ))}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
+            <div className="flex items-center justify-between mb-2">
+              <Label htmlFor="activity-select" className="text-sm font-medium">
+                Activity
+              </Label>
               <Button
                 variant="outline"
                 size="sm"
-                className="w-full"
                 onClick={() => setNewActivityDialogOpen(true)}
                 data-testid="new-activity-button"
               >
-                + New Activity
+                <Plus className="h-3.5 w-3.5 mr-1" />
+                New
               </Button>
             </div>
+            <Popover open={open} onOpenChange={setOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  id="activity-select"
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={open}
+                  className="w-full justify-between"
+                  data-testid="activity-select-button"
+                >
+                  {selectedActivity ? (
+                    <span className="truncate">
+                      {selectedActivity.name}
+                    </span>
+                  ) : (
+                    "Select activity..."
+                  )}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[600px] p-0" align="start">
+                <Command>
+                  <CommandInput placeholder="Search activities..." />
+                  <CommandList>
+                    <CommandEmpty>No activities found.</CommandEmpty>
+                    <CommandGroup>
+                      {activities.map((activity) => (
+                        <CommandItem
+                          key={`${activity.database}-${activity.code}`}
+                          value={`${activity.name} ${activity.location} ${activity.code}`}
+                          onSelect={() => handleActivitySelect(activity.code)}
+                          data-testid={`activity-option-${activity.code}`}
+                        >
+                          <Check
+                            className={cn(
+                              "mr-2 h-4 w-4",
+                              selectedActivity?.code === activity.code ? "opacity-100" : "opacity-0"
+                            )}
+                          />
+                          <div className="flex-1 overflow-hidden">
+                            <div className="font-medium truncate">{activity.name}</div>
+                            <div className="text-sm text-muted-foreground truncate">
+                              {activity.location} • {activity.unit}
+                            </div>
+                          </div>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           </div>
         )}
 
-        {/* Depth Controls */}
+        {/* Graph Display Settings */}
         {selectedActivity && (
           <div className="bg-card p-4 rounded-lg border">
-            <Label htmlFor="input-depth" className="text-sm font-medium mb-2 block">
-              Graph Depth
-            </Label>
-            <Select
-              value={inputDepth.toString()}
-              onValueChange={(val) => setInputDepth(parseInt(val))}
-            >
-              <SelectTrigger id="input-depth" data-testid="input-depth-select">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[0, 1, 2, 3, 4, 5].map((depth) => (
-                  <SelectItem key={depth} value={depth.toString()}>
-                    {depth} level{depth !== 1 ? 's' : ''}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
+            <div className="space-y-2">
+              <div className="flex items-center gap-3">
+                <Label htmlFor="input-depth" className="text-sm w-24 shrink-0">
+                  Graph Depth:
+                </Label>
+                <Select
+                  value={inputDepth.toString()}
+                  onValueChange={(val) => setInputDepth(parseInt(val))}
+                >
+                  <SelectTrigger id="input-depth" data-testid="input-depth-select" className="flex-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[0, 1, 2, 3, 4, 5].map((depth) => (
+                      <SelectItem key={depth} value={depth.toString()}>
+                        {depth} level{depth !== 1 ? 's' : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-        {/* Layout Controls */}
-        {selectedActivity && nodes.length > 0 && (
-          <div className="bg-card p-4 rounded-lg border">
-            <Label htmlFor="layout-select" className="text-sm font-medium mb-2 block">
-              Graph Layout
-            </Label>
-            <Select
-              value={activeLayout}
-              onValueChange={handleLayoutChange}
-            >
-              <SelectTrigger id="layout-select" data-testid="layout-select">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="default">Default (Manual)</SelectItem>
-                <SelectItem value="hierarchical">Hierarchical</SelectItem>
-                <SelectItem value="force">Force-Directed</SelectItem>
-              </SelectContent>
-            </Select>
+              {nodes.length > 0 && (
+                <div className="flex items-center gap-3">
+                  <Label htmlFor="layout-select" className="text-sm w-24 shrink-0">
+                    Graph Layout:
+                  </Label>
+                  <Select
+                    value={activeLayout}
+                    onValueChange={handleLayoutChange}
+                  >
+                    <SelectTrigger id="layout-select" data-testid="layout-select" className="flex-1">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="default">Default (Manual)</SelectItem>
+                      <SelectItem value="hierarchical">Hierarchical</SelectItem>
+                      <SelectItem value="force">Force-Directed</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
