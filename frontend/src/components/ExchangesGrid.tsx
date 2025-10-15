@@ -7,6 +7,7 @@
  *
  * Features:
  * - Click once on Amount or Unit cells to edit
+ * - Resizable columns: drag column borders in header to resize
  * - Visual indicators: light blue background for editable cells, blue border when editing
  * - Keyboard shortcuts: Enter to save, Escape to cancel
  * - Auto-focus and select text when editing starts
@@ -36,7 +37,7 @@ interface ExchangesGridProps {
 
 const HEADER_HEIGHT = 35
 const ROW_HEIGHT = 45
-const COLUMN_WIDTHS = [40, 300, 120, 100, 120] // remove, name, amount, unit, location
+const DEFAULT_COLUMN_WIDTHS = [40, 300, 120, 100, 120] // remove, name, amount, unit, location
 
 export function ExchangesGrid({
   exchanges,
@@ -56,8 +57,55 @@ export function ExchangesGrid({
   const [selectionStart, setSelectionStart] = useState<{ rowIndex: number; columnIndex: number } | null>(null)
   const [hoveredRemoveCell, setHoveredRemoveCell] = useState<number | null>(null)
 
+  // Column resizing state
+  const [columnWidths, setColumnWidths] = useState<number[]>(DEFAULT_COLUMN_WIDTHS)
+  const [resizingColumn, setResizingColumn] = useState<number | null>(null)
+  const [resizeStartX, setResizeStartX] = useState<number>(0)
+  const [resizeStartWidth, setResizeStartWidth] = useState<number>(0)
+
   // Column headers
   const headers = ['', 'Name', 'Amount', 'Unit', 'Location']
+
+  // Column resize handlers
+  const handleResizeStart = useCallback((columnIndex: number, startX: number) => {
+    setResizingColumn(columnIndex)
+    setResizeStartX(startX)
+    setResizeStartWidth(columnWidths[columnIndex])
+  }, [columnWidths])
+
+  const handleResizeMove = useCallback((e: MouseEvent) => {
+    if (resizingColumn === null) return
+
+    const deltaX = e.clientX - resizeStartX
+    const newWidth = Math.max(50, resizeStartWidth + deltaX) // Min width 50px
+
+    setColumnWidths(prev => {
+      const updated = [...prev]
+      updated[resizingColumn] = newWidth
+      return updated
+    })
+  }, [resizingColumn, resizeStartX, resizeStartWidth])
+
+  const handleResizeEnd = useCallback(() => {
+    setResizingColumn(null)
+  }, [])
+
+  // Set up global mouse event listeners for column resizing
+  useEffect(() => {
+    if (resizingColumn === null) return
+
+    document.addEventListener('mousemove', handleResizeMove)
+    document.addEventListener('mouseup', handleResizeEnd)
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+
+    return () => {
+      document.removeEventListener('mousemove', handleResizeMove)
+      document.removeEventListener('mouseup', handleResizeEnd)
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+    }
+  }, [resizingColumn, handleResizeMove, handleResizeEnd])
 
   // Handle cell editing
   const handleCellEdit = useCallback((rowIndex: number, columnIndex: number, currentValue: string, x: number, y: number, width: number) => {
@@ -125,7 +173,7 @@ export function ExchangesGrid({
       if (!activeCell) return
 
       const totalRows = exchanges.length + 1 // +1 for header
-      const totalCols = COLUMN_WIDTHS.length
+      const totalCols = columnWidths.length
 
       let newActiveCell = { ...activeCell }
       let handled = false
@@ -183,10 +231,10 @@ export function ExchangesGrid({
               // Calculate cell position
               let x = 0
               for (let i = 0; i < activeCell.columnIndex; i++) {
-                x += COLUMN_WIDTHS[i]
+                x += columnWidths[i]
               }
               const y = activeCell.rowIndex * ROW_HEIGHT
-              handleCellEdit(activeCell.rowIndex, activeCell.columnIndex, value, x, y, COLUMN_WIDTHS[activeCell.columnIndex])
+              handleCellEdit(activeCell.rowIndex, activeCell.columnIndex, value, x, y, columnWidths[activeCell.columnIndex])
             }
           }
           handled = true
@@ -577,12 +625,12 @@ export function ExchangesGrid({
     >
       <Grid
         ref={gridRef}
-        width={900}
+        width={columnWidths.reduce((sum, w) => sum + w, 0)}
         height={totalHeight}
         rowCount={totalRows}
-        columnCount={COLUMN_WIDTHS.length}
+        columnCount={columnWidths.length}
         rowHeight={(index) => (index === 0 ? HEADER_HEIGHT : ROW_HEIGHT)}
-        columnWidth={(index) => COLUMN_WIDTHS[index]}
+        columnWidth={(index) => columnWidths[index]}
         itemRenderer={itemRenderer}
         activeCell={activeCell}
         selections={selections}
@@ -601,6 +649,32 @@ export function ExchangesGrid({
         snap={false}
         overscanCount={2}
       />
+      {/* Column resize handles */}
+      {columnWidths.map((_, colIndex) => {
+        if (colIndex === columnWidths.length - 1) return null // No resize handle for last column
+
+        let xPos = 0
+        for (let i = 0; i <= colIndex; i++) {
+          xPos += columnWidths[i]
+        }
+
+        return (
+          <div
+            key={`resize-${colIndex}`}
+            className="absolute top-0 w-1 hover:w-2 cursor-col-resize bg-transparent hover:bg-primary/30 transition-all z-10"
+            style={{
+              left: `${xPos - 4}px`,
+              width: '8px',
+              height: `${HEADER_HEIGHT}px`,
+            }}
+            onMouseDown={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              handleResizeStart(colIndex, e.clientX)
+            }}
+          />
+        )
+      })}
       {/* Input overlay for editing */}
       {editingCell && (
         <input
