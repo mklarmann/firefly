@@ -1,4 +1,5 @@
 """Pydantic models for projects."""
+
 from pydantic import BaseModel, Field
 from typing import List, Optional
 

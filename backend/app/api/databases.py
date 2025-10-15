@@ -1,4 +1,5 @@
 """Database management API endpoints."""
+
 from fastapi import APIRouter, HTTPException, Depends
 from typing import List, Optional
 from pydantic import BaseModel
@@ -31,8 +32,7 @@ class CopyActivityRequest(BaseModel):
 
 @router.get("/", response_model=List[Database])
 async def list_databases(
-    project_name: str,
-    user: Optional[dict] = Depends(get_current_user_optional)
+    project_name: str, user: Optional[dict] = Depends(get_current_user_optional)
 ):
     """List databases in current project.
 
@@ -48,8 +48,8 @@ async def list_databases(
             process_manager = get_process_manager()
             result = await process_manager.execute_operation(
                 project_name=project_name,
-                user_id=user['user_id'],
-                operation={"type": "get_databases", "params": {}}
+                user_id=user["user_id"],
+                operation={"type": "get_databases", "params": {}},
             )
             return result
         else:
@@ -66,7 +66,7 @@ async def list_databases(
 async def create_database(
     request: CreateDatabaseRequest,
     project_name: str,
-    user: Optional[dict] = Depends(get_current_user_optional)
+    user: Optional[dict] = Depends(get_current_user_optional),
 ):
     """Create a new empty database in the current project.
 
@@ -82,11 +82,8 @@ async def create_database(
             process_manager = get_process_manager()
             result = await process_manager.execute_operation(
                 project_name=project_name,
-                user_id=user['user_id'],
-                operation={
-                    "type": "create_database",
-                    "params": {"name": request.name}
-                }
+                user_id=user["user_id"],
+                operation={"type": "create_database", "params": {"name": request.name}},
             )
             return result
         else:
@@ -105,7 +102,7 @@ async def create_database(
 async def copy_activity(
     request: CopyActivityRequest,
     project_name: str,
-    user: Optional[dict] = Depends(get_current_user_optional)
+    user: Optional[dict] = Depends(get_current_user_optional),
 ):
     """Copy an activity from one database to another.
 
@@ -121,7 +118,7 @@ async def copy_activity(
             process_manager = get_process_manager()
             result = await process_manager.execute_operation(
                 project_name=project_name,
-                user_id=user['user_id'],
+                user_id=user["user_id"],
                 operation={
                     "type": "copy_activity",
                     "params": {
@@ -129,9 +126,9 @@ async def copy_activity(
                         "source_code": request.source_code,
                         "target_database": request.target_database,
                         "new_code": request.new_code,
-                        "new_name": request.new_name
-                    }
-                }
+                        "new_name": request.new_name,
+                    },
+                },
             )
             return result
         else:
@@ -141,7 +138,7 @@ async def copy_activity(
                 source_code=request.source_code,
                 target_database=request.target_database,
                 new_code=request.new_code,
-                new_name=request.new_name
+                new_name=request.new_name,
             )
             return result
     except HTTPException:

@@ -1,4 +1,5 @@
 """Activity management API endpoints."""
+
 from fastapi import APIRouter, HTTPException, Query, Depends
 from typing import Optional, List
 from pydantic import BaseModel
@@ -52,7 +53,7 @@ async def list_activities(
     offset: int = Query(0, ge=0, description="Pagination offset"),
     limit: int = Query(100, ge=1, le=50000, description="Items per page"),
     search: Optional[str] = Query(None, description="Search term for name/code"),
-    user: Optional[dict] = Depends(get_current_user_optional)
+    user: Optional[dict] = Depends(get_current_user_optional),
 ):
     """List activities in database with pagination and search.
 
@@ -68,26 +69,21 @@ async def list_activities(
             process_manager = get_process_manager()
             result = await process_manager.execute_operation(
                 project_name=project_name,
-                user_id=user['user_id'],
+                user_id=user["user_id"],
                 operation={
                     "type": "get_activities",
                     "params": {
                         "database_name": database_name,
                         "offset": offset,
                         "limit": limit,
-                        "search_term": search
-                    }
-                }
+                        "search_term": search,
+                    },
+                },
             )
             return result
         else:
             # Single-user mode: use brightway service
-            result = brightway_service.get_activities(
-                database_name,
-                offset,
-                limit,
-                search
-            )
+            result = brightway_service.get_activities(database_name, offset, limit, search)
             return result
     except HTTPException:
         raise
@@ -100,7 +96,7 @@ async def get_activity(
     database: str,
     code: str,
     project_name: str,
-    user: Optional[dict] = Depends(get_current_user_optional)
+    user: Optional[dict] = Depends(get_current_user_optional),
 ):
     """Get detailed activity information.
 
@@ -116,14 +112,11 @@ async def get_activity(
             process_manager = get_process_manager()
             result = await process_manager.execute_operation(
                 project_name=project_name,
-                user_id=user['user_id'],
+                user_id=user["user_id"],
                 operation={
                     "type": "get_activity_detail",
-                    "params": {
-                        "database": database,
-                        "code": code
-                    }
-                }
+                    "params": {"database": database, "code": code},
+                },
             )
             return result
         else:
@@ -140,7 +133,7 @@ async def get_activity(
 async def create_activity(
     request: CreateActivityRequest,
     project_name: str,
-    user: Optional[dict] = Depends(get_current_user_optional)
+    user: Optional[dict] = Depends(get_current_user_optional),
 ):
     """Create a new empty activity in a database.
 
@@ -156,7 +149,7 @@ async def create_activity(
             process_manager = get_process_manager()
             result = await process_manager.execute_operation(
                 project_name=project_name,
-                user_id=user['user_id'],
+                user_id=user["user_id"],
                 operation={
                     "type": "create_activity",
                     "params": {
@@ -165,9 +158,9 @@ async def create_activity(
                         "name": request.name,
                         "unit": request.unit,
                         "location": request.location,
-                        "comment": request.comment
-                    }
-                }
+                        "comment": request.comment,
+                    },
+                },
             )
             return result
         else:
@@ -178,7 +171,7 @@ async def create_activity(
                 name=request.name,
                 unit=request.unit,
                 location=request.location,
-                comment=request.comment
+                comment=request.comment,
             )
             return result
     except HTTPException:
@@ -193,7 +186,7 @@ async def create_activity(
 async def add_exchange(
     request: AddExchangeRequest,
     project_name: str,
-    user: Optional[dict] = Depends(get_current_user_optional)
+    user: Optional[dict] = Depends(get_current_user_optional),
 ):
     """Add an exchange (sub-activity) to an existing activity.
 
@@ -209,7 +202,7 @@ async def add_exchange(
             process_manager = get_process_manager()
             result = await process_manager.execute_operation(
                 project_name=project_name,
-                user_id=user['user_id'],
+                user_id=user["user_id"],
                 operation={
                     "type": "add_exchange",
                     "params": {
@@ -218,9 +211,9 @@ async def add_exchange(
                         "input_database": request.input_database,
                         "input_code": request.input_code,
                         "amount": request.amount,
-                        "exchange_type": request.exchange_type
-                    }
-                }
+                        "exchange_type": request.exchange_type,
+                    },
+                },
             )
             return result
         else:
@@ -231,7 +224,7 @@ async def add_exchange(
                 input_database=request.input_database,
                 input_code=request.input_code,
                 amount=request.amount,
-                exchange_type=request.exchange_type
+                exchange_type=request.exchange_type,
             )
             return result
     except HTTPException:
@@ -246,7 +239,7 @@ async def add_exchange(
 async def update_exchange(
     request: UpdateExchangeRequest,
     project_name: str,
-    user: Optional[dict] = Depends(get_current_user_optional)
+    user: Optional[dict] = Depends(get_current_user_optional),
 ):
     """Update the amount of an existing exchange.
 
@@ -262,7 +255,7 @@ async def update_exchange(
             process_manager = get_process_manager()
             result = await process_manager.execute_operation(
                 project_name=project_name,
-                user_id=user['user_id'],
+                user_id=user["user_id"],
                 operation={
                     "type": "update_exchange",
                     "params": {
@@ -270,9 +263,9 @@ async def update_exchange(
                         "target_code": request.target_code,
                         "input_database": request.input_database,
                         "input_code": request.input_code,
-                        "new_amount": request.amount
-                    }
-                }
+                        "new_amount": request.amount,
+                    },
+                },
             )
             return result
         else:
@@ -282,7 +275,7 @@ async def update_exchange(
                 target_code=request.target_code,
                 input_database=request.input_database,
                 input_code=request.input_code,
-                new_amount=request.amount
+                new_amount=request.amount,
             )
             return result
     except HTTPException:
@@ -300,7 +293,7 @@ async def delete_exchange(
     input_database: str,
     input_code: str,
     project_name: str,
-    user: Optional[dict] = Depends(get_current_user_optional)
+    user: Optional[dict] = Depends(get_current_user_optional),
 ):
     """Delete an exchange from an activity.
 
@@ -316,16 +309,16 @@ async def delete_exchange(
             process_manager = get_process_manager()
             result = await process_manager.execute_operation(
                 project_name=project_name,
-                user_id=user['user_id'],
+                user_id=user["user_id"],
                 operation={
                     "type": "delete_exchange",
                     "params": {
                         "target_database": database,
                         "target_code": code,
                         "input_database": input_database,
-                        "input_code": input_code
-                    }
-                }
+                        "input_code": input_code,
+                    },
+                },
             )
             return result
         else:
@@ -334,7 +327,7 @@ async def delete_exchange(
                 target_database=database,
                 target_code=code,
                 input_database=input_database,
-                input_code=input_code
+                input_code=input_code,
             )
             return result
     except HTTPException:
@@ -350,7 +343,7 @@ async def search_activities(
     q: str = Query(..., description="Search term for activity name or code"),
     project_name: str = Query(..., description="Project name"),
     limit: int = Query(50, ge=1, le=500, description="Maximum results"),
-    user: Optional[dict] = Depends(get_current_user_optional)
+    user: Optional[dict] = Depends(get_current_user_optional),
 ):
     """Search activities across all databases for adding as exchanges.
 
@@ -366,14 +359,8 @@ async def search_activities(
             process_manager = get_process_manager()
             result = await process_manager.execute_operation(
                 project_name=project_name,
-                user_id=user['user_id'],
-                operation={
-                    "type": "search_activities",
-                    "params": {
-                        "q": q,
-                        "limit": limit
-                    }
-                }
+                user_id=user["user_id"],
+                operation={"type": "search_activities", "params": {"q": q, "limit": limit}},
             )
             return result
         else:
@@ -392,7 +379,7 @@ async def get_consumers(
     code: str,
     project_name: str,
     limit: int = Query(50, ge=1, le=500, description="Maximum consumers to return"),
-    user: Optional[dict] = Depends(get_current_user_optional)
+    user: Optional[dict] = Depends(get_current_user_optional),
 ):
     """
     Get activities that consume this activity (downstream consumers).
@@ -413,15 +400,11 @@ async def get_consumers(
             process_manager = get_process_manager()
             result = await process_manager.execute_operation(
                 project_name=project_name,
-                user_id=user['user_id'],
+                user_id=user["user_id"],
                 operation={
                     "type": "get_consumers",
-                    "params": {
-                        "database": database,
-                        "code": code,
-                        "limit": limit
-                    }
-                }
+                    "params": {"database": database, "code": code, "limit": limit},
+                },
             )
             return result
         else:

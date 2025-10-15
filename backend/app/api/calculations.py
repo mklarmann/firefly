@@ -21,7 +21,7 @@ settings = get_settings()
 @router.get("/methods", response_model=List[Method])
 async def list_methods(
     project_name: str = Query(..., description="Project name"),
-    user: Optional[dict] = Depends(get_current_user_optional)
+    user: Optional[dict] = Depends(get_current_user_optional),
 ):
     """
     List all available LCIA (Life Cycle Impact Assessment) methods.
@@ -47,11 +47,8 @@ async def list_methods(
             process_manager = get_process_manager()
             methods = await process_manager.execute_operation(
                 project_name=project_name,
-                user_id=user['user_id'],
-                operation={
-                    "type": "get_methods",
-                    "params": {}
-                }
+                user_id=user["user_id"],
+                operation={"type": "get_methods", "params": {}},
             )
             logger.info(f"Found {len(methods)} methods")
             return methods
@@ -71,7 +68,7 @@ async def list_methods(
 async def calculate_lca(
     request: LCARequest,
     project_name: str = Query(..., description="Project name"),
-    user: Optional[dict] = Depends(get_current_user_optional)
+    user: Optional[dict] = Depends(get_current_user_optional),
 ):
     """
     Perform Life Cycle Assessment (LCA) calculation.
@@ -124,7 +121,7 @@ async def calculate_lca(
             process_manager = get_process_manager()
             result = await process_manager.execute_operation(
                 project_name=project_name,
-                user_id=user['user_id'],
+                user_id=user["user_id"],
                 operation={
                     "type": "calculate_lca",
                     "params": {
@@ -132,11 +129,13 @@ async def calculate_lca(
                         "activity_code": request.activity_code,
                         "amount": request.amount,
                         "method": request.method,
-                        "top_contributions": request.top_contributions
-                    }
-                }
+                        "top_contributions": request.top_contributions,
+                    },
+                },
             )
-            logger.info(f"LCA calculation completed successfully. Score: {result['results']['total_score']}")
+            logger.info(
+                f"LCA calculation completed successfully. Score: {result['results']['total_score']}"
+            )
             return result
         else:
             # Single-user mode: use lca service
@@ -149,10 +148,12 @@ async def calculate_lca(
                 activity_key=activity_key,
                 amount=request.amount,
                 method=method_tuple,
-                top_contributions=request.top_contributions
+                top_contributions=request.top_contributions,
             )
 
-            logger.info(f"LCA calculation completed successfully. Score: {result['results']['total_score']}")
+            logger.info(
+                f"LCA calculation completed successfully. Score: {result['results']['total_score']}"
+            )
             return result
 
     except HTTPException:
@@ -168,12 +169,14 @@ async def calculate_lca(
         raise HTTPException(status_code=500, detail=f"LCA calculation failed: {str(e)}")
 
 
-@router.get("/activities/{database}/{code}/exchanges-summary", response_model=ActivityExchangesSummary)
+@router.get(
+    "/activities/{database}/{code}/exchanges-summary", response_model=ActivityExchangesSummary
+)
 async def get_activity_exchanges_summary(
     database: str,
     code: str,
     project_name: str = Query(..., description="Project name"),
-    user: Optional[dict] = Depends(get_current_user_optional)
+    user: Optional[dict] = Depends(get_current_user_optional),
 ):
     """
     Get summary of activity exchanges for LCA setup.
@@ -202,14 +205,11 @@ async def get_activity_exchanges_summary(
             process_manager = get_process_manager()
             summary = await process_manager.execute_operation(
                 project_name=project_name,
-                user_id=user['user_id'],
+                user_id=user["user_id"],
                 operation={
                     "type": "get_activity_exchanges_summary",
-                    "params": {
-                        "database": database,
-                        "code": code
-                    }
-                }
+                    "params": {"database": database, "code": code},
+                },
             )
             return summary
         else:
