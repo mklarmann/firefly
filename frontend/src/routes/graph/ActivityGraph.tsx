@@ -188,6 +188,13 @@ function ActivityGraphInner() {
   const handleNodeExpand = useCallback((nodeId: string) => {
     console.log(`Expanding node: ${nodeId}`)
 
+    // Check if the node is a biosphere node - biosphere nodes cannot be expanded
+    const node = nodes.find(n => n.id === nodeId)
+    if (node?.data.isBiosphere) {
+      console.log(`Cannot expand biosphere node: ${nodeId}`)
+      return
+    }
+
     // Update depth override for this node
     // This will trigger a graph rebuild via the useEffect below
     setNodeDepthOverrides((prev) => {
@@ -213,7 +220,7 @@ function ActivityGraphInner() {
       newMap.set(nodeId, newLimit)
       return newMap
     })
-  }, [inputDepth])
+  }, [nodes, inputDepth])
 
   // Handle edge amount change
   const handleAmountChange = useCallback(
@@ -296,6 +303,13 @@ function ActivityGraphInner() {
     async (sourceNodeId: string, targetNodeId: string, defaultAmount: number = 1, defaultUnit: string = 'unit') => {
       console.log(`Connecting existing nodes: ${sourceNodeId} -> ${targetNodeId}`)
 
+      // Check if the target node is a biosphere node - biosphere nodes cannot have inputs added
+      const targetNode = nodes.find(n => n.id === targetNodeId)
+      if (targetNode?.data.isBiosphere) {
+        console.log('Cannot add inputs to biosphere node:', targetNodeId)
+        return
+      }
+
       const [sourceDb, sourceCode] = sourceNodeId.split('::')
       const [targetDb, targetCode] = targetNodeId.split('::')
 
@@ -340,7 +354,7 @@ function ActivityGraphInner() {
         // TODO: Show error toast
       }
     },
-    [currentProject, edges, setEdges, handleAmountChange, handleEdgeDelete]
+    [nodes, currentProject, edges, setEdges, handleAmountChange, handleEdgeDelete]
   )
 
   // Handle connection between nodes
@@ -361,6 +375,13 @@ function ActivityGraphInner() {
     (_event, connectionState) => {
       // Only open dialog if we started from a node but didn't connect to anything
       if (connectionState.fromNode && !connectionState.toNode) {
+        // Check if the source node is a biosphere node - biosphere nodes cannot have inputs added
+        const sourceNode = nodes.find(n => n.id === connectionState.fromNode?.id)
+        if (sourceNode?.data.isBiosphere) {
+          console.log('Cannot add inputs to biosphere node:', connectionState.fromNode.id)
+          return
+        }
+
         console.log('Connection dragged to empty space from:', connectionState.fromNode.id)
         setPendingConnection({
           sourceNodeId: connectionState.fromNode.id,
@@ -369,7 +390,7 @@ function ActivityGraphInner() {
         setAddInputDialogOpen(true)
       }
     },
-    []
+    [nodes]
   )
 
   // Handle selecting existing activity from dialog
