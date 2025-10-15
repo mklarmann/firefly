@@ -9,7 +9,7 @@
  * - Edit mode with add/delete exchange functionality
  */
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { ChevronRight, Package, TreePine, Plus, X, Loader2, Grid2x2, Table2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -113,10 +113,10 @@ export function MaterialsFlowSection({
   }
 
   // Determine if exchange is biosphere
-  const isBiosphereExchange = (ex: ExchangeDisplay): boolean => {
+  const isBiosphereExchange = useCallback((ex: ExchangeDisplay): boolean => {
     // Check if it's in the biosphere array
     return exchanges.biosphere.some(bioEx => getExchangeId(bioEx as ExchangeDisplay) === getExchangeId(ex))
-  }
+  }, [exchanges.biosphere])
 
   // Handler for deleting exchange
   const handleDeleteExchange = async (ex: ExchangeDisplay) => {
