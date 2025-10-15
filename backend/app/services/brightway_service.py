@@ -457,7 +457,10 @@ class BrightwayService:
     ) -> Dict:
         """Delete an exchange from an activity."""
         try:
-            logger.info(f"delete_exchange called with: target=({target_database}, {target_code}), input=({input_database}, {input_code})")
+            logger.info(
+                f"delete_exchange called with: target=({target_database}, {target_code}), "
+                f"input=({input_database}, {input_code})"
+            )
 
             # Get target activity
             target_activity = bd.get_activity((target_database, target_code))
