@@ -53,6 +53,25 @@ export function ActivityDetailSheet({
   const resizeRef = useRef<HTMLDivElement>(null)
   const isUpdatingRef = useRef(false)
 
+  // Keep track of the last valid activity to prevent flickering during updates
+  // Use a state variable instead of ref to trigger re-renders
+  const [displayActivity, setDisplayActivity] = useState<ActivityDetail | null>(null)
+
+  useEffect(() => {
+    console.log('[ActivityDetailSheet] activity prop changed:', activity ? activity.name : 'null')
+    if (activity) {
+      console.log('[ActivityDetailSheet] Updating displayActivity with new activity')
+      setDisplayActivity(activity)
+    }
+  }, [activity])
+
+  // Clear display activity when sheet closes
+  useEffect(() => {
+    if (!isOpen) {
+      setDisplayActivity(null)
+    }
+  }, [isOpen])
+
   // Resize handlers
   const handleMouseDown = () => {
     setIsResizing(true)
@@ -138,45 +157,55 @@ export function ActivityDetailSheet({
   const handleUpdateExchange = async (inputDatabase: string, inputCode: string, amount: number) => {
     if (!activity) return
 
+    console.log('[ActivityDetailSheet] handleUpdateExchange called', { inputDatabase, inputCode, amount })
+
     try {
       isUpdatingRef.current = true
-      const response = await api.updateExchange(
+      console.log('[ActivityDetailSheet] Calling API updateExchange')
+      await api.updateExchange(
         activity.database,
         activity.code,
         inputDatabase,
         inputCode,
         amount
       )
+      console.log('[ActivityDetailSheet] Update successful, reloading activity')
+
+      // Reload the activity to get the updated data
+      const updated = await api.getActivity(activity.database, activity.code)
+      console.log('[ActivityDetailSheet] Reloaded activity:', updated.name)
+
       if (onActivityUpdate) {
-        onActivityUpdate(response.activity)
+        console.log('[ActivityDetailSheet] Calling onActivityUpdate with reloaded activity')
+        onActivityUpdate(updated)
       }
     } catch (error) {
-      console.error('Failed to update exchange:', error)
+      console.error('[ActivityDetailSheet] Failed to update exchange:', error)
       throw error
     } finally {
       // Small delay to ensure state update completes
       setTimeout(() => {
+        console.log('[ActivityDetailSheet] Clearing isUpdatingRef')
         isUpdatingRef.current = false
       }, 100)
     }
   }
 
-  if (!activity) return null
-
-  // Convert ActivityDetail to Activity for Impact Assessment
-  const activityForLCA: Activity = {
-    key: activity.key,
-    name: activity.name,
-    code: activity.code,
-    unit: activity.unit,
-    location: activity.location,
-    database: activity.database,
-  }
+  // Convert ActivityDetail to Activity for Impact Assessment (only if activity exists)
+  const activityForLCA: Activity | null = displayActivity ? {
+    key: displayActivity.key,
+    name: displayActivity.name,
+    code: displayActivity.code,
+    unit: displayActivity.unit,
+    location: displayActivity.location,
+    database: displayActivity.database,
+  } : null
 
   return (
     <Sheet
       open={isOpen}
-      onOpenChange={() => {
+      onOpenChange={(open) => {
+        console.log('[ActivityDetailSheet] Sheet onOpenChange called with:', open)
         // Do nothing - we only close via explicit X button click
         // This prevents auto-closing on any Radix Dialog events
       }}
@@ -202,7 +231,10 @@ export function ActivityDetailSheet({
       >
         {/* Custom Close Button - explicitly calls onClose */}
         <button
-          onClick={onClose}
+          onClick={() => {
+            console.log('[ActivityDetailSheet] Close button clicked')
+            onClose()
+          }}
           className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 z-50"
         >
           <svg
@@ -239,116 +271,130 @@ export function ActivityDetailSheet({
 
         <ScrollArea className="h-full">
           <div className="px-6 py-4 pl-8">
-            {/* Header Section */}
-            <SheetHeader className="mb-6">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex-1 min-w-0">
-                  <SheetTitle className="text-2xl mb-2">{activity.name}</SheetTitle>
-                  <SheetDescription className="text-base">
-                    Activity details, environmental impacts, and material flows
-                  </SheetDescription>
-                </div>
+            {/* Show loading state if no activity */}
+            {!displayActivity && (
+              <div className="flex items-center justify-center h-full">
+                <p className="text-muted-foreground">Loading activity details...</p>
               </div>
+            )}
 
-              {/* Basic Info Cards */}
-              <div className="grid grid-cols-2 gap-3 mt-4">
-                <div className="bg-muted/30 rounded-lg p-3">
-                  <p className="text-xs text-muted-foreground mb-1">Database</p>
-                  <p className="font-medium text-sm">{activity.database}</p>
-                </div>
-                <div className="bg-muted/30 rounded-lg p-3">
-                  <p className="text-xs text-muted-foreground mb-1">Code</p>
-                  <p className="font-medium text-sm font-mono">{activity.code}</p>
-                </div>
-                <div className="bg-muted/30 rounded-lg p-3">
-                  <p className="text-xs text-muted-foreground mb-1">Location</p>
-                  <p className="font-medium text-sm">{activity.location || 'Global'}</p>
-                </div>
-                <div className="bg-muted/30 rounded-lg p-3">
-                  <p className="text-xs text-muted-foreground mb-1">Unit</p>
-                  <p className="font-medium text-sm">{activity.unit}</p>
-                </div>
-              </div>
-
-              {/* Comment if available */}
-              {activity.comment && (
-                <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-3 mt-3">
-                  <div className="flex items-start gap-2">
-                    <Info className="h-4 w-4 text-blue-600 flex-shrink-0 mt-0.5" />
-                    <p className="text-sm text-blue-900 dark:text-blue-100">{activity.comment}</p>
+            {/* Show activity content when available */}
+            {displayActivity && (
+              <>
+                {/* Header Section */}
+                <SheetHeader className="mb-6">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex-1 min-w-0">
+                      <SheetTitle className="text-2xl mb-2">{displayActivity.name}</SheetTitle>
+                      <SheetDescription className="text-base">
+                        Activity details, environmental impacts, and material flows
+                      </SheetDescription>
+                    </div>
                   </div>
-                </div>
-              )}
-            </SheetHeader>
 
-            {/* Main Content Sections */}
-            <div className="space-y-4">
-              {/* 1. Impact Assessment Section */}
-              <ImpactAssessmentSection
-                activity={activityForLCA}
-                isCollapsed={impactCollapsed}
-                onToggle={() => setImpactCollapsed(!impactCollapsed)}
-              />
+                  {/* Basic Info Cards */}
+                  <div className="grid grid-cols-2 gap-3 mt-4">
+                    <div className="bg-muted/30 rounded-lg p-3">
+                      <p className="text-xs text-muted-foreground mb-1">Database</p>
+                      <p className="font-medium text-sm">{displayActivity.database}</p>
+                    </div>
+                    <div className="bg-muted/30 rounded-lg p-3">
+                      <p className="text-xs text-muted-foreground mb-1">Code</p>
+                      <p className="font-medium text-sm font-mono">{displayActivity.code}</p>
+                    </div>
+                    <div className="bg-muted/30 rounded-lg p-3">
+                      <p className="text-xs text-muted-foreground mb-1">Location</p>
+                      <p className="font-medium text-sm">{displayActivity.location || 'Global'}</p>
+                    </div>
+                    <div className="bg-muted/30 rounded-lg p-3">
+                      <p className="text-xs text-muted-foreground mb-1">Unit</p>
+                      <p className="font-medium text-sm">{displayActivity.unit}</p>
+                    </div>
+                  </div>
 
-              {/* 2. Materials Flow Section */}
-              <MaterialsFlowSection
-                exchanges={activity.exchanges}
-                isCollapsed={materialsCollapsed}
-                onToggle={() => setMaterialsCollapsed(!materialsCollapsed)}
-                activityDatabase={activity.database}
-                activityCode={activity.code}
-                onAddExchange={handleAddExchange}
-                onDeleteExchange={handleDeleteExchange}
-                onUpdateExchange={handleUpdateExchange}
-                isEditable={true}
-              />
-
-              {/* 3. Metadata Section */}
-              <Card>
-                <CardHeader
-                  className="cursor-pointer"
-                  onClick={() => setMetadataCollapsed(!metadataCollapsed)}
-                >
-                  <CardTitle className="flex items-center gap-2">
-                    <ChevronRight
-                      className={`h-5 w-5 transition-transform ${!metadataCollapsed ? 'rotate-90' : ''}`}
-                    />
-                    <FileText className="h-5 w-5 text-primary" />
-                    <span>Metadata</span>
-                    <Badge variant="outline" className="ml-auto">
-                      {activity.metadata ? Object.keys(activity.metadata).length : 0} fields
-                    </Badge>
-                  </CardTitle>
-                </CardHeader>
-
-                {!metadataCollapsed && (
-                  <CardContent>
-                    {activity.metadata && Object.keys(activity.metadata).length > 0 ? (
-                      <div className="space-y-3">
-                        {Object.entries(activity.metadata).map(([key, value]) => (
-                          <div
-                            key={key}
-                            className="bg-muted/30 rounded-lg p-3 hover:bg-muted/50 transition-colors"
-                          >
-                            <p className="text-xs font-medium text-muted-foreground mb-1">
-                              {key}
-                            </p>
-                            <p className="text-sm font-medium break-words">{value}</p>
-                          </div>
-                        ))}
+                  {/* Comment if available */}
+                  {displayActivity.comment && (
+                    <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-3 mt-3">
+                      <div className="flex items-start gap-2">
+                        <Info className="h-4 w-4 text-blue-600 flex-shrink-0 mt-0.5" />
+                        <p className="text-sm text-blue-900 dark:text-blue-100">{displayActivity.comment}</p>
                       </div>
-                    ) : (
-                      <p className="text-sm text-muted-foreground text-center py-4">
-                        No metadata available
-                      </p>
-                    )}
-                  </CardContent>
-                )}
-              </Card>
-            </div>
+                    </div>
+                  )}
+                </SheetHeader>
 
-            {/* Footer spacing */}
-            <div className="h-6" />
+                {/* Main Content Sections */}
+                <div className="space-y-4">
+                  {/* 1. Impact Assessment Section */}
+                  {activityForLCA && (
+                    <ImpactAssessmentSection
+                      activity={activityForLCA}
+                      isCollapsed={impactCollapsed}
+                      onToggle={() => setImpactCollapsed(!impactCollapsed)}
+                    />
+                  )}
+
+                  {/* 2. Materials Flow Section */}
+                  <MaterialsFlowSection
+                    exchanges={displayActivity.exchanges}
+                    isCollapsed={materialsCollapsed}
+                    onToggle={() => setMaterialsCollapsed(!materialsCollapsed)}
+                    activityDatabase={displayActivity.database}
+                    activityCode={displayActivity.code}
+                    onAddExchange={handleAddExchange}
+                    onDeleteExchange={handleDeleteExchange}
+                    onUpdateExchange={handleUpdateExchange}
+                    isEditable={true}
+                  />
+
+                  {/* 3. Metadata Section */}
+                  <Card>
+                    <CardHeader
+                      className="cursor-pointer"
+                      onClick={() => setMetadataCollapsed(!metadataCollapsed)}
+                    >
+                      <CardTitle className="flex items-center gap-2">
+                        <ChevronRight
+                          className={`h-5 w-5 transition-transform ${!metadataCollapsed ? 'rotate-90' : ''}`}
+                        />
+                        <FileText className="h-5 w-5 text-primary" />
+                        <span>Metadata</span>
+                        <Badge variant="outline" className="ml-auto">
+                          {displayActivity.metadata ? Object.keys(displayActivity.metadata).length : 0} fields
+                        </Badge>
+                      </CardTitle>
+                    </CardHeader>
+
+                    {!metadataCollapsed && (
+                      <CardContent>
+                        {displayActivity.metadata && Object.keys(displayActivity.metadata).length > 0 ? (
+                          <div className="space-y-3">
+                            {Object.entries(displayActivity.metadata).map(([key, value]) => (
+                              <div
+                                key={key}
+                                className="bg-muted/30 rounded-lg p-3 hover:bg-muted/50 transition-colors"
+                              >
+                                <p className="text-xs font-medium text-muted-foreground mb-1">
+                                  {key}
+                                </p>
+                                <p className="text-sm font-medium break-words">{value}</p>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-muted-foreground text-center py-4">
+                            No metadata available
+                          </p>
+                        )}
+                      </CardContent>
+                    )}
+                  </Card>
+                </div>
+
+                {/* Footer spacing */}
+                <div className="h-6" />
+              </>
+            )}
           </div>
         </ScrollArea>
       </SheetContent>

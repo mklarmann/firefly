@@ -29,6 +29,15 @@ export function BrowserV1() {
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [isSheetOpen, setIsSheetOpen] = useState(false)
 
+  // Debug: Log when isSheetOpen or selectedActivity changes
+  useEffect(() => {
+    console.log('[BrowserV1] isSheetOpen changed to:', isSheetOpen)
+  }, [isSheetOpen])
+
+  useEffect(() => {
+    console.log('[BrowserV1] selectedActivity changed:', selectedActivity ? selectedActivity.name : 'null')
+  }, [selectedActivity])
+
   // Fetch projects on mount
   useEffect(() => {
     fetchProjects()
@@ -69,6 +78,7 @@ export function BrowserV1() {
   }
 
   const closeModal = () => {
+    console.log('[BrowserV1] closeModal called - closing sheet')
     setIsSheetOpen(false)
     // Small delay before clearing activity to allow sheet close animation
     setTimeout(() => {
