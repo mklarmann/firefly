@@ -1053,7 +1053,8 @@ function ActivityGraphInner() {
         hidden: hiddenNodeIds.has(edge.source) || hiddenNodeIds.has(edge.target),
       }))
     )
-  }, [collapsedNodes, setNodes, setEdges, edges, nodes.length])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collapsedNodes])
 
   // Loading and error states
   if (isLoading) {
