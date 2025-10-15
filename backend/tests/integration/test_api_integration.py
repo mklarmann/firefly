@@ -75,8 +75,8 @@ def permissions_db(temp_brightway_dir):
 @pytest.fixture
 def client(temp_brightway_dir, permissions_db):
     """Create test client with mocked permissions database."""
-    # Patch the permissions_db in auth module
-    with patch('app.api.auth.permissions_db', permissions_db):
+    # Patch the get_permissions_db function to return our test permissions_db
+    with patch('app.api.auth.get_permissions_db', return_value=permissions_db):
         yield TestClient(app)
 
 
