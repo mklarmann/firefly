@@ -1,11 +1,11 @@
 """SQLite database for user permissions."""
+
 import sqlite3
 import os
 from typing import Optional, List, Dict
 from contextlib import contextmanager
 import bcrypt
 import logging
-from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +32,7 @@ class PermissionsDB:
         try:
             yield conn
             conn.commit()
-        except Exception as e:
+        except Exception:
             conn.rollback()
             raise
         finally:
@@ -44,7 +44,8 @@ class PermissionsDB:
             cursor = conn.cursor()
 
             # Users table
-            cursor.execute("""
+            cursor.execute(
+                """
                 CREATE TABLE IF NOT EXISTS users (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     username TEXT UNIQUE NOT NULL,
@@ -54,10 +55,12 @@ class PermissionsDB:
                     is_active BOOLEAN DEFAULT 1,
                     is_admin BOOLEAN DEFAULT 0
                 )
-            """)
+            """
+            )
 
             # Project permissions table
-            cursor.execute("""
+            cursor.execute(
+                """
                 CREATE TABLE IF NOT EXISTS project_permissions (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     user_id INTEGER NOT NULL,
@@ -70,10 +73,12 @@ class PermissionsDB:
                     FOREIGN KEY (granted_by) REFERENCES users(id) ON DELETE SET NULL,
                     UNIQUE(user_id, project_name)
                 )
-            """)
+            """
+            )
 
             # Audit log table
-            cursor.execute("""
+            cursor.execute(
+                """
                 CREATE TABLE IF NOT EXISTS audit_log (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     user_id INTEGER,
@@ -86,30 +91,36 @@ class PermissionsDB:
 
                     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
                 )
-            """)
+            """
+            )
 
             # Worker sessions table (replaces Redis worker metadata)
-            cursor.execute("""
+            cursor.execute(
+                """
                 CREATE TABLE IF NOT EXISTS worker_sessions (
                     project_name TEXT PRIMARY KEY,
                     pid INTEGER NOT NULL,
                     created_at REAL NOT NULL,
                     last_access REAL NOT NULL
                 )
-            """)
+            """
+            )
 
             # User sessions table (replaces Redis user:current_project)
-            cursor.execute("""
+            cursor.execute(
+                """
                 CREATE TABLE IF NOT EXISTS user_sessions (
                     user_id INTEGER PRIMARY KEY,
                     current_project TEXT,
                     last_access REAL NOT NULL,
                     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
                 )
-            """)
+            """
+            )
 
             # Active users per project table (replaces Redis project:active_users set)
-            cursor.execute("""
+            cursor.execute(
+                """
                 CREATE TABLE IF NOT EXISTS project_active_users (
                     project_name TEXT NOT NULL,
                     user_id INTEGER NOT NULL,
@@ -117,17 +128,39 @@ class PermissionsDB:
                     PRIMARY KEY (project_name, user_id),
                     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
                 )
-            """)
+            """
+            )
 
             # Create indexes
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_project_permissions_user ON project_permissions(user_id)")
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_project_permissions_project ON project_permissions(project_name)")
+            cursor.execute(
+                """CREATE INDEX IF NOT EXISTS idx_project_permissions_user
+                ON project_permissions(user_id)"""
+            )
+            cursor.execute(
+                """CREATE INDEX IF NOT EXISTS idx_project_permissions_project
+                ON project_permissions(project_name)"""
+            )
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_audit_log_user ON audit_log(user_id)")
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_audit_log_project ON audit_log(project_name)")
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_audit_log_timestamp ON audit_log(timestamp)")
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_worker_sessions_last_access ON worker_sessions(last_access)")
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_user_sessions_last_access ON user_sessions(last_access)")
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_project_active_users_project ON project_active_users(project_name)")
+            cursor.execute(
+                """CREATE INDEX IF NOT EXISTS idx_audit_log_project
+                ON audit_log(project_name)"""
+            )
+            cursor.execute(
+                """CREATE INDEX IF NOT EXISTS idx_audit_log_timestamp
+                ON audit_log(timestamp)"""
+            )
+            cursor.execute(
+                """CREATE INDEX IF NOT EXISTS idx_worker_sessions_last_access
+                ON worker_sessions(last_access)"""
+            )
+            cursor.execute(
+                """CREATE INDEX IF NOT EXISTS idx_user_sessions_last_access
+                ON user_sessions(last_access)"""
+            )
+            cursor.execute(
+                """CREATE INDEX IF NOT EXISTS idx_project_active_users_project
+                ON project_active_users(project_name)"""
+            )
 
             logger.info(f"Permissions database initialized at {self.db_path}")
 
@@ -135,13 +168,7 @@ class PermissionsDB:
     # User Management
     # ============================================================================
 
-    def create_user(
-        self,
-        username: str,
-        email: str,
-        password: str,
-        is_admin: bool = False
-    ) -> int:
+    def create_user(self, username: str, email: str, password: str, is_admin: bool = False) -> int:
         """Create a new user.
 
         Returns:
@@ -153,7 +180,7 @@ class PermissionsDB:
             cursor = conn.cursor()
             cursor.execute(
                 "INSERT INTO users (username, email, password_hash, is_admin) VALUES (?, ?, ?, ?)",
-                (username, email, password_hash, is_admin)
+                (username, email, password_hash, is_admin),
             )
             user_id = cursor.lastrowid
             logger.info(f"Created user: {username} (id={user_id})")
@@ -167,17 +194,14 @@ class PermissionsDB:
         """
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute(
-                "SELECT * FROM users WHERE username = ? AND is_active = 1",
-                (username,)
-            )
+            cursor.execute("SELECT * FROM users WHERE username = ? AND is_active = 1", (username,))
             row = cursor.fetchone()
 
             if not row:
                 return None
 
             # Verify password
-            if bcrypt.checkpw(password.encode(), row['password_hash']):
+            if bcrypt.checkpw(password.encode(), row["password_hash"]):
                 return dict(row)
 
             return None
@@ -203,11 +227,7 @@ class PermissionsDB:
     # ============================================================================
 
     def grant_permission(
-        self,
-        user_id: int,
-        project_name: str,
-        permission: str,
-        granted_by: Optional[int] = None
+        self, user_id: int, project_name: str, permission: str, granted_by: Optional[int] = None
     ):
         """Grant permission to user for a project.
 
@@ -217,21 +237,26 @@ class PermissionsDB:
             permission: 'read', 'write', or 'owner'
             granted_by: User ID of the granter (for audit)
         """
-        if permission not in ('read', 'write', 'owner'):
+        if permission not in ("read", "write", "owner"):
             raise ValueError(f"Invalid permission: {permission}")
 
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("""
+            cursor.execute(
+                """
                 INSERT INTO project_permissions (user_id, project_name, permission, granted_by)
                 VALUES (?, ?, ?, ?)
                 ON CONFLICT(user_id, project_name) DO UPDATE SET
                     permission = excluded.permission,
                     granted_at = CURRENT_TIMESTAMP,
                     granted_by = excluded.granted_by
-            """, (user_id, project_name, permission, granted_by))
+            """,
+                (user_id, project_name, permission, granted_by),
+            )
 
-            logger.info(f"Granted {permission} permission to user {user_id} for project {project_name}")
+            logger.info(
+                f"Granted {permission} permission to user {user_id} for project {project_name}"
+            )
 
     def revoke_permission(self, user_id: int, project_name: str):
         """Revoke user's permission for a project."""
@@ -239,7 +264,7 @@ class PermissionsDB:
             cursor = conn.cursor()
             cursor.execute(
                 "DELETE FROM project_permissions WHERE user_id = ? AND project_name = ?",
-                (user_id, project_name)
+                (user_id, project_name),
             )
             logger.info(f"Revoked permission for user {user_id} on project {project_name}")
 
@@ -253,10 +278,10 @@ class PermissionsDB:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT permission FROM project_permissions WHERE user_id = ? AND project_name = ?",
-                (user_id, project_name)
+                (user_id, project_name),
             )
             row = cursor.fetchone()
-            return row['permission'] if row else None
+            return row["permission"] if row else None
 
     def get_user_projects(self, user_id: int) -> List[Dict]:
         """Get all projects user has access to.
@@ -266,12 +291,15 @@ class PermissionsDB:
         """
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("""
+            cursor.execute(
+                """
                 SELECT project_name, permission, granted_at
                 FROM project_permissions
                 WHERE user_id = ?
                 ORDER BY project_name
-            """, (user_id,))
+            """,
+                (user_id,),
+            )
 
             return [dict(row) for row in cursor.fetchall()]
 
@@ -283,13 +311,16 @@ class PermissionsDB:
         """
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("""
+            cursor.execute(
+                """
                 SELECT u.id, u.username, u.email, p.permission, p.granted_at
                 FROM project_permissions p
                 JOIN users u ON p.user_id = u.id
                 WHERE p.project_name = ?
                 ORDER BY p.permission DESC, u.username
-            """, (project_name,))
+            """,
+                (project_name,),
+            )
 
             return [dict(row) for row in cursor.fetchall()]
 
@@ -309,7 +340,7 @@ class PermissionsDB:
             return False
 
         # Permission hierarchy: owner > write > read
-        hierarchy = {'read': 1, 'write': 2, 'owner': 3}
+        hierarchy = {"read": 1, "write": 2, "owner": 3}
         return hierarchy.get(permission, 0) >= hierarchy.get(required, 99)
 
     # ============================================================================
@@ -323,21 +354,22 @@ class PermissionsDB:
         project_name: Optional[str] = None,
         database_name: Optional[str] = None,
         activity_code: Optional[str] = None,
-        details: Optional[str] = None
+        details: Optional[str] = None,
     ):
         """Log user action for audit trail."""
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("""
-                INSERT INTO audit_log (user_id, action, project_name, database_name, activity_code, details)
+            cursor.execute(
+                """
+                INSERT INTO audit_log
+                (user_id, action, project_name, database_name, activity_code, details)
                 VALUES (?, ?, ?, ?, ?, ?)
-            """, (user_id, action, project_name, database_name, activity_code, details))
+            """,
+                (user_id, action, project_name, database_name, activity_code, details),
+            )
 
     def get_audit_log(
-        self,
-        user_id: Optional[int] = None,
-        project_name: Optional[str] = None,
-        limit: int = 100
+        self, user_id: Optional[int] = None, project_name: Optional[str] = None, limit: int = 100
     ) -> List[Dict]:
         """Get audit log entries.
 
@@ -383,13 +415,16 @@ class PermissionsDB:
         """
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("""
+            cursor.execute(
+                """
                 INSERT INTO worker_sessions (project_name, pid, created_at, last_access)
                 VALUES (?, ?, ?, ?)
                 ON CONFLICT(project_name) DO UPDATE SET
                     pid = excluded.pid,
                     last_access = excluded.last_access
-            """, (project_name, pid, timestamp, timestamp))
+            """,
+                (project_name, pid, timestamp, timestamp),
+            )
             logger.debug(f"Created/updated worker session for project {project_name} (PID: {pid})")
 
     def update_worker_last_access(self, project_name: str, timestamp: float):
@@ -403,7 +438,7 @@ class PermissionsDB:
             cursor = conn.cursor()
             cursor.execute(
                 "UPDATE worker_sessions SET last_access = ? WHERE project_name = ?",
-                (timestamp, project_name)
+                (timestamp, project_name),
             )
 
     def get_worker_session(self, project_name: str) -> Optional[Dict]:
@@ -417,10 +452,7 @@ class PermissionsDB:
         """
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute(
-                "SELECT * FROM worker_sessions WHERE project_name = ?",
-                (project_name,)
-            )
+            cursor.execute("SELECT * FROM worker_sessions WHERE project_name = ?", (project_name,))
             row = cursor.fetchone()
             return dict(row) if row else None
 
@@ -438,10 +470,9 @@ class PermissionsDB:
             cursor = conn.cursor()
             cutoff_time = current_time - idle_timeout
             cursor.execute(
-                "SELECT project_name FROM worker_sessions WHERE last_access < ?",
-                (cutoff_time,)
+                "SELECT project_name FROM worker_sessions WHERE last_access < ?", (cutoff_time,)
             )
-            return [row['project_name'] for row in cursor.fetchall()]
+            return [row["project_name"] for row in cursor.fetchall()]
 
     def delete_worker_session(self, project_name: str):
         """Delete worker session.
@@ -451,10 +482,7 @@ class PermissionsDB:
         """
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute(
-                "DELETE FROM worker_sessions WHERE project_name = ?",
-                (project_name,)
-            )
+            cursor.execute("DELETE FROM worker_sessions WHERE project_name = ?", (project_name,))
             logger.debug(f"Deleted worker session for project {project_name}")
 
     def set_user_current_project(self, user_id: int, project_name: str, timestamp: float):
@@ -467,13 +495,16 @@ class PermissionsDB:
         """
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("""
+            cursor.execute(
+                """
                 INSERT INTO user_sessions (user_id, current_project, last_access)
                 VALUES (?, ?, ?)
                 ON CONFLICT(user_id) DO UPDATE SET
                     current_project = excluded.current_project,
                     last_access = excluded.last_access
-            """, (user_id, project_name, timestamp))
+            """,
+                (user_id, project_name, timestamp),
+            )
             logger.debug(f"Set current project for user {user_id}: {project_name}")
 
     def get_user_current_project(self, user_id: int) -> Optional[str]:
@@ -488,11 +519,10 @@ class PermissionsDB:
         with self.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
-                "SELECT current_project FROM user_sessions WHERE user_id = ?",
-                (user_id,)
+                "SELECT current_project FROM user_sessions WHERE user_id = ?", (user_id,)
             )
             row = cursor.fetchone()
-            return row['current_project'] if row else None
+            return row["current_project"] if row else None
 
     def cleanup_expired_user_sessions(self, expiry_seconds: float, current_time: float):
         """Clean up expired user sessions (implements TTL).
@@ -504,10 +534,7 @@ class PermissionsDB:
         with self.get_connection() as conn:
             cursor = conn.cursor()
             cutoff_time = current_time - expiry_seconds
-            cursor.execute(
-                "DELETE FROM user_sessions WHERE last_access < ?",
-                (cutoff_time,)
-            )
+            cursor.execute("DELETE FROM user_sessions WHERE last_access < ?", (cutoff_time,))
             deleted_count = cursor.rowcount
             if deleted_count > 0:
                 logger.info(f"Cleaned up {deleted_count} expired user sessions")
@@ -522,12 +549,15 @@ class PermissionsDB:
         """
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("""
+            cursor.execute(
+                """
                 INSERT INTO project_active_users (project_name, user_id, connected_at)
                 VALUES (?, ?, ?)
                 ON CONFLICT(project_name, user_id) DO UPDATE SET
                     connected_at = excluded.connected_at
-            """, (project_name, user_id, timestamp))
+            """,
+                (project_name, user_id, timestamp),
+            )
             logger.debug(f"Added active user {user_id} to project {project_name}")
 
     def remove_active_user(self, project_name: str, user_id: int):
@@ -541,7 +571,7 @@ class PermissionsDB:
             cursor = conn.cursor()
             cursor.execute(
                 "DELETE FROM project_active_users WHERE project_name = ? AND user_id = ?",
-                (project_name, user_id)
+                (project_name, user_id),
             )
             logger.debug(f"Removed active user {user_id} from project {project_name}")
 
@@ -557,7 +587,6 @@ class PermissionsDB:
         with self.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
-                "SELECT user_id FROM project_active_users WHERE project_name = ?",
-                (project_name,)
+                "SELECT user_id FROM project_active_users WHERE project_name = ?", (project_name,)
             )
-            return [row['user_id'] for row in cursor.fetchall()]
+            return [row["user_id"] for row in cursor.fetchall()]

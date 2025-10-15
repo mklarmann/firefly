@@ -96,7 +96,8 @@ class LCACalculationService:
             unit = method_metadata.get("unit", "unknown")
 
             logger.info(
-                f"Preparing LCA calculation for {amount} {activity.get('unit', '')} of {activity.get('name', '')}"
+                f"Preparing LCA calculation for {amount} {activity.get('unit', '')} "
+                f"of {activity.get('name', '')}"
             )
             logger.info(f"Using method: {' - '.join(method)}")
 

@@ -3,9 +3,9 @@
 This worker runs as a separate process and is dedicated to a single Brightway project.
 Multiple users can send operations to the same worker (shared project access).
 """
+
 import sys
 import os
-import time
 import traceback
 from queue import Empty, Queue
 from typing import Optional, Dict, List, Any
@@ -13,16 +13,16 @@ import logging
 
 # Set BRIGHTWAY2_DIR before importing brightway
 from app.core.config import get_settings
-settings = get_settings()
-os.environ['BRIGHTWAY2_DIR'] = settings.BRIGHTWAY2_DIR
 
-import bw2data as bd
-import bw2calc as bc
+settings = get_settings()
+os.environ["BRIGHTWAY2_DIR"] = settings.BRIGHTWAY2_DIR
+
+import bw2data as bd  # noqa: E402
+import bw2calc as bc  # noqa: E402
 
 # Configure logging
 logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
 
@@ -47,18 +47,10 @@ def worker_main(project_name: str, request_queue: Queue, response_queue: Queue):
             try:
                 request = request_queue.get(timeout=300)  # 5 min timeout
 
-                response = {
-                    "id": request["id"],
-                    "status": "success",
-                    "data": None,
-                    "error": None
-                }
+                response = {"id": request["id"], "status": "success", "data": None, "error": None}
 
                 try:
-                    result = worker.handle_operation(
-                        request["operation"],
-                        request["params"]
-                    )
+                    result = worker.handle_operation(request["operation"], request["params"])
                     response["data"] = result
 
                 except Exception as e:
@@ -143,12 +135,14 @@ class BrightwayWorker:
             try:
                 # Temporarily switch to get metadata
                 bd.projects.set_current(project.name)
-                projects.append({
-                    "name": project.name,
-                    "current": project.name == current_project,
-                    "num_databases": len(bd.databases),
-                    "databases": list(bd.databases.keys())
-                })
+                projects.append(
+                    {
+                        "name": project.name,
+                        "current": project.name == current_project,
+                        "num_databases": len(bd.databases),
+                        "databases": list(bd.databases.keys()),
+                    }
+                )
             except Exception as e:
                 logger.error(f"Error accessing project {project.name}: {e}")
 
@@ -169,12 +163,14 @@ class BrightwayWorker:
         for db_name in bd.databases:
             try:
                 db = bd.Database(db_name)
-                databases.append({
-                    "name": db_name,
-                    "num_activities": len(db),
-                    "depends": list(db.metadata.get("depends", [])),
-                    "backend": db.metadata.get("backend", "unknown")
-                })
+                databases.append(
+                    {
+                        "name": db_name,
+                        "num_activities": len(db),
+                        "depends": list(db.metadata.get("depends", [])),
+                        "backend": db.metadata.get("backend", "unknown"),
+                    }
+                )
             except Exception as e:
                 logger.error(f"Error accessing database {db_name}: {e}")
 
@@ -193,7 +189,7 @@ class BrightwayWorker:
         return {
             "success": True,
             "database": database_name,
-            "message": f"Database '{database_name}' created successfully"
+            "message": f"Database '{database_name}' created successfully",
         }
 
     # ========================================================================
@@ -205,7 +201,7 @@ class BrightwayWorker:
         database_name: str,
         offset: int = 0,
         limit: int = 100,
-        search_term: Optional[str] = None
+        search_term: Optional[str] = None,
     ) -> Dict:
         """Get paginated activities from database."""
         db = bd.Database(database_name)
@@ -233,14 +229,16 @@ class BrightwayWorker:
             if count >= limit:
                 break
 
-            activities.append({
-                "key": activity.key,
-                "name": activity.get("name", ""),
-                "code": activity.get("code", ""),
-                "unit": activity.get("unit", ""),
-                "location": activity.get("location", ""),
-                "database": database_name
-            })
+            activities.append(
+                {
+                    "key": activity.key,
+                    "name": activity.get("name", ""),
+                    "code": activity.get("code", ""),
+                    "unit": activity.get("unit", ""),
+                    "location": activity.get("location", ""),
+                    "database": database_name,
+                }
+            )
             count += 1
 
         return {
@@ -249,8 +247,8 @@ class BrightwayWorker:
                 "offset": offset,
                 "limit": limit,
                 "total": total,
-                "has_more": offset + len(activities) < total
-            }
+                "has_more": offset + len(activities) < total,
+            },
         }
 
     def get_activity_detail(self, database: str, code: str) -> Dict:
@@ -258,11 +256,7 @@ class BrightwayWorker:
         activity = bd.get_activity((database, code))
 
         # Group exchanges by type
-        exchanges_by_type = {
-            "production": [],
-            "technosphere": [],
-            "biosphere": []
-        }
+        exchanges_by_type = {"production": [], "technosphere": [], "biosphere": []}
 
         for exc in activity.exchanges():
             exc_type = exc.get("type", "technosphere")
@@ -277,7 +271,7 @@ class BrightwayWorker:
                 "input_database": exc.input.key[0] if exc.input else "",
                 "input_location": exc.input.get("location", "") if exc.input else "",
                 "formula": exc.get("formula", ""),
-                "uncertainty_type": exc.get("uncertainty type", 0)
+                "uncertainty_type": exc.get("uncertainty type", 0),
             }
 
             exchanges_by_type[exc_type].append(exchange_data)
@@ -292,9 +286,10 @@ class BrightwayWorker:
             "database": database,
             "exchanges": exchanges_by_type,
             "metadata": {
-                k: str(v) for k, v in activity.items()
+                k: str(v)
+                for k, v in activity.items()
                 if k not in ["name", "code", "unit", "location", "comment", "exchanges"]
-            }
+            },
         }
 
     def create_activity(
@@ -304,7 +299,7 @@ class BrightwayWorker:
         name: str,
         unit: str = "kilogram",
         location: str = "GLO",
-        comment: str = ""
+        comment: str = "",
     ) -> Dict:
         """Create a new empty activity in a database."""
         if database_name not in bd.databases:
@@ -317,25 +312,15 @@ class BrightwayWorker:
         db = bd.Database(database_name)
 
         # Create the activity
-        activity = db.new_activity(
-            code=code,
-            name=name,
-            unit=unit,
-            location=location
-        )
+        activity = db.new_activity(code=code, name=name, unit=unit, location=location)
 
         if comment:
-            activity['comment'] = comment
+            activity["comment"] = comment
 
         activity.save()
 
         # Add production exchange
-        activity.new_exchange(
-            amount=1.0,
-            type='production',
-            input=activity.key,
-            unit=unit
-        ).save()
+        activity.new_exchange(amount=1.0, type="production", input=activity.key, unit=unit).save()
 
         logger.info(f"Created new activity: ({database_name}, {code})")
 
@@ -343,7 +328,7 @@ class BrightwayWorker:
             "success": True,
             "database": database_name,
             "code": code,
-            "message": f"Activity '{name}' created successfully"
+            "message": f"Activity '{name}' created successfully",
         }
 
     def copy_activity(
@@ -352,7 +337,7 @@ class BrightwayWorker:
         source_code: str,
         target_database: str,
         new_code: Optional[str] = None,
-        new_name: Optional[str] = None
+        new_name: Optional[str] = None,
     ) -> Dict:
         """Copy an activity from one database to another."""
         # Get source activity
@@ -370,37 +355,45 @@ class BrightwayWorker:
 
         # Check if activity with this code already exists in target
         if (target_database, new_code) in bd.mapping:
-            raise ValueError(f"Activity with code '{new_code}' already exists in '{target_database}'")
+            raise ValueError(
+                f"Activity with code '{new_code}' already exists in '{target_database}'"
+            )
 
         # Create new activity data
         activity_data = dict(source_activity.as_dict())
-        activity_data['code'] = new_code
-        activity_data['database'] = target_database
+        activity_data["code"] = new_code
+        activity_data["database"] = target_database
 
         if new_name:
-            activity_data['name'] = new_name
+            activity_data["name"] = new_name
 
         # Copy exchanges
         exchanges = []
         for exc in source_activity.exchanges():
             exc_data = {
-                'amount': exc.get('amount', 0),
-                'type': exc.get('type', 'technosphere'),
-                'input': exc.input.key if exc.input else None,
-                'unit': exc.get('unit', ''),
+                "amount": exc.get("amount", 0),
+                "type": exc.get("type", "technosphere"),
+                "input": exc.input.key if exc.input else None,
+                "unit": exc.get("unit", ""),
             }
 
             # Copy other relevant fields
-            for field in ['uncertainty type', 'loc', 'scale', 'shape', 'minimum', 'maximum', 'formula']:
+            for field in [
+                "uncertainty type",
+                "loc",
+                "scale",
+                "shape",
+                "minimum",
+                "maximum",
+                "formula",
+            ]:
                 if field in exc:
                     exc_data[field] = exc[field]
 
             exchanges.append(exc_data)
 
         # Write the activity
-        target_db.write({
-            (target_database, new_code): activity_data
-        })
+        target_db.write({(target_database, new_code): activity_data})
 
         # Add exchanges
         new_activity = bd.get_activity((target_database, new_code))
@@ -409,13 +402,16 @@ class BrightwayWorker:
 
         new_activity.save()
 
-        logger.info(f"Copied activity from ({source_database}, {source_code}) to ({target_database}, {new_code})")
+        logger.info(
+            f"Copied activity from ({source_database}, {source_code}) "
+            f"to ({target_database}, {new_code})"
+        )
 
         return {
             "success": True,
             "source": {"database": source_database, "code": source_code},
             "target": {"database": target_database, "code": new_code},
-            "message": "Activity copied successfully"
+            "message": "Activity copied successfully",
         }
 
     # ========================================================================
@@ -429,7 +425,7 @@ class BrightwayWorker:
         input_database: str,
         input_code: str,
         amount: float = 1.0,
-        exchange_type: str = "technosphere"
+        exchange_type: str = "technosphere",
     ) -> Dict:
         """Add an exchange (sub-activity) to an existing activity."""
         # Get target activity
@@ -443,19 +439,26 @@ class BrightwayWorker:
             amount=amount,
             type=exchange_type,
             input=input_activity.key,
-            unit=input_activity.get('unit', '')
+            unit=input_activity.get("unit", ""),
         ).save()
 
         target_activity.save()
 
-        logger.info(f"Added exchange from ({input_database}, {input_code}) to ({target_database}, {target_code})")
+        logger.info(
+            f"Added exchange from ({input_database}, {input_code}) "
+            f"to ({target_database}, {target_code})"
+        )
 
         return {
             "success": True,
             "message": f"Added {input_activity.get('name', input_code)} as sub-activity",
             "target": {"database": target_database, "code": target_code},
-            "input": {"database": input_database, "code": input_code, "name": input_activity.get('name', '')},
-            "amount": amount
+            "input": {
+                "database": input_database,
+                "code": input_code,
+                "name": input_activity.get("name", ""),
+            },
+            "amount": amount,
         }
 
     def update_exchange_amount(
@@ -464,7 +467,7 @@ class BrightwayWorker:
         target_code: str,
         input_database: str,
         input_code: str,
-        new_amount: float
+        new_amount: float,
     ) -> Dict:
         """Update the amount of an existing exchange."""
         # Get target activity
@@ -474,32 +477,34 @@ class BrightwayWorker:
         exchange_found = False
         for exc in target_activity.exchanges():
             if exc.input and exc.input.key == (input_database, input_code):
-                exc['amount'] = new_amount
+                exc["amount"] = new_amount
                 exc.save()
                 exchange_found = True
                 break
 
         if not exchange_found:
-            raise ValueError(f"Exchange from ({input_database}, {input_code}) not found in ({target_database}, {target_code})")
+            raise ValueError(
+                f"Exchange from ({input_database}, {input_code}) "
+                f"not found in ({target_database}, {target_code})"
+            )
 
         target_activity.save()
 
-        logger.info(f"Updated exchange amount from ({input_database}, {input_code}) to ({target_database}, {target_code}): {new_amount}")
+        logger.info(
+            f"Updated exchange amount from ({input_database}, {input_code}) "
+            f"to ({target_database}, {target_code}): {new_amount}"
+        )
 
         return {
             "success": True,
             "message": f"Updated exchange amount to {new_amount}",
             "target": {"database": target_database, "code": target_code},
             "input": {"database": input_database, "code": input_code},
-            "amount": new_amount
+            "amount": new_amount,
         }
 
     def delete_exchange(
-        self,
-        target_database: str,
-        target_code: str,
-        input_database: str,
-        input_code: str
+        self, target_database: str, target_code: str, input_database: str, input_code: str
     ) -> Dict:
         """Delete an exchange from an activity."""
         # Get target activity
@@ -517,28 +522,30 @@ class BrightwayWorker:
                 break
 
         if not exchange_found:
-            raise ValueError(f"Exchange from ({input_database}, {input_code}) not found in ({target_database}, {target_code})")
+            raise ValueError(
+                f"Exchange from ({input_database}, {input_code}) "
+                f"not found in ({target_database}, {target_code})"
+            )
 
         target_activity.save()
 
-        logger.info(f"Deleted exchange from ({input_database}, {input_code}) in ({target_database}, {target_code})")
+        logger.info(
+            f"Deleted exchange from ({input_database}, {input_code}) "
+            f"in ({target_database}, {target_code})"
+        )
 
         return {
             "success": True,
             "message": "Exchange deleted successfully",
             "target": {"database": target_database, "code": target_code},
-            "input": {"database": input_database, "code": input_code}
+            "input": {"database": input_database, "code": input_code},
         }
 
     # ========================================================================
     # Search Operations
     # ========================================================================
 
-    def search_activities_for_exchange(
-        self,
-        search_term: str,
-        limit: int = 50
-    ) -> List[Dict]:
+    def search_activities_for_exchange(self, search_term: str, limit: int = 50) -> List[Dict]:
         """Search for activities across all databases to add as exchanges."""
         results = []
         count = 0
@@ -562,14 +569,16 @@ class BrightwayWorker:
                     code = activity.get("code", "").lower()
 
                     if search_lower in name or search_lower in code:
-                        results.append({
-                            "key": activity.key,
-                            "name": activity.get("name", ""),
-                            "code": activity.get("code", ""),
-                            "unit": activity.get("unit", ""),
-                            "location": activity.get("location", ""),
-                            "database": db_name,
-                        })
+                        results.append(
+                            {
+                                "key": activity.key,
+                                "name": activity.get("name", ""),
+                                "code": activity.get("code", ""),
+                                "unit": activity.get("unit", ""),
+                                "location": activity.get("location", ""),
+                                "database": db_name,
+                            }
+                        )
                         count += 1
 
             except Exception as db_error:
@@ -579,12 +588,7 @@ class BrightwayWorker:
         logger.info(f"Found {len(results)} activities matching '{search_term}'")
         return results
 
-    def get_consumers(
-        self,
-        database: str,
-        code: str,
-        limit: int = 50
-    ) -> List[Dict]:
+    def get_consumers(self, database: str, code: str, limit: int = 50) -> List[Dict]:
         """Find activities that consume this activity (downstream consumers)."""
         target_key = (database, code)
         consumers = []
@@ -611,16 +615,18 @@ class BrightwayWorker:
 
                             # Only include technosphere exchanges (actual consumption)
                             if exc_type == "technosphere":
-                                consumers.append({
-                                    "key": activity.key,
-                                    "name": activity.get("name", ""),
-                                    "code": activity.get("code", ""),
-                                    "unit": activity.get("unit", ""),
-                                    "location": activity.get("location", ""),
-                                    "database": db_name,
-                                    "exchange_amount": float(exc.get("amount", 0)),
-                                    "exchange_unit": exc.get("unit", "")
-                                })
+                                consumers.append(
+                                    {
+                                        "key": activity.key,
+                                        "name": activity.get("name", ""),
+                                        "code": activity.get("code", ""),
+                                        "unit": activity.get("unit", ""),
+                                        "location": activity.get("location", ""),
+                                        "database": db_name,
+                                        "exchange_amount": float(exc.get("amount", 0)),
+                                        "exchange_unit": exc.get("unit", ""),
+                                    }
+                                )
                                 count += 1
                                 break  # Only count each activity once
 
@@ -654,13 +660,15 @@ class BrightwayWorker:
                     method_obj = bd.Method(method)
                     metadata = method_obj.metadata
 
-                    methods.append({
-                        "name": list(method),  # Convert tuple to list for JSON serialization
-                        "display_name": " - ".join(method),
-                        "unit": metadata.get("unit", "unknown"),
-                        "description": metadata.get("description", ""),
-                        "abbreviation": metadata.get("abbreviation", "")
-                    })
+                    methods.append(
+                        {
+                            "name": list(method),  # Convert tuple to list for JSON serialization
+                            "display_name": " - ".join(method),
+                            "unit": metadata.get("unit", "unknown"),
+                            "description": metadata.get("description", ""),
+                            "abbreviation": metadata.get("abbreviation", ""),
+                        }
+                    )
                 except Exception as e:
                     logger.warning(f"Could not load method {method}: {e}")
                     continue
@@ -678,7 +686,7 @@ class BrightwayWorker:
         activity_code: str,
         amount: float,
         method: List[str],
-        top_contributions: int = 10
+        top_contributions: int = 10,
     ) -> Dict:
         """
         Perform LCA calculation for given functional unit and method.
@@ -714,7 +722,10 @@ class BrightwayWorker:
             method_metadata = method_obj.metadata
             unit = method_metadata.get("unit", "unknown")
 
-            logger.info(f"Preparing LCA calculation for {amount} {activity.get('unit', '')} of {activity.get('name', '')}")
+            logger.info(
+                f"Preparing LCA calculation for {amount} {activity.get('unit', '')} "
+                f"of {activity.get('name', '')}"
+            )
             logger.info(f"Using method: {' - '.join(method)}")
 
             # Create LCA object and calculate
@@ -736,31 +747,23 @@ class BrightwayWorker:
                     "activity": list(activity_key),  # Convert tuple to list for JSON
                     "activity_name": activity.get("name", ""),
                     "amount": amount,
-                    "unit": activity.get("unit", "")
+                    "unit": activity.get("unit", ""),
                 },
                 "method": {
                     "name": list(method_tuple),  # Convert tuple to list for JSON
                     "display_name": " - ".join(method),
                     "unit": unit,
-                    "description": method_metadata.get("description", "")
+                    "description": method_metadata.get("description", ""),
                 },
-                "results": {
-                    "total_score": float(total_score),
-                    "unit": unit
-                },
-                "contributions": contributions
+                "results": {"total_score": float(total_score), "unit": unit},
+                "contributions": contributions,
             }
 
         except Exception as e:
             logger.error(f"LCA calculation failed: {e}", exc_info=True)
             raise
 
-    def _calculate_contributions(
-        self,
-        lca,
-        total_score: float,
-        top_n: int = 10
-    ) -> List[Dict]:
+    def _calculate_contributions(self, lca, total_score: float, top_n: int = 10) -> List[Dict]:
         """
         Calculate top N contributing activities.
 
@@ -798,19 +801,23 @@ class BrightwayWorker:
                         activity_name = activity.get("name", "Unknown")
                         location = activity.get("location", "")
                         database = activity_id[0] if isinstance(activity_id, tuple) else ""
-                    except:
+                    except Exception:
                         activity_name = f"Activity {activity_id}"
                         location = ""
                         database = ""
 
-                    contributions.append({
-                        "activity_key": list(activity_id) if isinstance(activity_id, tuple) else activity_id,
-                        "activity_name": activity_name,
-                        "database": database,
-                        "location": location,
-                        "contribution": float(contribution),
-                        "contribution_percent": 0.0  # Will be calculated below
-                    })
+                    contributions.append(
+                        {
+                            "activity_key": (
+                                list(activity_id) if isinstance(activity_id, tuple) else activity_id
+                            ),
+                            "activity_name": activity_name,
+                            "database": database,
+                            "location": location,
+                            "contribution": float(contribution),
+                            "contribution_percent": 0.0,  # Will be calculated below
+                        }
+                    )
 
                 except Exception as e:
                     logger.warning(f"Could not process activity at index {activity_index}: {e}")
@@ -834,11 +841,7 @@ class BrightwayWorker:
             logger.error(f"Failed to calculate contributions: {e}", exc_info=True)
             return []
 
-    def get_activity_exchanges_summary(
-        self,
-        database: str,
-        code: str
-    ) -> Dict:
+    def get_activity_exchanges_summary(self, database: str, code: str) -> Dict:
         """
         Get a summary of activity exchanges for LCA setup.
 
@@ -853,11 +856,7 @@ class BrightwayWorker:
             activity_key = (database, code)
             activity = bd.get_activity(activity_key)
 
-            exchanges_by_type = {
-                "production": 0,
-                "technosphere": 0,
-                "biosphere": 0
-            }
+            exchanges_by_type = {"production": 0, "technosphere": 0, "biosphere": 0}
 
             for exc in activity.exchanges():
                 exc_type = exc.get("type", "technosphere")
@@ -868,7 +867,7 @@ class BrightwayWorker:
                 "activity": list(activity_key),
                 "name": activity.get("name", ""),
                 "exchanges": exchanges_by_type,
-                "total_exchanges": sum(exchanges_by_type.values())
+                "total_exchanges": sum(exchanges_by_type.values()),
             }
 
         except Exception as e:

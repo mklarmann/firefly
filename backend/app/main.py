@@ -58,7 +58,7 @@ async def startup_event():
             initialize_permissions_db(
                 brightway_dir=settings.BRIGHTWAY2_DIR,
                 admin_username=settings.ADMIN_USERNAME,
-                admin_password=settings.ADMIN_PASSWORD
+                admin_password=settings.ADMIN_PASSWORD,
             )
             logger.info("Permissions database initialized successfully")
         except Exception as e:

@@ -7,6 +7,7 @@ Key architecture decisions:
 - Permission checks before every operation
 - Real-time collaboration via WebSocket notifications
 """
+
 import asyncio
 import uuid
 import time
@@ -85,11 +86,10 @@ class ProcessManager:
         """
         # Check user has permission
         if settings.MULTI_USER and not self.permissions_db.check_permission(
-            user_id, project_name, 'read'
+            user_id, project_name, "read"
         ):
             raise HTTPException(
-                403,
-                f"User does not have permission to access project '{project_name}'"
+                403, f"User does not have permission to access project '{project_name}'"
             )
 
         if project_name not in self.workers:
@@ -134,11 +134,7 @@ class ProcessManager:
         return self.user_current_projects.get(user_id)
 
     async def execute_operation(
-        self,
-        project_name: str,
-        user_id: int,
-        operation: dict,
-        timeout: int = 30
+        self, project_name: str, user_id: int, operation: dict, timeout: int = 30
     ) -> Any:
         """Forward operation to project worker with permission check.
 
@@ -160,7 +156,8 @@ class ProcessManager:
         ):
             raise HTTPException(
                 403,
-                f"User does not have '{required_permission}' permission for project '{project_name}'"
+                f"User does not have '{required_permission}' permission "
+                f"for project '{project_name}'",
             )
 
         # Ensure worker exists (create if needed)
@@ -171,7 +168,7 @@ class ProcessManager:
             "id": request_id,
             "operation": operation_type,
             "params": operation.get("params", {}),
-            "user_id": user_id  # Pass user_id to worker for logging
+            "user_id": user_id,  # Pass user_id to worker for logging
         }
 
         try:
@@ -180,8 +177,7 @@ class ProcessManager:
 
             # Wait for response
             response = await asyncio.get_event_loop().run_in_executor(
-                None,
-                lambda: self.response_queues[project_name].get(timeout=timeout)
+                None, lambda: self.response_queues[project_name].get(timeout=timeout)
             )
 
             if response["id"] != request_id:
@@ -214,31 +210,27 @@ class ProcessManager:
         """Determine required permission level for an operation."""
         # Write operations require 'write' permission
         write_operations = {
-            'create_activity',
-            'update_activity',
-            'delete_activity',
-            'create_database',
-            'delete_database',
-            'import_database',
-            'copy_activity',
-            'add_exchange',
-            'update_exchange',
-            'delete_exchange'
+            "create_activity",
+            "update_activity",
+            "delete_activity",
+            "create_database",
+            "delete_database",
+            "import_database",
+            "copy_activity",
+            "add_exchange",
+            "update_exchange",
+            "delete_exchange",
         }
 
         # Owner-only operations
-        owner_operations = {
-            'delete_project',
-            'grant_permission',
-            'revoke_permission'
-        }
+        owner_operations = {"delete_project", "grant_permission", "revoke_permission"}
 
         if operation_type in owner_operations:
-            return 'owner'
+            return "owner"
         elif operation_type in write_operations:
-            return 'write'
+            return "write"
         else:
-            return 'read'
+            return "read"
 
     def _log_operation(self, user_id: int, operation_type: str, project_name: str, params: dict):
         """Log operation to audit log."""
@@ -247,9 +239,9 @@ class ProcessManager:
                 user_id=user_id,
                 action=operation_type,
                 project_name=project_name,
-                database_name=params.get('database_name') if params else None,
-                activity_code=params.get('code') if params else None,
-                details=str(params) if params else None
+                database_name=params.get("database_name") if params else None,
+                activity_code=params.get("code") if params else None,
+                details=str(params) if params else None,
             )
         except Exception as e:
             logger.error(f"Failed to log action: {e}")
@@ -262,9 +254,7 @@ class ProcessManager:
         response_queue = Queue()
 
         process = Process(
-            target=worker_main,
-            args=(project_name, request_queue, response_queue),
-            daemon=True
+            target=worker_main, args=(project_name, request_queue, response_queue), daemon=True
         )
         process.start()
 
@@ -275,38 +265,32 @@ class ProcessManager:
         # Store metadata in database
         if settings.MULTI_USER:
             current_time = time.time()
-            self.permissions_db.create_worker_session(
-                project_name,
-                process.pid,
-                current_time
-            )
+            self.permissions_db.create_worker_session(project_name, process.pid, current_time)
 
         logger.info(f"Spawned worker for project '{project_name}' (PID: {process.pid})")
 
-    async def _handle_data_change(
-        self,
-        project_name: str,
-        operation: dict,
-        response: dict
-    ):
+    async def _handle_data_change(self, project_name: str, operation: dict, response: dict):
         """Notify users when data changes."""
         write_operations = [
             "create_activity",
             "update_activity",
             "delete_activity",
             "import_database",
-            "delete_database"
+            "delete_database",
         ]
 
         if operation["type"] not in write_operations:
             return
 
-        await self._notify_project_users(project_name, {
-            "type": "data_changed",
-            "operation": operation["type"],
-            "timestamp": time.time(),
-            "data": response.get("data", {})
-        })
+        await self._notify_project_users(
+            project_name,
+            {
+                "type": "data_changed",
+                "operation": operation["type"],
+                "timestamp": time.time(),
+                "data": response.get("data", {}),
+            },
+        )
 
     async def _notify_project_users(self, project_name: str, notification: dict):
         """Send notification to all users working in this project."""
@@ -323,10 +307,7 @@ class ProcessManager:
                     await self.unsubscribe_from_project_events(project_name, user_id)
 
     async def subscribe_to_project_events(
-        self,
-        project_name: str,
-        user_id: str,
-        websocket: WebSocket
+        self, project_name: str, user_id: str, websocket: WebSocket
     ):
         """Subscribe user to real-time events for a project."""
         if project_name not in self.project_subscribers:
@@ -346,11 +327,7 @@ class ProcessManager:
 
         logger.info(f"User {user_id} subscribed to project {project_name}")
 
-    async def unsubscribe_from_project_events(
-        self,
-        project_name: str,
-        user_id: str
-    ):
+    async def unsubscribe_from_project_events(self, project_name: str, user_id: str):
         """Unsubscribe user from project events."""
         if project_name in self.project_subscribers:
             self.project_subscribers[project_name].discard(user_id)
@@ -388,7 +365,9 @@ class ProcessManager:
             # Check if any users are connected
             active_users = self.project_subscribers.get(project_name, set())
             if len(active_users) > 0:
-                logger.debug(f"Skipping cleanup for {project_name} - {len(active_users)} users connected")
+                logger.debug(
+                    f"Skipping cleanup for {project_name} - {len(active_users)} users connected"
+                )
                 continue
 
             # Check last access time from database

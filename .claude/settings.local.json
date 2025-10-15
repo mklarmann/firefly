@@ -87,11 +87,10 @@
       "Bash(tee:*)",
       "Bash(echo $?)",
       "Bash(timeout 30 uv run pytest:*)",
-      "Bash(git checkout:*)"
+      "Bash(git checkout:*)",
+      "Bash(git commit:*)"
     ],
     "deny": [],
-    "ask": [
-      "Bash(git commit:*)"
-    ]
+    "ask": []
   }
 }

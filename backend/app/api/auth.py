@@ -1,4 +1,5 @@
 """Authentication endpoints."""
+
 from fastapi import APIRouter, HTTPException, Depends
 from fastapi.security import HTTPBearer
 from fastapi.security.http import HTTPAuthorizationCredentials
@@ -16,6 +17,7 @@ settings = get_settings()
 
 # Lazy singleton for permissions database
 _permissions_db_instance: Optional[PermissionsDB] = None
+
 
 def get_permissions_db() -> PermissionsDB:
     """Get or create permissions database instance (lazy singleton)."""
@@ -54,24 +56,18 @@ async def register(request: RegisterRequest):
 
         # Create user
         user_id = get_permissions_db().create_user(
-            username=request.username,
-            email=request.email,
-            password=request.password
+            username=request.username, email=request.email, password=request.password
         )
 
         # Create JWT token
         token_data = {
             "user_id": user_id,
             "username": request.username,
-            "exp": datetime.utcnow() + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+            "exp": datetime.utcnow() + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
         }
         token = jwt.encode(token_data, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
-        return TokenResponse(
-            access_token=token,
-            user_id=user_id,
-            username=request.username
-        )
+        return TokenResponse(access_token=token, user_id=user_id, username=request.username)
 
     except HTTPException:
         raise
@@ -89,18 +85,14 @@ async def login(request: LoginRequest):
 
     # Create JWT token
     token_data = {
-        "user_id": user['id'],
-        "username": user['username'],
-        "is_admin": user['is_admin'],
-        "exp": datetime.utcnow() + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+        "user_id": user["id"],
+        "username": user["username"],
+        "is_admin": user["is_admin"],
+        "exp": datetime.utcnow() + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
     }
     token = jwt.encode(token_data, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
-    return TokenResponse(
-        access_token=token,
-        user_id=user['id'],
-        username=user['username']
-    )
+    return TokenResponse(access_token=token, user_id=user["id"], username=user["username"])
 
 
 async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
@@ -111,9 +103,7 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
     """
     try:
         payload = jwt.decode(
-            credentials.credentials,
-            settings.SECRET_KEY,
-            algorithms=[settings.ALGORITHM]
+            credentials.credentials, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
         )
         user_id = payload.get("user_id")
         if not user_id:
@@ -122,7 +112,7 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
         return {
             "user_id": user_id,
             "username": payload.get("username"),
-            "is_admin": payload.get("is_admin", False)
+            "is_admin": payload.get("is_admin", False),
         }
 
     except jwt.ExpiredSignatureError:
@@ -132,7 +122,7 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
 
 
 async def get_current_user_optional(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(HTTPBearer(auto_error=False))
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(HTTPBearer(auto_error=False)),
 ) -> Optional[dict]:
     """Optional authentication - returns None if no token provided."""
     if not credentials:
