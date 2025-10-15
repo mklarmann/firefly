@@ -4,7 +4,7 @@
  * Displays a single activity with its inputs (left) and outputs (right)
  * with configurable depth for upstream and downstream traversal
  */
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import {
   ReactFlow,
   Controls,
@@ -19,6 +19,7 @@ import {
   ReactFlowProvider,
   type Node,
   type Edge,
+  type OnConnectEnd,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {
@@ -37,7 +38,7 @@ import type { Activity, ActivityDetail } from '@/types/api'
 import { DatabasesPanel } from '@/components/DatabasesPanel'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Loader2, Network, Check, ChevronsUpDown } from 'lucide-react'
+import { Loader2, Network, Check, ChevronsUpDown, Plus } from 'lucide-react'
 import {
   Select,
   SelectContent,
@@ -105,7 +106,8 @@ const edgeTypes = {
 }
 
 function ActivityGraphInner() {
-  const { currentProject, databases, fetchProjects, isLoading, error } = useAppStore()
+  const { currentProject, databases, fetchProjects, fetchDatabases, isLoading, error } =
+    useAppStore()
   const { fitView } = useReactFlow()
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
   const [activities, setActivities] = useState<Activity[]>([])
@@ -116,6 +118,12 @@ function ActivityGraphInner() {
 
   // Depth controls
   const [inputDepth, setInputDepth] = useState<number>(1)
+
+  // Per-node depth overrides (for manual expansion)
+  const [nodeDepthOverrides, setNodeDepthOverrides] = useState<Map<string, number>>(new Map())
+
+  // Track actual node depths (ref to avoid circular dependencies)
+  const nodeDepthsRef = useRef<Map<string, number>>(new Map())
 
   // Collapsed nodes tracking
   const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(new Set())
@@ -143,6 +151,9 @@ function ActivityGraphInner() {
     location: 'GLO',
     productionAmount: 1,
   })
+
+  // New database dialog state
+  const [createDatabaseDialogOpen, setCreateDatabaseDialogOpen] = useState(false)
 
   const [nodes, setNodes, onNodesChange] = useNodesState<GraphNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<GraphEdge>([])
@@ -172,6 +183,43 @@ function ActivityGraphInner() {
       console.error('Failed to load activity detail:', error)
     }
   }, [currentProject])
+
+  // Handle node expansion (show one more level of inputs for a specific node)
+  const handleNodeExpand = useCallback((nodeId: string) => {
+    console.log(`Expanding node: ${nodeId}`)
+
+    // Note: We don't check for biosphere nodes here because:
+    // 1. The expand button is already hidden for biosphere nodes in ActivityNode.tsx
+    // 2. Including nodes in the dependency array creates a circular dependency
+    //    that causes infinite re-renders (nodes changes -> handleNodeExpand recreates
+    //    -> buildGraph recreates -> setNodes called -> nodes changes -> repeat)
+
+    // Update depth override for this node
+    // This will trigger a graph rebuild via the useEffect below
+    setNodeDepthOverrides((prev) => {
+      // Get the node's depth from the ref (populated during graph building)
+      const nodeDepth = nodeDepthsRef.current.get(nodeId)
+      if (nodeDepth === undefined) {
+        console.error(`Node ${nodeId} depth not found for expansion`)
+        return prev
+      }
+
+      const currentLimit = prev.get(nodeId) || inputDepth
+
+      // New limit should allow showing one more level beyond the node's current depth
+      // If node is at depth 2 with limit 2, new limit should be 3 to show depth 3 inputs
+      const newLimit = Math.max(currentLimit, nodeDepth) + 1
+
+      console.log(
+        `Expanding ${nodeId}: nodeDepth=${nodeDepth}, ` +
+        `currentLimit=${currentLimit}, newLimit=${newLimit}`
+      )
+
+      const newMap = new Map(prev)
+      newMap.set(nodeId, newLimit)
+      return newMap
+    })
+  }, [inputDepth])
 
   // Handle edge amount change
   const handleAmountChange = useCallback(
@@ -251,8 +299,15 @@ function ActivityGraphInner() {
 
   // Handle connecting two existing nodes
   const handleConnectExistingNodes = useCallback(
-    async (sourceNodeId: string, targetNodeId: string) => {
+    async (sourceNodeId: string, targetNodeId: string, defaultAmount: number = 1, defaultUnit: string = 'unit') => {
       console.log(`Connecting existing nodes: ${sourceNodeId} -> ${targetNodeId}`)
+
+      // Check if the target node is a biosphere node - biosphere nodes cannot have inputs added
+      const targetNode = nodes.find(n => n.id === targetNodeId)
+      if (targetNode?.data.isBiosphere) {
+        console.log('Cannot add inputs to biosphere node:', targetNodeId)
+        return
+      }
 
       const [sourceDb, sourceCode] = sourceNodeId.split('::')
       const [targetDb, targetCode] = targetNodeId.split('::')
@@ -269,7 +324,7 @@ function ActivityGraphInner() {
 
         // Add exchange in backend (source is input to target)
         if (!currentProject) return
-        await api.addExchange(targetDb, targetCode, sourceDb, sourceCode, 0, 'technosphere')
+        await api.addExchange(targetDb, targetCode, sourceDb, sourceCode, defaultAmount, 'technosphere')
 
         // Add edge to graph
         const newEdge: GraphEdge = {
@@ -282,9 +337,10 @@ function ActivityGraphInner() {
             stroke: '#94a3b8',
             strokeWidth: 2,
           },
+          label: `${defaultAmount.toFixed(2)} ${defaultUnit}`,
           data: {
-            amount: 0,
-            unit: 'unit', // Will be updated when user edits
+            amount: defaultAmount,
+            unit: defaultUnit,
             onAmountChange: handleAmountChange,
             onDelete: handleEdgeDelete,
           },
@@ -297,7 +353,7 @@ function ActivityGraphInner() {
         // TODO: Show error toast
       }
     },
-    [currentProject, edges, setEdges, handleAmountChange, handleEdgeDelete]
+    [nodes, currentProject, edges, setEdges, handleAmountChange, handleEdgeDelete]
   )
 
   // Handle connection between nodes
@@ -307,22 +363,33 @@ function ActivityGraphInner() {
 
       console.log('Connection created:', connection)
 
-      // Check if target node exists (connecting to existing node)
-      const targetNode = nodes.find(n => n.id === connection.target)
+      // Connecting two existing nodes
+      handleConnectExistingNodes(connection.source, connection.target)
+    },
+    [handleConnectExistingNodes]
+  )
 
-      if (targetNode) {
-        // Connecting two existing nodes
-        handleConnectExistingNodes(connection.source, connection.target)
-      } else {
-        // Dragging to empty space - open dialog
+  // Handle connection end (for dragging to empty space)
+  const onConnectEnd: OnConnectEnd = useCallback(
+    (_event, connectionState) => {
+      // Only open dialog if we started from a node but didn't connect to anything
+      if (connectionState.fromNode && !connectionState.toNode) {
+        // Check if the source node is a biosphere node - biosphere nodes cannot have inputs added
+        const sourceNode = nodes.find(n => n.id === connectionState.fromNode?.id)
+        if (sourceNode?.data.isBiosphere) {
+          console.log('Cannot add inputs to biosphere node:', connectionState.fromNode.id)
+          return
+        }
+
+        console.log('Connection dragged to empty space from:', connectionState.fromNode.id)
         setPendingConnection({
-          sourceNodeId: connection.source,
+          sourceNodeId: connectionState.fromNode.id,
           targetNodeId: null,
         })
         setAddInputDialogOpen(true)
       }
     },
-    [nodes, handleConnectExistingNodes]
+    [nodes]
   )
 
   // Handle selecting existing activity from dialog
@@ -337,8 +404,9 @@ function ActivityGraphInner() {
       const existingNode = nodes.find(n => n.id === inputNodeId)
 
       if (existingNode) {
-        // Node exists, just add the edge
-        await handleConnectExistingNodes(inputNodeId, targetNodeId)
+        // Node exists, just add the edge with amount 1 and the existing node's unit
+        const nodeUnit = existingNode.data.unit || 'unit'
+        await handleConnectExistingNodes(inputNodeId, targetNodeId, 1, nodeUnit)
       } else {
         // Fetch activity details to add to graph
         try {
@@ -372,8 +440,9 @@ function ActivityGraphInner() {
 
           setNodes((nds) => [...nds, newNode])
 
-          // Add exchange and edge
-          await handleConnectExistingNodes(inputNodeId, targetNodeId)
+          // Add exchange and edge with amount 1 and the activity's unit
+          const activityUnit = activity.unit || 'unit'
+          await handleConnectExistingNodes(inputNodeId, targetNodeId, 1, activityUnit)
 
           // Note: We don't rebuild the entire graph to avoid duplicate edges
           // The user can manually adjust node positions if needed
@@ -406,6 +475,146 @@ function ActivityGraphInner() {
       }
     },
     [currentProject, pendingConnection, handleSelectExistingActivity]
+  )
+
+  // Handle selecting biosphere flow from dialog
+  const handleSelectBiosphereFlow = useCallback(
+    async (database: string, code: string) => {
+      if (!pendingConnection) return
+
+      const inputNodeId = `${database}::${code}`
+      const targetNodeId = pendingConnection.sourceNodeId
+
+      // Check if node already exists in graph
+      const existingNode = nodes.find((n) => n.id === inputNodeId)
+
+      if (existingNode) {
+        // Node exists, just add the edge with biosphere exchange type
+        const nodeUnit = existingNode.data.unit || 'unit'
+        try {
+          if (!currentProject) return
+
+          const [targetDb, targetCode] = targetNodeId.split('::')
+          const edgeId = `${inputNodeId}->${targetNodeId}`
+
+          // Check if edge already exists
+          const existingEdge = edges.find((e) => e.id === edgeId)
+          if (existingEdge) {
+            console.log('Edge already exists, skipping creation')
+            return
+          }
+
+          // Add biosphere exchange in backend
+          await api.addExchange(targetDb, targetCode, database, code, 1, 'biosphere')
+
+          // Add edge to graph with biosphere styling
+          const newEdge: GraphEdge = {
+            id: edgeId,
+            source: inputNodeId,
+            target: targetNodeId,
+            type: 'editable',
+            animated: false,
+            style: {
+              stroke: '#10b981', // Green for biosphere
+              strokeWidth: 2,
+              strokeDasharray: '5,5', // Dashed line
+            },
+            label: `${(1).toFixed(2)} ${nodeUnit}`,
+            data: {
+              amount: 1,
+              unit: nodeUnit,
+              onAmountChange: handleAmountChange,
+              onDelete: handleEdgeDelete,
+            },
+          }
+
+          setEdges((eds) => [...eds, newEdge])
+          console.log('Successfully added biosphere flow')
+        } catch (err) {
+          console.error('Failed to add biosphere flow:', err)
+        }
+      } else {
+        // Fetch flow details to add to graph
+        try {
+          if (!currentProject) return
+          const flow = await api.getActivity(database, code)
+
+          // Calculate position for new node (place it to the right of the target)
+          const targetNode = nodes.find((n) => n.id === targetNodeId)
+          const newX = targetNode ? targetNode.position.x + HORIZONTAL_SPACING : HORIZONTAL_SPACING
+          const newY = targetNode ? targetNode.position.y : 0
+
+          // Add node to graph (marked as biosphere)
+          const newNode: GraphNode = {
+            id: inputNodeId,
+            type: 'activity',
+            position: { x: newX, y: newY },
+            data: {
+              label: flow.name,
+              name: flow.name,
+              location: flow.location || 'Biosphere',
+              database: database,
+              code: code,
+              unit: flow.unit || '',
+              isCenter: false,
+              depth: 0,
+              direction: 'input',
+              isBiosphere: true,
+              onToggleCollapse: handleToggleCollapse,
+              onNodeClick: handleNodeClick,
+            },
+          }
+
+          setNodes((nds) => [...nds, newNode])
+
+          // Add biosphere exchange and edge
+          const [targetDb, targetCode] = targetNodeId.split('::')
+          const flowUnit = flow.unit || 'unit'
+
+          await api.addExchange(targetDb, targetCode, database, code, 1, 'biosphere')
+
+          const edgeId = `${inputNodeId}->${targetNodeId}`
+          const newEdge: GraphEdge = {
+            id: edgeId,
+            source: inputNodeId,
+            target: targetNodeId,
+            type: 'editable',
+            animated: false,
+            style: {
+              stroke: '#10b981', // Green for biosphere
+              strokeWidth: 2,
+              strokeDasharray: '5,5', // Dashed line
+            },
+            label: `${(1).toFixed(2)} ${flowUnit}`,
+            data: {
+              amount: 1,
+              unit: flowUnit,
+              onAmountChange: handleAmountChange,
+              onDelete: handleEdgeDelete,
+            },
+          }
+
+          setEdges((eds) => [...eds, newEdge])
+          console.log('Successfully added biosphere flow and node')
+        } catch (err) {
+          console.error('Failed to add biosphere flow:', err)
+        }
+      }
+
+      setPendingConnection(null)
+    },
+    [
+      pendingConnection,
+      nodes,
+      edges,
+      currentProject,
+      setNodes,
+      setEdges,
+      handleAmountChange,
+      handleEdgeDelete,
+      handleToggleCollapse,
+      handleNodeClick,
+    ]
   )
 
   // Handle creating standalone activity
@@ -898,21 +1107,40 @@ function ActivityGraphInner() {
     const nodePositions = new Map<string, { depth: number; index: number; direction: 'input' | 'output' | 'center' }>()
     const activityInfoMap = new Map<string, Activity>()
     const productionAmounts = new Map<string, number>() // Track production amounts per node
+    const nodesWithHiddenInputs = new Map<string, boolean>() // Track nodes with hidden inputs
 
     try {
-      // Track nodes at each depth for positioning
-      const inputLayers: string[][] = Array.from({ length: inputDepth + 1 }, () => [])
+      // Calculate maximum depth needed for all layers (considering overrides)
+      const maxDepth = Math.max(
+        inputDepth,
+        ...Array.from(nodeDepthOverrides.values())
+      )
+      const inputLayers: string[][] = Array.from({ length: maxDepth + 2 }, () => [])
 
       const createNodeId = (db: string, code: string) => `${db}::${code}`
+
+      // Get effective depth limit for a specific node
+      const getNodeDepthLimit = (nodeId: string): number => {
+        return nodeDepthOverrides.get(nodeId) || inputDepth
+      }
 
       // Recursive function to traverse inputs (upstream dependencies)
       const traverseInputs = async (
         activity: Activity,
-        currentDepth: number
+        currentDepth: number,
+        parentNodeId?: string
       ): Promise<void> => {
-        if (currentDepth > inputDepth) return
-
         const nodeId = createNodeId(activity.database, activity.code)
+
+        // Check depth limit for parent node (if we're traversing from a parent)
+        if (parentNodeId) {
+          const parentDepthLimit = getNodeDepthLimit(parentNodeId)
+          if (currentDepth > parentDepthLimit) {
+            return
+          }
+        } else if (currentDepth > inputDepth) {
+          return
+        }
 
         if (visitedNodes.has(nodeId)) return
         visitedNodes.add(nodeId)
@@ -941,53 +1169,153 @@ function ActivityGraphInner() {
             console.log(`Production amount for ${nodeId}: ${productionExchange.amount}`)
           }
 
+          // Check if we're at the depth limit for this node
+          const nodeDepthLimit = getNodeDepthLimit(nodeId)
+          const isAtDepthLimit = currentDepth >= nodeDepthLimit
+
+          // Check if node has any inputs (technosphere or biosphere)
+          const hasTechnosphereInputs = detail.exchanges.technosphere && detail.exchanges.technosphere.length > 0
+          const hasBiosphereInputs = detail.exchanges.biosphere && detail.exchanges.biosphere.length > 0
+          const hasAnyInputs = hasTechnosphereInputs || hasBiosphereInputs
+
+          // If at depth limit and has any inputs, mark as having hidden inputs
+          if (isAtDepthLimit && hasAnyInputs) {
+            nodesWithHiddenInputs.set(nodeId, true)
+            console.log(`Node ${nodeId} at depth limit with hidden inputs`)
+          }
+
           // Process technosphere inputs (these are the upstream dependencies)
-          if (detail.exchanges.technosphere && currentDepth <= inputDepth) {
-            console.log(`Found ${detail.exchanges.technosphere.length} technosphere exchanges for ${activity.database}::${activity.code}`)
-            for (const exchange of detail.exchanges.technosphere) {
-              if (exchange.input_key) {
-                const [inputDb, inputCode] = exchange.input_key
-                const inputNodeId = createNodeId(inputDb, inputCode)
-                const edgeId = `${inputNodeId}->${nodeId}`
+          if (hasTechnosphereInputs) {
+            console.log(
+              `Found ${detail.exchanges.technosphere.length} technosphere exchanges ` +
+              `for ${activity.database}::${activity.code}`
+            )
 
-                // Only add edge if it doesn't already exist
-                if (!visitedEdges.has(edgeId)) {
-                  visitedEdges.add(edgeId)
+            // Only process if not at depth limit
+            if (!isAtDepthLimit) {
+              // Process inputs normally
+              for (const exchange of detail.exchanges.technosphere) {
+                if (exchange.input_key) {
+                  const [inputDb, inputCode] = exchange.input_key
+                  const inputNodeId = createNodeId(inputDb, inputCode)
+                  const edgeId = `${inputNodeId}->${nodeId}`
 
-                  // Add edge from input to current (left to right)
-                  newEdges.push({
-                    id: edgeId,
-                    source: inputNodeId,
-                    target: nodeId,
-                    type: 'editable', // Use custom editable edge
-                    animated: false,
-                    style: {
-                      stroke: '#94a3b8',
-                      strokeWidth: 2,
-                    },
-                    data: {
-                      amount: exchange.amount,
-                      unit: exchange.unit,
-                      onAmountChange: handleAmountChange,
-                      onDelete: handleEdgeDelete,
-                    },
+                  // Only add edge if it doesn't already exist
+                  if (!visitedEdges.has(edgeId)) {
+                    visitedEdges.add(edgeId)
+
+                    // Add edge from input to current (left to right)
+                    newEdges.push({
+                      id: edgeId,
+                      source: inputNodeId,
+                      target: nodeId,
+                      type: 'editable', // Use custom editable edge
+                      animated: false,
+                      style: {
+                        stroke: '#94a3b8',
+                        strokeWidth: 2,
+                      },
+                      data: {
+                        amount: exchange.amount,
+                        unit: exchange.unit,
+                        onAmountChange: handleAmountChange,
+                        onDelete: handleEdgeDelete,
+                      },
+                    })
+                  }
+
+                  // Recursively traverse this input (pass nodeId as parent)
+                  const inputActivity: Activity = {
+                    key: [inputDb, inputCode],
+                    name: exchange.input_name,
+                    code: inputCode,
+                    unit: exchange.unit,
+                    location: exchange.input_location,
+                    database: inputDb,
+                  }
+
+                  // Store activity info for later use
+                  activityInfoMap.set(inputNodeId, inputActivity)
+
+                  await traverseInputs(inputActivity, currentDepth + 1, nodeId)
+                }
+              }
+            }
+          }
+
+          // Process biosphere flows (elementary flows - emissions, resource extractions)
+          // Only show biosphere flows if we're NOT at the depth limit
+          if (
+            !isAtDepthLimit &&
+            detail.exchanges.biosphere &&
+            detail.exchanges.biosphere.length > 0
+          ) {
+            console.log(
+              `Found ${detail.exchanges.biosphere.length} biosphere exchanges ` +
+              `for ${activity.database}::${activity.code}`
+            )
+
+            for (const exchange of detail.exchanges.biosphere) {
+              // Biosphere flows are leaf nodes (no upstream)
+              // Create a unique ID for each biosphere flow
+              const biosphereId = exchange.input_key
+                ? createNodeId(exchange.input_key[0], exchange.input_key[1])
+                : `biosphere::${nodeId}::${exchange.input_name.replace(/[^a-zA-Z0-9]/g, '_')}`
+
+              const edgeId = `${biosphereId}->${nodeId}`
+
+              // Only add if not already added
+              if (!visitedEdges.has(edgeId)) {
+                visitedEdges.add(edgeId)
+
+                // Add edge from biosphere flow to current activity
+                newEdges.push({
+                  id: edgeId,
+                  source: biosphereId,
+                  target: nodeId,
+                  type: 'editable',
+                  animated: false,
+                  style: {
+                    stroke: '#10b981', // Green for biosphere
+                    strokeWidth: 2,
+                    strokeDasharray: '5,5', // Dashed line
+                  },
+                  data: {
+                    amount: exchange.amount,
+                    unit: exchange.unit,
+                    onAmountChange: handleAmountChange,
+                    onDelete: handleEdgeDelete,
+                  },
+                })
+
+                // Add biosphere node if not already added
+                if (!visitedNodes.has(biosphereId)) {
+                  visitedNodes.add(biosphereId)
+
+                  // Store biosphere info - use input_name for human-readable name
+                  const biosphereActivity: Activity = {
+                    key: exchange.input_key || ['biosphere', exchange.input_name],
+                    name: exchange.input_name, // Human-readable name
+                    code: exchange.input_key?.[1] || exchange.input_name,
+                    unit: exchange.unit,
+                    location: exchange.categories?.join(' / ') || 'Biosphere',
+                    database: exchange.input_key?.[0] || 'biosphere',
+                  }
+                  activityInfoMap.set(biosphereId, biosphereActivity)
+
+                  // Add to layer tracking (biosphere at depth + 1)
+                  const biosphereDepth = currentDepth + 1
+                  if (!inputLayers[biosphereDepth]) {
+                    inputLayers[biosphereDepth] = []
+                  }
+                  inputLayers[biosphereDepth].push(biosphereId)
+
+                  nodePositions.set(biosphereId, {
+                    depth: biosphereDepth,
+                    index: inputLayers[biosphereDepth].length - 1,
+                    direction: 'input',
                   })
                 }
-
-                // Recursively traverse this input
-                const inputActivity: Activity = {
-                  key: [inputDb, inputCode],
-                  name: exchange.input_name,
-                  code: inputCode,
-                  unit: exchange.unit,
-                  location: exchange.input_location,
-                  database: inputDb,
-                }
-
-                // Store activity info for later use
-                activityInfoMap.set(inputNodeId, inputActivity)
-
-                await traverseInputs(inputActivity, currentDepth + 1)
               }
             }
           }
@@ -1016,9 +1344,15 @@ function ActivityGraphInner() {
       // Store center activity info
       activityInfoMap.set(centerNodeId, centerActivity)
 
+      // Clear and populate node depths ref
+      nodeDepthsRef.current.clear()
+
       // Create nodes with calculated positions
       for (const [nodeId, position] of nodePositions.entries()) {
         const [db, code] = nodeId.split('::')
+
+        // Store node depth in ref for expand handler
+        nodeDepthsRef.current.set(nodeId, position.depth)
 
         // Find activity info - first check our map, then fall back to the activities array
         let activityInfo = activityInfoMap.get(nodeId)
@@ -1047,6 +1381,9 @@ function ActivityGraphInner() {
           y = verticalOffset
         }
 
+        // Check if this is a biosphere node (database name contains 'biosphere')
+        const isBiosphere = db.toLowerCase().includes('biosphere')
+
         newNodes.push({
           id: nodeId,
           type: 'activity', // Use custom activity node
@@ -1062,6 +1399,8 @@ function ActivityGraphInner() {
             depth: position.depth,
             direction: position.direction,
             productionAmount: productionAmounts.get(nodeId),
+            hasHiddenInputs: nodesWithHiddenInputs.get(nodeId) || false,
+            isBiosphere: isBiosphere,
           },
         })
       }
@@ -1079,6 +1418,7 @@ function ActivityGraphInner() {
           ...node.data,
           onToggleCollapse: handleToggleCollapse,
           onNodeClick: handleNodeClick,
+          onExpand: handleNodeExpand,
         },
       }))
 
@@ -1089,7 +1429,19 @@ function ActivityGraphInner() {
     } finally {
       setLoadingGraph(false)
     }
-  }, [currentProject, inputDepth, activities, setNodes, setEdges, handleAmountChange, handleEdgeDelete, handleToggleCollapse, handleNodeClick])
+  }, [
+    currentProject,
+    inputDepth,
+    nodeDepthOverrides,
+    activities,
+    setNodes,
+    setEdges,
+    handleAmountChange,
+    handleEdgeDelete,
+    handleToggleCollapse,
+    handleNodeClick,
+    handleNodeExpand,
+  ])
 
   const handleActivitySelect = (activityCode: string) => {
     const activity = activities.find(a => a.code === activityCode)
@@ -1099,12 +1451,17 @@ function ActivityGraphInner() {
     }
   }
 
+  // Reset depth overrides when activity or global depth changes
+  useEffect(() => {
+    setNodeDepthOverrides(new Map())
+  }, [selectedActivity, inputDepth])
+
   // Auto-build graph when activity or depth settings change
   useEffect(() => {
     if (selectedActivity) {
       buildGraph(selectedActivity)
     }
-  }, [selectedActivity, inputDepth, buildGraph])
+  }, [selectedActivity, inputDepth, nodeDepthOverrides, buildGraph])
 
   // Filter nodes and edges based on collapsed state
   useEffect(() => {
@@ -1167,15 +1524,29 @@ function ActivityGraphInner() {
   return (
     <div className="space-y-4">
       {/* Controls Row - Side by Side */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Database Selection */}
         {currentProject && (
           <div className="bg-card p-4 rounded-lg border">
-            <Label className="text-sm font-medium mb-2 block">Database</Label>
+            <div className="flex items-center justify-between mb-2">
+              <Label className="text-sm font-medium">Database</Label>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCreateDatabaseDialogOpen(true)}
+                data-testid="create-database-button"
+              >
+                <Plus className="h-3.5 w-3.5 mr-1" />
+                New
+              </Button>
+            </div>
             <DatabasesPanel
               databases={databases}
               selectedDatabase={selectedDatabase}
               onSelectDatabase={setSelectedDatabase}
+              onDatabaseCreated={fetchDatabases}
+              createDialogOpen={createDatabaseDialogOpen}
+              onCreateDialogChange={setCreateDatabaseDialogOpen}
             />
           </div>
         )}
@@ -1183,133 +1554,133 @@ function ActivityGraphInner() {
         {/* Activity Selection */}
         {selectedDatabase && (
           <div className="bg-card p-4 rounded-lg border">
-            <Label htmlFor="activity-select" className="text-sm font-medium mb-2 block">
-              Select Activity
-            </Label>
-            <div className="space-y-2">
-              <Popover open={open} onOpenChange={setOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    id="activity-select"
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={open}
-                    className="w-full justify-between"
-                    data-testid="activity-select-button"
-                  >
-                    {selectedActivity ? (
-                      <span className="truncate">
-                        {selectedActivity.name}
-                      </span>
-                    ) : (
-                      "Select activity..."
-                    )}
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[600px] p-0" align="start">
-                  <Command>
-                    <CommandInput placeholder="Search activities..." />
-                    <CommandList>
-                      <CommandEmpty>No activities found.</CommandEmpty>
-                      <CommandGroup>
-                        {activities.map((activity) => (
-                          <CommandItem
-                            key={`${activity.database}-${activity.code}`}
-                            value={`${activity.name} ${activity.location} ${activity.code}`}
-                            onSelect={() => handleActivitySelect(activity.code)}
-                            data-testid={`activity-option-${activity.code}`}
-                          >
-                            <Check
-                              className={cn(
-                                "mr-2 h-4 w-4",
-                                selectedActivity?.code === activity.code ? "opacity-100" : "opacity-0"
-                              )}
-                            />
-                            <div className="flex-1 overflow-hidden">
-                              <div className="font-medium truncate">{activity.name}</div>
-                              <div className="text-sm text-muted-foreground truncate">
-                                {activity.location} • {activity.unit}
-                              </div>
-                            </div>
-                          </CommandItem>
-                        ))}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
+            <div className="flex items-center justify-between mb-2">
+              <Label htmlFor="activity-select" className="text-sm font-medium">
+                Activity
+              </Label>
               <Button
                 variant="outline"
                 size="sm"
-                className="w-full"
                 onClick={() => setNewActivityDialogOpen(true)}
                 data-testid="new-activity-button"
               >
-                + New Activity
+                <Plus className="h-3.5 w-3.5 mr-1" />
+                New
               </Button>
             </div>
+            <Popover open={open} onOpenChange={setOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  id="activity-select"
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={open}
+                  className="w-full justify-between"
+                  data-testid="activity-select-button"
+                >
+                  {selectedActivity ? (
+                    <span className="truncate">
+                      {selectedActivity.name}
+                    </span>
+                  ) : (
+                    "Select activity..."
+                  )}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[600px] p-0" align="start">
+                <Command>
+                  <CommandInput placeholder="Search activities..." />
+                  <CommandList>
+                    <CommandEmpty>No activities found.</CommandEmpty>
+                    <CommandGroup>
+                      {activities.map((activity) => (
+                        <CommandItem
+                          key={`${activity.database}-${activity.code}`}
+                          value={`${activity.name} ${activity.location} ${activity.code}`}
+                          onSelect={() => handleActivitySelect(activity.code)}
+                          data-testid={`activity-option-${activity.code}`}
+                        >
+                          <Check
+                            className={cn(
+                              "mr-2 h-4 w-4",
+                              selectedActivity?.code === activity.code ? "opacity-100" : "opacity-0"
+                            )}
+                          />
+                          <div className="flex-1 overflow-hidden">
+                            <div className="font-medium truncate">{activity.name}</div>
+                            <div className="text-sm text-muted-foreground truncate">
+                              {activity.location} • {activity.unit}
+                            </div>
+                          </div>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           </div>
         )}
 
-        {/* Depth Controls */}
+        {/* Graph Display Settings */}
         {selectedActivity && (
           <div className="bg-card p-4 rounded-lg border">
-            <Label htmlFor="input-depth" className="text-sm font-medium mb-2 block">
-              Input Depth (Upstream)
-            </Label>
-            <Select
-              value={inputDepth.toString()}
-              onValueChange={(val) => setInputDepth(parseInt(val))}
-            >
-              <SelectTrigger id="input-depth" data-testid="input-depth-select">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[0, 1, 2, 3, 4, 5].map((depth) => (
-                  <SelectItem key={depth} value={depth.toString()}>
-                    {depth} level{depth !== 1 ? 's' : ''}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground mt-1">
-              Levels of upstream dependencies
-            </p>
-          </div>
-        )}
+            <div className="space-y-2">
+              <div className="flex items-center gap-3">
+                <Label htmlFor="input-depth" className="text-sm w-24 shrink-0">
+                  Graph Depth:
+                </Label>
+                <Select
+                  value={inputDepth.toString()}
+                  onValueChange={(val) => setInputDepth(parseInt(val))}
+                >
+                  <SelectTrigger id="input-depth" data-testid="input-depth-select" className="flex-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[0, 1, 2, 3, 4, 5].map((depth) => (
+                      <SelectItem key={depth} value={depth.toString()}>
+                        {depth} level{depth !== 1 ? 's' : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-        {/* Layout Controls */}
-        {selectedActivity && nodes.length > 0 && (
-          <div className="bg-card p-4 rounded-lg border">
-            <Label htmlFor="layout-select" className="text-sm font-medium mb-2 block">
-              Graph Layout
-            </Label>
-            <Select
-              value={activeLayout}
-              onValueChange={handleLayoutChange}
-            >
-              <SelectTrigger id="layout-select" data-testid="layout-select">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="default">Default (Manual)</SelectItem>
-                <SelectItem value="hierarchical">Hierarchical</SelectItem>
-                <SelectItem value="force">Force-Directed</SelectItem>
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground mt-1">
-              Automatic graph layout algorithm
-            </p>
+              {nodes.length > 0 && (
+                <div className="flex items-center gap-3">
+                  <Label htmlFor="layout-select" className="text-sm w-24 shrink-0">
+                    Graph Layout:
+                  </Label>
+                  <Select
+                    value={activeLayout}
+                    onValueChange={handleLayoutChange}
+                  >
+                    <SelectTrigger id="layout-select" data-testid="layout-select" className="flex-1">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="default">Default (Manual)</SelectItem>
+                      <SelectItem value="hierarchical">Hierarchical</SelectItem>
+                      <SelectItem value="force">Force-Directed</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
 
-      {/* Loading indicator */}
+      {/* Loading indicator - Floating */}
       {loadingGraph && (
-        <div className="flex items-center justify-center p-4 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
+        <div
+          className="fixed top-20 right-6 z-50 flex items-center p-3 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800 shadow-lg"
+          style={{ animation: 'fadeIn 0.2s ease-in' }}
+        >
           <Loader2 className="h-4 w-4 animate-spin mr-2 text-blue-700 dark:text-blue-300" />
-          <span className="text-blue-700 dark:text-blue-300">Building Graph...</span>
+          <span className="text-blue-700 dark:text-blue-300 font-medium">Building Graph...</span>
         </div>
       )}
 
@@ -1322,6 +1693,7 @@ function ActivityGraphInner() {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            onConnectEnd={onConnectEnd}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
             fitView
@@ -1345,6 +1717,16 @@ function ActivityGraphInner() {
                 <div><strong>Nodes:</strong> {nodes.length}</div>
                 <div><strong>Edges:</strong> {edges.length}</div>
                 <div><strong>Input Depth:</strong> {inputDepth}</div>
+              </div>
+              <div className="pt-2 border-t text-xs space-y-1">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-0.5 bg-slate-400"></div>
+                  <span>Technosphere</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-0.5 bg-green-500" style={{ borderTop: '2px dashed' }}></div>
+                  <span className="text-green-700">Biosphere</span>
+                </div>
               </div>
               <div className="pt-2 border-t text-xs text-muted-foreground">
                 <div>Inputs (Upstream) →</div>
@@ -1405,8 +1787,8 @@ function ActivityGraphInner() {
         }}
         onSelectExisting={handleSelectExistingActivity}
         onCreateNew={handleCreateNewActivity}
+        onSelectBiosphereFlow={handleSelectBiosphereFlow}
         databases={databases}
-        activities={activities}
         sourceNodeId={pendingConnection?.sourceNodeId || null}
       />
 

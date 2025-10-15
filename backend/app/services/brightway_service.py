@@ -173,16 +173,22 @@ class BrightwayService:
                 if exc_type not in exchanges_by_type:
                     exc_type = "technosphere"
 
+                input_name = exc.input.get("name", "") if exc.input else ""
+                input_location = exc.input.get("location", "") if exc.input else ""
+
                 exchange_data = {
                     "amount": float(exc.get("amount", 0)),
                     "unit": exc.get("unit", ""),
                     "input_key": exc.input.key if exc.input else None,
-                    "input_name": exc.input.get("name", "") if exc.input else "",
+                    "input_name": input_name,
+                    "name": input_name,  # Alias for convenience
                     "input_database": exc.input.key[0] if exc.input else "",
+                    "input_location": input_location,
+                    "location": input_location,  # Alias for convenience
                     "input_code": exc.input.key[1] if exc.input else "",
-                    "input_location": exc.input.get("location", "") if exc.input else "",
                     "formula": exc.get("formula", ""),
                     "uncertainty_type": exc.get("uncertainty type", 0),
+                    "categories": (exc.input.get("categories", []) if exc.input else []),
                 }
 
                 exchanges_by_type[exc_type].append(exchange_data)
@@ -716,12 +722,15 @@ class BrightwayService:
         Get list of available remote projects that can be installed.
 
         Returns:
-            List of remote projects with their names
+            List of remote projects with their names (excludes broken projects)
         """
         try:
             remote_projects = get_remote_projects()
-            # Convert dict to list format
-            return [{"name": name} for name in remote_projects.keys()]
+            # Convert dict to list format, excluding broken projects
+            # ecoinvent-3.8 is broken and should not be shown
+            return [
+                {"name": name} for name in remote_projects.keys() if "ecoinvent-3.8" not in name
+            ]
         except Exception as e:
             logger.error(f"Failed to get remote projects: {e}")
             raise
