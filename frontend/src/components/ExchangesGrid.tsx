@@ -49,6 +49,7 @@ export function ExchangesGrid({
   const [activeCell, setActiveCell] = useState<{ rowIndex: number; columnIndex: number } | null>({ rowIndex: 1, columnIndex: 1 })
   const [selections, setSelections] = useState<Array<{ bounds: { top: number; bottom: number; left: number; right: number } }>>([])
   const [selectionStart, setSelectionStart] = useState<{ rowIndex: number; columnIndex: number } | null>(null)
+  const [hoveredRemoveCell, setHoveredRemoveCell] = useState<number | null>(null)
 
   // Column headers
   const headers = ['', 'Name', 'Amount', 'Unit', 'Location']
@@ -331,10 +332,14 @@ export function ExchangesGrid({
 
     // Remove button column (col 0)
     if (columnIndex === 0) {
+      const isHovered = hoveredRemoveCell === dataIndex
+
       return (
         <Group
           onClick={() => onRemoveExchange && onRemoveExchange(dataIndex)}
           onTap={() => onRemoveExchange && onRemoveExchange(dataIndex)}
+          onMouseEnter={() => setHoveredRemoveCell(dataIndex)}
+          onMouseLeave={() => setHoveredRemoveCell(null)}
         >
           <Rect
             x={x}
@@ -346,28 +351,17 @@ export function ExchangesGrid({
             strokeWidth={0.5}
           />
 
-          {/* Remove button - only show if handler provided */}
+          {/* Remove button - subtle, only red on hover */}
           {onRemoveExchange && (
-            <>
-              <Rect
-                x={x + (width - 20) / 2}
-                y={y + (height - 20) / 2}
-                width={20}
-                height={20}
-                fill="#ef4444"
-                cornerRadius={4}
-              />
-              <Text
-                x={x + (width - 20) / 2}
-                y={y + height / 2 - 7}
-                width={20}
-                text="✕"
-                fontSize={14}
-                fill="#ffffff"
-                fontStyle="bold"
-                align="center"
-              />
-            </>
+            <Text
+              x={x}
+              y={y + height / 2 - 7}
+              width={width}
+              text="✕"
+              fontSize={14}
+              fill={isHovered ? '#dc2626' : '#64748b'}
+              align="center"
+            />
           )}
         </Group>
       )
@@ -609,7 +603,9 @@ export function ExchangesGrid({
           type="text"
           value={editValue}
           onChange={(e) => setEditValue(e.target.value)}
-          onBlur={() => handleEditComplete(false)}
+          onBlur={() => handleEditComplete(true)}
+          onPointerDown={(e) => e.stopPropagation()}
+          onFocus={(e) => e.stopPropagation()}
           className="absolute border-2 border-blue-500 bg-blue-50 px-3 py-1 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-text"
           style={{
             left: `${editingCell.x}px`,

@@ -27,6 +27,7 @@ export function BrowserV1() {
   // Activity detail modal state
   const [selectedActivity, setSelectedActivity] = useState<ActivityDetail | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
+  const [isSheetOpen, setIsSheetOpen] = useState(false)
 
   // Fetch projects on mount
   useEffect(() => {
@@ -59,6 +60,7 @@ export function BrowserV1() {
     try {
       const detail = await api.getActivity(activity.database, activity.code)
       setSelectedActivity(detail)
+      setIsSheetOpen(true)
     } catch (err) {
       console.error('Failed to load activity detail:', err)
     } finally {
@@ -67,7 +69,11 @@ export function BrowserV1() {
   }
 
   const closeModal = () => {
-    setSelectedActivity(null)
+    setIsSheetOpen(false)
+    // Small delay before clearing activity to allow sheet close animation
+    setTimeout(() => {
+      setSelectedActivity(null)
+    }, 300)
   }
 
   // Loading and error states
@@ -116,7 +122,7 @@ export function BrowserV1() {
       {/* Activity Detail Sheet (Side Panel) */}
       <ActivityDetailSheet
         activity={selectedActivity}
-        isOpen={!!selectedActivity}
+        isOpen={isSheetOpen}
         onClose={closeModal}
         onActivityUpdate={setSelectedActivity}
       />

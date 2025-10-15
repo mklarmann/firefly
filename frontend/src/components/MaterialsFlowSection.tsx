@@ -338,18 +338,33 @@ export function MaterialsFlowSection({
     // For output: production array
     const exchangeArray = type === 'input' ? inputMaterials : outputMaterials
     const exchange = exchangeArray[index] as ExchangeDisplay
+
+    console.log('handleUpdateExchangeFromGrid called:', {
+      type,
+      index,
+      field,
+      value,
+      exchange,
+      inputMaterials: inputMaterials.length,
+      outputMaterials: outputMaterials.length
+    })
+
     const inputDb = exchange.input_database || (exchange.input_key ? exchange.input_key[0] : '')
     const inputCode = exchange.input_code || (exchange.input_key ? exchange.input_key[1] : '')
 
+    console.log('Extracted database and code:', { inputDb, inputCode })
+
     if (!inputDb || !inputCode) {
-      console.error('Cannot update exchange: missing input_key information')
+      console.error('Cannot update exchange: missing input_key information', { exchange })
       return
     }
 
     // Currently we only support amount updates through the backend API
     if (field === 'amount' && typeof value === 'number') {
       try {
+        console.log('Calling onUpdateExchange:', { inputDb, inputCode, value })
         await onUpdateExchange(inputDb, inputCode, value)
+        console.log('onUpdateExchange succeeded')
       } catch (error) {
         console.error('Failed to update exchange amount:', error)
         alert('Failed to update amount. See console for details.')
