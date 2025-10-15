@@ -2,8 +2,8 @@
  * Editable Edge Component for React Flow
  * Allows inline editing of exchange amounts by clicking on the label
  */
-// @ts-nocheck - React Flow type compatibility issues
 import { useState, useCallback, useRef, useEffect } from 'react'
+import type { CSSProperties } from 'react'
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -20,7 +20,13 @@ export interface EditableEdgeData extends Record<string, unknown> {
   onDelete?: (edgeId: string) => void
 }
 
-export type EditableEdgeType = Edge<EditableEdgeData>
+export type EditableEdgeType = Edge<EditableEdgeData, 'editable'>
+
+interface EditableEdgePropsCustom extends EdgeProps {
+  data: EditableEdgeData
+  id: string
+  style?: CSSProperties
+}
 
 export function EditableEdge({
   id,
@@ -32,10 +38,10 @@ export function EditableEdge({
   targetPosition,
   style = {},
   data,
-}: EdgeProps<EditableEdgeData>) {
-  const edgeData: EditableEdgeData = data || { amount: 0, unit: 'kg' }
+}: EditableEdgePropsCustom) {
+  const edgeData = data
   const [isEditing, setIsEditing] = useState(false)
-  const [editValue, setEditValue] = useState(edgeData.amount.toString())
+  const [editValue, setEditValue] = useState(edgeData.amount?.toString() || '0')
   const [isHovered, setIsHovered] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -58,7 +64,7 @@ export function EditableEdge({
 
   const handleLabelClick = useCallback(() => {
     setIsEditing(true)
-    setEditValue(edgeData.amount.toString())
+    setEditValue(edgeData.amount?.toString() || '0')
   }, [edgeData.amount])
 
   const handleSave = useCallback(() => {
@@ -70,7 +76,7 @@ export function EditableEdge({
   }, [editValue, edgeData, id])
 
   const handleCancel = useCallback(() => {
-    setEditValue(edgeData.amount.toString())
+    setEditValue(edgeData.amount?.toString() || '0')
     setIsEditing(false)
   }, [edgeData.amount])
 
@@ -161,7 +167,7 @@ export function EditableEdge({
               data-testid={`edge-amount-label-${id}`}
             >
               <span className="text-gray-700 dark:text-gray-300">
-                {edgeData.amount.toFixed(2)} {edgeData.unit}
+                {edgeData.amount?.toFixed(2)} {edgeData.unit}
               </span>
               {isHovered && (
                 <Pencil className="h-3 w-3 text-blue-500 ml-1" />

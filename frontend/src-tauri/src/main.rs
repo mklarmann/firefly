@@ -3,8 +3,7 @@
 
 use tauri::{Emitter, Manager, menu::*};
 use tauri_plugin_shell::ShellExt;
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::process::Child;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -331,110 +330,55 @@ fn main() {
                         }
                     }
 
-                    // In production mode, also use uv for now (TODO: package backend as executable)
+                    // In production mode, use PyInstaller-bundled sidecar
                     #[cfg(not(debug_assertions))]
                     {
-                        println!("[Tauri] Starting bundled backend in production mode...");
+                        println!("[Tauri] Starting bundled backend sidecar in production mode...");
 
-                        // Get backend directory from Tauri's resource path
-                        let backend_dir = app.path()
-                            .resource_dir()
-                            .ok()
-                            .map(|p| p.join("backend"))
-                            .unwrap_or_else(|| {
-                                eprintln!("[Tauri] Could not resolve resource directory, trying fallback paths...");
-                                // Fallback: try relative to executable
-                                std::env::current_exe()
-                                    .ok()
-                                    .and_then(|exe| exe.parent().and_then(|p| p.parent()).map(|p| p.join("backend")))
-                                    .unwrap_or_else(|| std::path::PathBuf::from("../backend"))
-                            });
+                        // Use Tauri's sidecar API to launch the PyInstaller-bundled backend
+                        let sidecar_command = app.shell()
+                            .sidecar("binaries/activity_browser_backend")
+                            .expect("Failed to create sidecar command");
 
-                        println!("[Tauri] Backend directory: {:?}", backend_dir);
+                        println!("[Tauri] Spawning backend sidecar...");
 
-                        // Verify backend directory exists
-                        if !backend_dir.exists() {
-                            eprintln!("[Tauri] ERROR: Backend directory not found at {:?}", backend_dir);
-                            eprintln!("[Tauri] The backend may not have been bundled correctly.");
-                            app.manage(BackendProcess(Mutex::new(None)));
-                            return Ok(());
-                        }
+                        match sidecar_command.spawn() {
+                            Ok((mut rx, mut child)) => {
+                                println!("[Tauri] Backend sidecar started successfully");
 
-                        // Verify required files
-                        if !backend_dir.join("pyproject.toml").exists() {
-                            eprintln!("[Tauri] ERROR: pyproject.toml not found in backend directory");
-                            app.manage(BackendProcess(Mutex::new(None)));
-                            return Ok(());
-                        }
-
-                        println!("[Tauri] Backend directory verified successfully");
-
-                        // Use absolute path to uv
-                        let home = std::env::var("HOME").unwrap_or_default();
-                        let uv_path = format!("{}/.local/bin/uv", home);
-
-                        // Check if uv is available
-                        match std::process::Command::new(&uv_path)
-                            .arg("--version")
-                            .output()
-                        {
-                            Ok(output) if output.status.success() => {
-                                let version = String::from_utf8_lossy(&output.stdout);
-                                println!("[Tauri] Found uv: {}", version.trim());
-
-                                // Spawn backend with uv
-                                match std::process::Command::new(&uv_path)
-                                    .args(&["run", "python", "app/main.py"])
-                                    .current_dir(&backend_dir)
-                                    .stdout(std::process::Stdio::piped())
-                                    .stderr(std::process::Stdio::piped())
-                                    .spawn()
-                                {
-                                    Ok(mut child) => {
-                                        println!("[Tauri] Started bundled backend process (PID: {:?})", child.id());
-
-                                        // Capture stdout
-                                        if let Some(stdout) = child.stdout.take() {
-                                            use std::io::{BufRead, BufReader};
-                                            std::thread::spawn(move || {
-                                                let reader = BufReader::new(stdout);
-                                                for line in reader.lines() {
-                                                    if let Ok(line) = line {
-                                                        println!("[Backend] {}", line);
-                                                    }
-                                                }
-                                            });
+                                // Spawn a task to handle backend output
+                                tauri::async_runtime::spawn(async move {
+                                    use tauri_plugin_shell::process::CommandEvent;
+                                    while let Some(event) = rx.recv().await {
+                                        match event {
+                                            CommandEvent::Stdout(line) => {
+                                                println!("[Backend] {}", String::from_utf8_lossy(&line));
+                                            }
+                                            CommandEvent::Stderr(line) => {
+                                                eprintln!("[Backend] {}", String::from_utf8_lossy(&line));
+                                            }
+                                            CommandEvent::Terminated(payload) => {
+                                                eprintln!("[Backend] Process terminated with code: {:?}", payload.code);
+                                                break;
+                                            }
+                                            _ => {}
                                         }
-
-                                        // Capture stderr
-                                        if let Some(stderr) = child.stderr.take() {
-                                            use std::io::{BufRead, BufReader};
-                                            std::thread::spawn(move || {
-                                                let reader = BufReader::new(stderr);
-                                                for line in reader.lines() {
-                                                    if let Ok(line) = line {
-                                                        eprintln!("[Backend] {}", line);
-                                                    }
-                                                }
-                                            });
-                                        }
-
-                                        // Store the child process for cleanup
-                                        app.manage(BackendProcess(Mutex::new(Some(child))));
-
-                                        println!("[Tauri] Backend will be available at http://localhost:{}", config.local_port);
-                                        println!("[Tauri] Waiting 3 seconds for backend to start...");
-                                        std::thread::sleep(std::time::Duration::from_secs(3));
                                     }
-                                    Err(e) => {
-                                        eprintln!("[Tauri] Failed to spawn backend: {}", e);
-                                        eprintln!("[Tauri] Make sure 'uv' is installed and the backend directory exists");
-                                    }
-                                }
+                                });
+
+                                // Note: We can't store the sidecar child in BackendProcess
+                                // because it's a different type (async::Child vs std::process::Child)
+                                // The sidecar will be automatically cleaned up when the app closes
+                                app.manage(BackendProcess(Mutex::new(None)));
+
+                                println!("[Tauri] Backend will be available at http://localhost:{}", config.local_port);
+                                println!("[Tauri] Waiting 5 seconds for backend to start...");
+                                std::thread::sleep(std::time::Duration::from_secs(5));
                             }
-                            _ => {
-                                eprintln!("[Tauri] 'uv' command not found!");
-                                eprintln!("[Tauri] Please install uv: https://github.com/astral-sh/uv");
+                            Err(e) => {
+                                eprintln!("[Tauri] Failed to spawn backend sidecar: {}", e);
+                                eprintln!("[Tauri] The backend may not have been bundled correctly.");
+                                app.manage(BackendProcess(Mutex::new(None)));
                             }
                         }
                     }

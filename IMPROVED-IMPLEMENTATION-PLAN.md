@@ -97,7 +97,7 @@ class Settings(BaseSettings):
     BACKEND_CORS_ORIGINS: list = ["http://localhost:5173", "http://localhost:3000"]
 
     # Brightway Settings
-    BRIGHTWAY_DIR: str = os.path.expanduser("~/.local/share/Brightway3")
+    BRIGHTWAY2_DIR: str = os.path.expanduser("~/.local/share/Brightway3")
 
     # Redis (for multi-user support later)
     REDIS_URL: str = "redis://localhost:6379"
@@ -213,7 +213,7 @@ services:
       - brightway_data:/home/brightway/.local/share/Brightway3
     environment:
       - REDIS_URL=redis://redis:6379
-      - BRIGHTWAY_DIR=/home/brightway/.local/share/Brightway3
+      - BRIGHTWAY2_DIR=/home/brightway/.local/share/Brightway3
     depends_on:
       redis:
         condition: service_healthy

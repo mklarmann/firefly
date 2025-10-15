@@ -3,23 +3,49 @@
  *
  * Features:
  * - Auto-fetches available methods
- * - Prefers ReCiPe method if available
- * - Calculates LCA automatically when activity changes
+ * - Prefers ReCiPe method if available (or uses provided method)
+ * - Calculates LCA automatically when activity or method changes
  * - Manages loading and error states
+ * - Allows manual method selection
  */
 
 import { useEffect, useState } from 'react'
 import { api } from '@/services/api'
+import { useAppStore } from '@/stores/appStore'
 import type { Activity, Method, LCAResponse } from '@/types/api'
 
-export function useAutoCalculateLCA(activity: Activity | null) {
+export function useAutoCalculateLCA(activity: Activity | null, methodNameJson?: string) {
+  const { currentProject } = useAppStore()
   const [results, setResults] = useState<LCAResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [selectedMethod, setSelectedMethod] = useState<Method | null>(null)
+  const [availableMethods, setAvailableMethods] = useState<Method[]>([])
+  const [loadingMethods, setLoadingMethods] = useState(false)
 
+  // Fetch available methods on mount
   useEffect(() => {
-    if (!activity) {
+    if (!currentProject) return
+
+    async function fetchMethods() {
+      try {
+        setLoadingMethods(true)
+        const methods = await api.getMethods()
+        setAvailableMethods(methods)
+      } catch (err) {
+        console.error('Failed to fetch methods:', err)
+        setError('Failed to load impact methods')
+      } finally {
+        setLoadingMethods(false)
+      }
+    }
+
+    fetchMethods()
+  }, [currentProject])
+
+  // Calculate LCA when activity or method changes
+  useEffect(() => {
+    if (!activity || !currentProject || availableMethods.length === 0) {
       setResults(null)
       setError(null)
       setSelectedMethod(null)
@@ -34,17 +60,25 @@ export function useAutoCalculateLCA(activity: Activity | null) {
         setLoading(true)
         setError(null)
 
-        // Get available methods
-        const methods = await api.getMethods()
+        // Select method based on priority:
+        // 1. User-provided methodNameJson
+        // 2. ReCiPe method if available
+        // 3. First available method
+        let method: Method | undefined
 
-        if (methods.length === 0) {
-          throw new Error('No LCA methods available')
+        if (methodNameJson) {
+          method = availableMethods.find(m => JSON.stringify(m.name) === methodNameJson)
         }
 
-        // Find ReCiPe method or use first method
-        const method = methods.find(m =>
-          m.display_name.toLowerCase().includes('recipe')
-        ) || methods[0]
+        if (!method) {
+          method = availableMethods.find(m =>
+            m.display_name.toLowerCase().includes('recipe')
+          ) || availableMethods[0]
+        }
+
+        if (!method) {
+          throw new Error('No LCA methods available')
+        }
 
         setSelectedMethod(method)
 
@@ -68,7 +102,13 @@ export function useAutoCalculateLCA(activity: Activity | null) {
     }
 
     calculate()
-  }, [activity])
+  }, [activity, methodNameJson, availableMethods, currentProject])
 
-  return { results, loading, error, selectedMethod }
+  return {
+    results,
+    loading: loading || loadingMethods,
+    error,
+    selectedMethod,
+    availableMethods
+  }
 }

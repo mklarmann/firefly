@@ -2,7 +2,6 @@
  * Custom Activity Node for React Flow Graph
  * Displays activity information in a card-based layout
  */
-// @ts-nocheck - React Flow type compatibility issues
 import { memo } from 'react'
 import { Handle, Position, type NodeProps, type Node } from '@xyflow/react'
 import { Badge } from '@/components/ui/badge'
@@ -19,17 +18,22 @@ export interface ActivityNodeData extends Record<string, unknown> {
   direction: 'input' | 'output' | 'center'
   productionAmount?: number
   onToggleCollapse?: (nodeId: string) => void
-  onNodeClick?: (nodeId: string, data: ActivityNodeData) => void
+  onNodeClick?: (nodeId: string) => void
 }
 
-export type ActivityNodeType = Node<ActivityNodeData>
+export type ActivityNodeType = Node<ActivityNodeData, 'activity'>
 
-const ActivityNode = memo(({ data, id }: NodeProps<ActivityNodeData>) => {
+interface ActivityNodeProps extends NodeProps {
+  data: ActivityNodeData
+  id: string
+}
+
+const ActivityNode = memo(({ data, id }: ActivityNodeProps) => {
   const { name, isCenter, productionAmount, unit, onNodeClick } = data
 
   const handleClick = () => {
     if (onNodeClick) {
-      onNodeClick(id, data)
+      onNodeClick(id)
     }
   }
 

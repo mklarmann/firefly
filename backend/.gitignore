@@ -35,3 +35,8 @@ htmlcov/
 # Brightway data (for development)
 *.db
 *.sqlite
+
+# PyInstaller build artifacts
+build/
+dist/
+*.spec.lock

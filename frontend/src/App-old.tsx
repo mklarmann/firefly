@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useCallback } from 'react'
 import { useAppStore } from './stores/appStore'
 import { api } from './services/api'
 import type { Activity, ActivityDetail, LCAResponse } from './types/api'
@@ -41,13 +41,7 @@ function App() {
     fetchProjects()
   }, [fetchProjects])
 
-  useEffect(() => {
-    if (selectedDatabase) {
-      loadAllActivities()
-    }
-  }, [selectedDatabase])
-
-  const loadAllActivities = async () => {
+  const loadAllActivities = useCallback(async () => {
     if (!selectedDatabase) return
 
     setLoadingActivities(true)
@@ -62,7 +56,13 @@ function App() {
     } finally {
       setLoadingActivities(false)
     }
-  }
+  }, [selectedDatabase])
+
+  useEffect(() => {
+    if (selectedDatabase) {
+      loadAllActivities()
+    }
+  }, [selectedDatabase, loadAllActivities])
 
   // Configure Fuse.js for fuzzy search
   const fuse = useMemo(() => {

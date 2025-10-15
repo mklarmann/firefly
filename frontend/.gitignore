@@ -31,6 +31,7 @@ dist-ssr
 # Tauri build artifacts
 src-tauri/target/
 src-tauri/Cargo.lock
+src-tauri/binaries/
 
 # Temporary icon source files (keep only generated icons)
 src-tauri/icons/firefly.png

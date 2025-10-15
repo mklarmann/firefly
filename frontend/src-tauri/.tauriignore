@@ -1,0 +1,4 @@
+# Ignore backend directory during Tauri dev/build
+# The backend runs separately, not bundled with the app in dev mode
+../../backend/
+../../backend/**

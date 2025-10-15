@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
-import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network } from 'lucide-react'
+import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
@@ -54,7 +54,10 @@ import {
 import { cn } from '@/lib/utils'
 import { SearchForm } from '@/components/SearchForm'
 import { useAppStore } from '@/stores/appStore'
+import { useAuthStore } from '@/stores/authStore'
+import { useUI } from '@/contexts/UIContext'
 import { SearchProvider, useSearch } from '@/contexts/SearchContext'
+import type { Project } from '@/types/api'
 
 export function MainLayout() {
   const { projects, currentProject, fetchProjects, switchProject } = useAppStore()
@@ -80,14 +83,16 @@ export function MainLayout() {
 }
 
 interface MainLayoutContentProps {
-  projects: any[]
-  currentProject: any
+  projects: Project[]
+  currentProject: Project | null
   handleProjectSwitch: (projectName: string) => Promise<void>
 }
 
 function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: MainLayoutContentProps) {
   const location = useLocation()
   const { searchQuery, setSearchQuery } = useSearch()
+  const { user, logout } = useAuthStore()
+  const { toggleUI } = useUI()
   const [projectDropdownOpen, setProjectDropdownOpen] = useState(false)
 
   const handleProjectSelect = (projectName: string) => {
@@ -321,6 +326,22 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
+
+                  {/* Project Permissions - Only for project owners */}
+                  {currentProject?.permission === 'owner' && (
+                    <SidebarMenuItem>
+                      <SidebarMenuButton
+                        asChild
+                        tooltip="Project Permissions"
+                        isActive={location.pathname.startsWith('/permissions')}
+                      >
+                        <Link to={`/permissions/${currentProject.name}`} data-testid="permissions-link">
+                          <Shield className="h-4 w-4" />
+                          <span>Project Permissions</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
                 </SidebarMenu>
               </SidebarGroup>
             </SidebarContent>
@@ -352,6 +373,38 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                   value={searchQuery}
                   onValueChange={setSearchQuery}
                 />
+
+                {/* UI Switcher Button */}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={toggleUI}
+                  data-testid="ui-switcher-button"
+                  title="Switch to Classic UI"
+                  className="border-blue-200 hover:bg-blue-50 hover:border-blue-300"
+                >
+                  <Target className="h-4 w-4 text-blue-600" />
+                  <span className="hidden sm:inline ml-2 text-blue-700">Classic UI</span>
+                </Button>
+
+                {user && (
+                  <div className="flex items-center gap-2 pl-2 border-l">
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <User className="h-4 w-4" />
+                      <span className="hidden sm:inline">{user.username}</span>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={logout}
+                      data-testid="logout-button"
+                      title="Logout"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      <span className="hidden sm:inline ml-2">Logout</span>
+                    </Button>
+                  </div>
+                )}
               </div>
             </header>
             <div className="h-[calc(100dvh-56px)] overflow-y-auto p-4 md:px-8">

@@ -34,7 +34,7 @@ export function BrowserV1() {
   }, [fetchProjects])
 
   const loadAllActivities = useCallback(async () => {
-    if (!selectedDatabase) return
+    if (!selectedDatabase || !currentProject) return
 
     setLoadingActivities(true)
     try {
@@ -45,7 +45,7 @@ export function BrowserV1() {
     } finally {
       setLoadingActivities(false)
     }
-  }, [selectedDatabase])
+  }, [selectedDatabase, currentProject])
 
   useEffect(() => {
     if (selectedDatabase) {
@@ -54,6 +54,7 @@ export function BrowserV1() {
   }, [selectedDatabase, loadAllActivities])
 
   const handleActivityClick = async (activity: Activity) => {
+    if (!currentProject) return
     setLoadingDetail(true)
     try {
       const detail = await api.getActivity(activity.database, activity.code)

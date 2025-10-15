@@ -11,7 +11,11 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["dmg", "msi", "deb", "appimage"]
+    "targets": ["dmg", "msi", "deb", "appimage"],
+    "resources": [],
+    "externalBin": [
+      "binaries/activity_browser_backend"
+    ]
   },
   "app": {
     "windows": [
@@ -37,7 +41,16 @@
           "permissions": [
             "core:default",
             "shell:allow-open",
-            "dialog:default"
+            "dialog:default",
+            {
+              "identifier": "shell:allow-execute",
+              "allow": [
+                {
+                  "name": "binaries/activity_browser_backend",
+                  "sidecar": true
+                }
+              ]
+            }
           ]
         }
       ]

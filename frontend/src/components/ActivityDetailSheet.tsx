@@ -98,7 +98,10 @@ export function ActivityDetailSheet({
       const response = await api.addExchange(
         activity.database,
         activity.code,
-        exchange
+        exchange.input_database,
+        exchange.input_code,
+        exchange.amount,
+        exchange.type
       )
       if (onActivityUpdate) {
         onActivityUpdate(response.activity)
@@ -140,7 +143,7 @@ export function ActivityDetailSheet({
         activity.code,
         inputDatabase,
         inputCode,
-        { amount }
+        amount
       )
       if (onActivityUpdate) {
         onActivityUpdate(response.activity)

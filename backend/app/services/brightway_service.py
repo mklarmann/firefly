@@ -9,7 +9,7 @@ import logging
 from app.core.config import get_settings
 
 settings = get_settings()
-os.environ["BRIGHTWAY2_DIR"] = settings.BRIGHTWAY_DIR
+os.environ["BRIGHTWAY2_DIR"] = settings.BRIGHTWAY2_DIR
 
 import bw2data as bd  # noqa: E402
 
@@ -294,7 +294,8 @@ class BrightwayService:
             new_activity.save()
 
             logger.info(
-                f"Copied activity from ({source_database}, {source_code}) to ({target_database}, {new_code})"
+                f"Copied activity from ({source_database}, {source_code}) "
+                f"to ({target_database}, {new_code})"
             )
 
             return {
@@ -381,7 +382,8 @@ class BrightwayService:
             target_activity.save()
 
             logger.info(
-                f"Added exchange from ({input_database}, {input_code}) to ({target_database}, {target_code})"
+                f"Added exchange from ({input_database}, {input_code}) "
+                f"to ({target_database}, {target_code})"
             )
 
             return {
@@ -423,13 +425,15 @@ class BrightwayService:
 
             if not exchange_found:
                 raise ValueError(
-                    f"Exchange from ({input_database}, {input_code}) not found in ({target_database}, {target_code})"
+                    f"Exchange from ({input_database}, {input_code}) "
+                    f"not found in ({target_database}, {target_code})"
                 )
 
             target_activity.save()
 
             logger.info(
-                f"Updated exchange amount from ({input_database}, {input_code}) to ({target_database}, {target_code}): {new_amount}"
+                f"Updated exchange amount from ({input_database}, {input_code}) "
+                f"to ({target_database}, {target_code}): {new_amount}"
             )
 
             return {
@@ -464,13 +468,15 @@ class BrightwayService:
 
             if not exchange_found:
                 raise ValueError(
-                    f"Exchange from ({input_database}, {input_code}) not found in ({target_database}, {target_code})"
+                    f"Exchange from ({input_database}, {input_code}) "
+                    f"not found in ({target_database}, {target_code})"
                 )
 
             target_activity.save()
 
             logger.info(
-                f"Deleted exchange from ({input_database}, {input_code}) in ({target_database}, {target_code})"
+                f"Deleted exchange from ({input_database}, {input_code}) "
+                f"in ({target_database}, {target_code})"
             )
 
             return {

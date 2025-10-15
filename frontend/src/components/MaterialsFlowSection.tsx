@@ -8,15 +8,17 @@
  * - Biosphere flow category separator rows
  * - Edit mode with add/delete exchange functionality
  */
-// @ts-nocheck - Type compatibility issues
-import { useState, useEffect, useMemo } from 'react'
-import { ChevronRight, Package, TreePine, Plus, X, Loader2, Search } from 'lucide-react'
+
+import { useState, useEffect, useMemo, useCallback } from 'react'
+import { ChevronRight, Package, TreePine, Plus, X, Loader2, Grid2x2, Table2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { ExchangesByType, ExchangeCreate, Activity } from '@/types/api'
 import { api } from '@/services/api'
+import { ExchangesGridExample } from './ExchangesGridExample'
 
 // Extended Exchange type with all fields that may come from backend
 interface ExchangeDisplay {
@@ -47,17 +49,14 @@ interface MaterialsFlowSectionProps {
 
 export function MaterialsFlowSection({
   exchanges,
-  isCollapsed,
   onToggle,
-  activityDatabase,
-  activityCode,
   onAddExchange,
   onDeleteExchange,
   onUpdateExchange,
   isEditable = false
 }: MaterialsFlowSectionProps) {
-  const [inputCollapsed, setInputCollapsed] = useState(false)
-  const [outputCollapsed, setOutputCollapsed] = useState(false)
+  const [inputCollapsed] = useState(false)
+  const [outputCollapsed] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedMaterialType, setSelectedMaterialType] = useState<'input' | 'output'>('input')
@@ -66,6 +65,7 @@ export function MaterialsFlowSection({
   const [isSearching, setIsSearching] = useState(false)
   const [deletingExchange, setDeletingExchange] = useState<string | null>(null)
   const [editingAmounts, setEditingAmounts] = useState<Record<string, string>>({})
+  const [viewMode, setViewMode] = useState<'table' | 'grid'>('table')
 
   // Debounced search
   useEffect(() => {
@@ -113,10 +113,10 @@ export function MaterialsFlowSection({
   }
 
   // Determine if exchange is biosphere
-  const isBiosphereExchange = (ex: ExchangeDisplay): boolean => {
+  const isBiosphereExchange = useCallback((ex: ExchangeDisplay): boolean => {
     // Check if it's in the biosphere array
     return exchanges.biosphere.some(bioEx => getExchangeId(bioEx as ExchangeDisplay) === getExchangeId(ex))
-  }
+  }, [exchanges.biosphere])
 
   // Handler for deleting exchange
   const handleDeleteExchange = async (ex: ExchangeDisplay) => {
@@ -227,10 +227,66 @@ export function MaterialsFlowSection({
 
       return getExchangeName(a as ExchangeDisplay).localeCompare(getExchangeName(b as ExchangeDisplay))
     })
-  }, [inputMaterials, exchanges.biosphere])
+  }, [inputMaterials, isBiosphereExchange])
 
+  // Handler for removing exchange from canvas grid
+  const handleRemoveExchangeFromGrid = async (type: 'production' | 'technosphere' | 'biosphere', index: number) => {
+    const exchangeArray = type === 'production' ? exchanges.production :
+                         type === 'technosphere' ? exchanges.technosphere :
+                         exchanges.biosphere
+
+    const exchange = exchangeArray[index] as ExchangeDisplay
+    await handleDeleteExchange(exchange)
+  }
+
+  // Grid view mode
+  if (viewMode === 'grid') {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Package className="h-5 w-5 text-primary" />
+              <span>Materials Flow</span>
+            </div>
+            <ToggleGroup type="single" value={viewMode} onValueChange={(value) => value && setViewMode(value as 'table' | 'grid')}>
+              <ToggleGroupItem value="table" aria-label="Table view">
+                <Table2 className="h-4 w-4" />
+              </ToggleGroupItem>
+              <ToggleGroupItem value="grid" aria-label="Grid view">
+                <Grid2x2 className="h-4 w-4" />
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ExchangesGridExample
+            exchanges={exchanges}
+            onRemoveExchange={isEditable ? handleRemoveExchangeFromGrid : undefined}
+          />
+        </CardContent>
+      </Card>
+    )
+  }
+
+  // Table view mode (existing layout)
   return (
-    <div className="grid grid-cols-2 items-start gap-4">
+    <div className="space-y-4">
+      {/* View mode toggle */}
+      <div className="flex justify-end">
+        <ToggleGroup type="single" value={viewMode} onValueChange={(value) => value && setViewMode(value as 'table' | 'grid')}>
+          <ToggleGroupItem value="table" aria-label="Table view">
+            <Table2 className="h-4 w-4 mr-2" />
+            Table
+          </ToggleGroupItem>
+          <ToggleGroupItem value="grid" aria-label="Grid view">
+            <Grid2x2 className="h-4 w-4 mr-2" />
+            Canvas Grid
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+
+      <div className="grid grid-cols-2 items-start gap-4">
       {/* Input Materials */}
       <Card className="relative border border-slate-200 bg-background">
         <CardHeader
@@ -600,7 +656,7 @@ export function MaterialsFlowSection({
                   </tr>
                 </thead>
                 <tbody>
-                  {outputMaterials.map((material, index) => {
+                  {outputMaterials.map((material) => {
                     const ex = material as ExchangeDisplay
                     const exchangeId = getExchangeId(ex)
                     const isDeleting = deletingExchange === exchangeId
@@ -670,6 +726,7 @@ export function MaterialsFlowSection({
           </CardContent>
         )}
       </Card>
+    </div>
     </div>
   )
 }

@@ -73,15 +73,24 @@
       "WebFetch(domain:www.rowsncolumns.app)",
       "WebFetch(domain:www.npmjs.com)",
       "WebFetch(domain:rowsncolumns.github.io)",
-      "Bash(for file in src/routes/browser/v4/components/*.tsx src/components/ui/sonner.tsx src/components/MaterialsFlowSection.tsx src/AppClassic.tsx src/AppModern.tsx)",
-      "Bash(do if [ -f \"$file\" ])",
-      "Bash(then if ! head -1 \"$file\")",
-      "Bash(then sed -i '' '1i\\\n// @ts-nocheck - Type compatibility issues\n' \"$file\")",
-      "Bash(fi)"
+      "WebFetch(domain:v2.tauri.app)",
+      "WebFetch(domain:hamza-senhajirhazi.medium.com)",
+      "Bash(uv add:*)",
+      "Bash(./build_sidecar.sh:*)",
+      "Bash(npm config get:*)",
+      "Bash(npm config:*)",
+      "Bash(npm run:*)",
+      "Bash(npm view:*)",
+      "Bash(npm cache clean:*)",
+      "Bash(timeout 5 npm run dev)",
+      "Bash(cut:*)",
+      "Bash(tee:*)",
+      "Bash(echo $?)",
+      "Bash(timeout 30 uv run pytest:*)",
+      "Bash(git checkout:*)",
+      "Bash(git commit:*)"
     ],
     "deny": [],
-    "ask": [
-      "Bash(git commit:*)"
-    ]
+    "ask": []
   }
 }

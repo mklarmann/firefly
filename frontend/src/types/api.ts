@@ -7,6 +7,7 @@ export interface Project {
   current: boolean
   num_databases: number
   databases: string[]
+  permission?: 'read' | 'write' | 'owner'
 }
 
 export interface Database {
@@ -155,3 +156,40 @@ export interface ExchangeDeleteResponse {
   message: string
   exchanges_remaining: number
 }
+
+// Permission Management Types
+
+export interface UserPermissionInfo {
+  id: number
+  username: string
+  email: string
+  permission: 'read' | 'write' | 'owner'
+  granted_at: string
+}
+
+export interface ProjectPermissionsResponse {
+  project_name: string
+  users: UserPermissionInfo[]
+}
+
+export interface PermissionGrantRequest {
+  user_id?: number
+  username?: string
+  permission: 'read' | 'write' | 'owner'
+}
+
+export interface PermissionResponse {
+  success: boolean
+  message: string
+}
+
+export interface UserSearchResult {
+  id: number
+  username: string
+}
+
+export interface UserSearchResponse {
+  users: UserSearchResult[]
+}
+
+// Force reload timestamp: 2025-10-14

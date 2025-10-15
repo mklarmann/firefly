@@ -5,8 +5,9 @@
  * Users can select an amount and impact method, then calculate environmental impacts.
  */
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { api } from '../services/api'
+import { useAppStore } from '../stores/appStore'
 import type { Activity, Method, LCAResponse } from '../types/api'
 
 interface LCACalculationDialogProps {
@@ -22,6 +23,7 @@ export function LCACalculationDialog({
   onClose,
   onResultsReady,
 }: LCACalculationDialogProps) {
+  const { currentProject } = useAppStore()
   const [amount, setAmount] = useState<number>(1)
   const [methods, setMethods] = useState<Method[]>([])
   const [selectedMethod, setSelectedMethod] = useState<string>('')
@@ -29,14 +31,9 @@ export function LCACalculationDialog({
   const [isCalculating, setIsCalculating] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Load available methods when dialog opens
-  useEffect(() => {
-    if (isOpen && activity) {
-      loadMethods()
-    }
-  }, [isOpen, activity])
+  const loadMethods = useCallback(async () => {
+    if (!currentProject) return
 
-  const loadMethods = async () => {
     setIsLoading(true)
     setError(null)
     try {
@@ -53,10 +50,17 @@ export function LCACalculationDialog({
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [currentProject])
+
+  // Load available methods when dialog opens
+  useEffect(() => {
+    if (isOpen && activity) {
+      loadMethods()
+    }
+  }, [isOpen, activity, loadMethods])
 
   const handleCalculate = async () => {
-    if (!activity || !selectedMethod) return
+    if (!activity || !selectedMethod || !currentProject) return
 
     setIsCalculating(true)
     setError(null)
