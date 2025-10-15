@@ -19,8 +19,6 @@ interface ExchangesSideBySideGridProps {
   exchanges: ExchangesByType
   onRemoveExchange?: (type: 'input' | 'output', index: number) => void
   onUpdateExchange?: (type: 'input' | 'output', index: number, field: 'amount' | 'unit', value: string | number) => void
-  onAddInputClick?: () => void
-  onAddOutputClick?: () => void
   isEditable?: boolean
   // Search state and handlers - passed from parent
   showInputSearch?: boolean
@@ -43,8 +41,6 @@ export function ExchangesSideBySideGrid({
   exchanges,
   onRemoveExchange,
   onUpdateExchange,
-  onAddInputClick,
-  onAddOutputClick,
   isEditable = false,
   showInputSearch = false,
   showOutputSearch = false,
@@ -121,19 +117,100 @@ export function ExchangesSideBySideGrid({
               </div>
             </div>
             <div className="relative flex items-center gap-3">
-              {isEditable && onAddInputClick && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onAddInputClick()
-                  }}
-                >
-                  <Plus className="mr-1 h-4 w-4" />
-                  Add Input Flow
-                </Button>
+              {isEditable && onInputSearchOpenChange && (
+                <Popover open={showInputSearch} onOpenChange={onInputSearchOpenChange}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                      }}
+                    >
+                      <Plus className="mr-1 h-4 w-4" />
+                      Add Input Flow
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[400px]" align="start" onClick={(e) => e.stopPropagation()}>
+                    <div className="space-y-3">
+                      <h3 className="text-sm font-semibold">Add Input Flow</h3>
+
+                      <Input
+                        type="text"
+                        placeholder="Search materials..."
+                        value={inputSearchQuery}
+                        onChange={(e) => onInputSearchChange?.(e.target.value)}
+                        className="h-9"
+                        autoFocus
+                      />
+
+                      <div className="flex gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className={`flex-1 gap-1 ${!showBiosphereOnly ? 'bg-primary/5' : ''}`}
+                          onClick={() => onBiosphereToggle?.(false)}
+                        >
+                          <Package className="h-4 w-4" />
+                          Products
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className={`flex-1 gap-1 ${showBiosphereOnly ? 'bg-primary/5' : ''}`}
+                          onClick={() => onBiosphereToggle?.(true)}
+                        >
+                          <TreePine className="h-4 w-4" />
+                          Elementary Flows
+                        </Button>
+                      </div>
+
+                      <ScrollArea className="h-[300px]">
+                        <div className="space-y-2">
+                          {inputSearchResults.map((material) => (
+                            <div
+                              key={`${material.database}-${material.code}`}
+                              className="flex items-center justify-between rounded-lg border p-3 hover:bg-slate-50 cursor-pointer transition-colors"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onAddMaterial?.(material, 'input')
+                              }}
+                            >
+                              <div className="flex-1 min-w-0">
+                                <p className="font-medium text-sm truncate">{material.name}</p>
+                                <div className="flex items-center gap-2 text-xs text-slate-500">
+                                  <span>{material.database}</span>
+                                  <span>•</span>
+                                  <span>{material.location || 'Global'}</span>
+                                </div>
+                              </div>
+                              <Button size="sm" className="ml-3 h-8">
+                                Add
+                              </Button>
+                            </div>
+                          ))}
+                          {inputSearchQuery.length >= 2 && inputSearchResults.length === 0 && !isSearching && (
+                            <div className="p-4 text-center text-sm text-slate-500">
+                              No existing materials found
+                            </div>
+                          )}
+                          {inputSearchQuery.length < 2 && (
+                            <div className="p-4 text-center text-sm text-slate-500">
+                              Type at least 2 characters to search
+                            </div>
+                          )}
+                          {isSearching && (
+                            <div className="p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              Searching...
+                            </div>
+                          )}
+                        </div>
+                      </ScrollArea>
+                    </div>
+                  </PopoverContent>
+                </Popover>
               )}
             </div>
           </CardTitle>
@@ -171,19 +248,100 @@ export function ExchangesSideBySideGrid({
               </div>
             </div>
             <div className="relative flex items-center gap-3">
-              {isEditable && onAddOutputClick && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onAddOutputClick()
-                  }}
-                >
-                  <Plus className="mr-1 h-4 w-4" />
-                  Add Output Flow
-                </Button>
+              {isEditable && onOutputSearchOpenChange && (
+                <Popover open={showOutputSearch} onOpenChange={onOutputSearchOpenChange}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                      }}
+                    >
+                      <Plus className="mr-1 h-4 w-4" />
+                      Add Output Flow
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[400px]" align="start" onClick={(e) => e.stopPropagation()}>
+                    <div className="space-y-3">
+                      <h3 className="text-sm font-semibold">Add Output Flow</h3>
+
+                      <Input
+                        type="text"
+                        placeholder="Search materials..."
+                        value={outputSearchQuery}
+                        onChange={(e) => onOutputSearchChange?.(e.target.value)}
+                        className="h-9"
+                        autoFocus
+                      />
+
+                      <div className="flex gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className={`flex-1 gap-1 ${!showBiosphereOnly ? 'bg-primary/5' : ''}`}
+                          onClick={() => onBiosphereToggle?.(false)}
+                        >
+                          <Package className="h-4 w-4" />
+                          Products
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className={`flex-1 gap-1 ${showBiosphereOnly ? 'bg-primary/5' : ''}`}
+                          onClick={() => onBiosphereToggle?.(true)}
+                        >
+                          <TreePine className="h-4 w-4" />
+                          Elementary Flows
+                        </Button>
+                      </div>
+
+                      <ScrollArea className="h-[300px]">
+                        <div className="space-y-2">
+                          {outputSearchResults.map((material) => (
+                            <div
+                              key={`${material.database}-${material.code}`}
+                              className="flex items-center justify-between rounded-lg border p-3 hover:bg-slate-50 cursor-pointer transition-colors"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onAddMaterial?.(material, 'output')
+                              }}
+                            >
+                              <div className="flex-1 min-w-0">
+                                <p className="font-medium text-sm truncate">{material.name}</p>
+                                <div className="flex items-center gap-2 text-xs text-slate-500">
+                                  <span>{material.database}</span>
+                                  <span>•</span>
+                                  <span>{material.location || 'Global'}</span>
+                                </div>
+                              </div>
+                              <Button size="sm" className="ml-3 h-8">
+                                Add
+                              </Button>
+                            </div>
+                          ))}
+                          {outputSearchQuery.length >= 2 && outputSearchResults.length === 0 && !isSearching && (
+                            <div className="p-4 text-center text-sm text-slate-500">
+                              No existing materials found
+                            </div>
+                          )}
+                          {outputSearchQuery.length < 2 && (
+                            <div className="p-4 text-center text-sm text-slate-500">
+                              Type at least 2 characters to search
+                            </div>
+                          )}
+                          {isSearching && (
+                            <div className="p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              Searching...
+                            </div>
+                          )}
+                        </div>
+                      </ScrollArea>
+                    </div>
+                  </PopoverContent>
+                </Popover>
               )}
             </div>
           </CardTitle>

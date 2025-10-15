@@ -58,17 +58,73 @@ export function MaterialsFlowSection({
 }: MaterialsFlowSectionProps) {
   const [inputCollapsed] = useState(false)
   const [outputCollapsed] = useState(false)
+  // Separate search states for input and output popovers
+  const [showInputSearch, setShowInputSearch] = useState(false)
+  const [showOutputSearch, setShowOutputSearch] = useState(false)
+  const [inputSearchQuery, setInputSearchQuery] = useState('')
+  const [outputSearchQuery, setOutputSearchQuery] = useState('')
+  // Legacy state for table view modal
   const [showSearch, setShowSearch] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedMaterialType, setSelectedMaterialType] = useState<'input' | 'output'>('input')
   const [showBiosphereOnly, setShowBiosphereOnly] = useState(false)
+  const [inputSearchResults, setInputSearchResults] = useState<Activity[]>([])
+  const [outputSearchResults, setOutputSearchResults] = useState<Activity[]>([])
   const [searchResults, setSearchResults] = useState<Activity[]>([])
+  const [isInputSearching, setIsInputSearching] = useState(false)
+  const [isOutputSearching, setIsOutputSearching] = useState(false)
   const [isSearching, setIsSearching] = useState(false)
   const [deletingExchange, setDeletingExchange] = useState<string | null>(null)
   const [editingAmounts, setEditingAmounts] = useState<Record<string, string>>({})
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table')
 
-  // Debounced search
+  // Debounced search for input popover (grid view)
+  useEffect(() => {
+    if (inputSearchQuery.length < 2) {
+      setInputSearchResults([])
+      return
+    }
+
+    const timer = setTimeout(async () => {
+      setIsInputSearching(true)
+      try {
+        const results = await api.searchActivities(inputSearchQuery, 50)
+        setInputSearchResults(results)
+      } catch (error) {
+        console.error('Input search failed:', error)
+        setInputSearchResults([])
+      } finally {
+        setIsInputSearching(false)
+      }
+    }, 300)
+
+    return () => clearTimeout(timer)
+  }, [inputSearchQuery])
+
+  // Debounced search for output popover (grid view)
+  useEffect(() => {
+    if (outputSearchQuery.length < 2) {
+      setOutputSearchResults([])
+      return
+    }
+
+    const timer = setTimeout(async () => {
+      setIsOutputSearching(true)
+      try {
+        const results = await api.searchActivities(outputSearchQuery, 50)
+        setOutputSearchResults(results)
+      } catch (error) {
+        console.error('Output search failed:', error)
+        setOutputSearchResults([])
+      } finally {
+        setIsOutputSearching(false)
+      }
+    }, 300)
+
+    return () => clearTimeout(timer)
+  }, [outputSearchQuery])
+
+  // Debounced search for table view modal
   useEffect(() => {
     if (searchQuery.length < 2) {
       setSearchResults([])
@@ -148,8 +204,43 @@ export function MaterialsFlowSection({
     }
   }
 
-  // Handler for adding from search
+  // Handler for adding from search (grid view popovers)
   const handleAddMaterial = async (activity: Activity, type: 'input' | 'output') => {
+    if (!onAddExchange) return
+
+    try {
+      const exchangeType = type === 'input'
+        ? (showBiosphereOnly ? 'biosphere' : 'technosphere')
+        : 'production'
+
+      const exchange: ExchangeCreate = {
+        input_database: activity.database,
+        input_code: activity.code,
+        amount: 1.0,
+        type: exchangeType as 'technosphere' | 'biosphere' | 'production',
+        unit: activity.unit
+      }
+
+      await onAddExchange(exchange)
+
+      // Reset and close the appropriate popover
+      if (type === 'input') {
+        setInputSearchQuery('')
+        setInputSearchResults([])
+        setShowInputSearch(false)
+      } else {
+        setOutputSearchQuery('')
+        setOutputSearchResults([])
+        setShowOutputSearch(false)
+      }
+    } catch (error) {
+      console.error('Failed to add exchange:', error)
+      alert('Failed to add exchange. See console for details.')
+    }
+  }
+
+  // Handler for adding from search (table view modal) - legacy
+  const handleAddMaterialTableView = async (activity: Activity, type: 'input' | 'output') => {
     if (!onAddExchange) return
 
     try {
@@ -287,117 +378,28 @@ export function MaterialsFlowSection({
           </ToggleGroup>
         </div>
 
-        {/* Search panel overlay - positioned absolutely */}
-        {showSearch && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20" onClick={() => setShowSearch(false)}>
-            <div
-              className="w-[400px] rounded-lg border border-slate-200 bg-white p-4 shadow-lg"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-lg font-semibold">
-                  {selectedMaterialType === 'input' ? 'Add Input Flow' : 'Add Output Flow'}
-                </h3>
-                <Button variant="ghost" size="sm" onClick={() => setShowSearch(false)}>
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-
-              <Input
-                type="text"
-                placeholder="Search materials..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-9 mb-3"
-                autoFocus
-              />
-
-              <div className="mb-3 flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className={`flex-1 gap-1 ${
-                    !showBiosphereOnly ? 'bg-primary/5' : ''
-                  }`}
-                  onClick={() => setShowBiosphereOnly(false)}
-                >
-                  <Package className="h-4 w-4" />
-                  Products
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className={`flex-1 gap-1 ${
-                    showBiosphereOnly ? 'bg-primary/5' : ''
-                  }`}
-                  onClick={() => setShowBiosphereOnly(true)}
-                >
-                  <TreePine className="h-4 w-4" />
-                  Elementary Flows
-                </Button>
-              </div>
-
-              <ScrollArea className="h-[300px]">
-                <div className="space-y-2">
-                  {searchResults.map((material) => (
-                    <div
-                      key={`${material.database}-${material.code}`}
-                      className="flex items-center justify-between rounded-lg border p-3 hover:bg-slate-50 cursor-pointer transition-colors"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        handleAddMaterial(material, selectedMaterialType)
-                      }}
-                    >
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-sm truncate">{material.name}</p>
-                        <div className="flex items-center gap-2 text-xs text-slate-500">
-                          <span>{material.database}</span>
-                          <span>•</span>
-                          <span>{material.location || 'Global'}</span>
-                        </div>
-                      </div>
-                      <Button size="sm" className="ml-3 h-8">
-                        Add
-                      </Button>
-                    </div>
-                  ))}
-                  {searchQuery.length >= 2 && searchResults.length === 0 && !isSearching && (
-                    <div className="p-4 text-center text-sm text-slate-500">
-                      No existing materials found
-                    </div>
-                  )}
-                  {searchQuery.length < 2 && (
-                    <div className="p-4 text-center text-sm text-slate-500">
-                      Type at least 2 characters to search
-                    </div>
-                  )}
-                  {isSearching && (
-                    <div className="p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Searching...
-                    </div>
-                  )}
-                </div>
-              </ScrollArea>
-            </div>
-          </div>
-        )}
-
         <ExchangesSideBySideGrid
           exchanges={exchanges}
           onRemoveExchange={isEditable ? handleRemoveExchangeFromGrid : undefined}
           onUpdateExchange={isEditable ? handleUpdateExchangeFromGrid : undefined}
-          onAddInputClick={isEditable ? () => {
-            setSelectedMaterialType('input')
-            setSearchQuery('')
-            setShowSearch(true)
-          } : undefined}
-          onAddOutputClick={isEditable ? () => {
-            setSelectedMaterialType('output')
-            setSearchQuery('')
-            setShowSearch(true)
-          } : undefined}
           isEditable={isEditable}
+          // Input search state and handlers
+          showInputSearch={showInputSearch}
+          inputSearchQuery={inputSearchQuery}
+          inputSearchResults={inputSearchResults}
+          onInputSearchChange={setInputSearchQuery}
+          onInputSearchOpenChange={setShowInputSearch}
+          // Output search state and handlers
+          showOutputSearch={showOutputSearch}
+          outputSearchQuery={outputSearchQuery}
+          outputSearchResults={outputSearchResults}
+          onOutputSearchChange={setOutputSearchQuery}
+          onOutputSearchOpenChange={setShowOutputSearch}
+          // Shared state
+          showBiosphereOnly={showBiosphereOnly}
+          onBiosphereToggle={setShowBiosphereOnly}
+          isSearching={isInputSearching || isOutputSearching}
+          onAddMaterial={handleAddMaterial}
         />
       </div>
     )
@@ -503,7 +505,7 @@ export function MaterialsFlowSection({
                           className="flex items-center justify-between rounded-lg border p-2 hover:bg-slate-50 cursor-pointer"
                           onClick={(e) => {
                             e.stopPropagation()
-                            handleAddMaterial(material, selectedMaterialType)
+                            handleAddMaterialTableView(material, selectedMaterialType)
                           }}
                         >
                           <div className="flex-1 min-w-0">
@@ -732,7 +734,7 @@ export function MaterialsFlowSection({
                           className="flex items-center justify-between rounded-lg border p-2 hover:bg-slate-50 cursor-pointer"
                           onClick={(e) => {
                             e.stopPropagation()
-                            handleAddMaterial(material, selectedMaterialType)
+                            handleAddMaterialTableView(material, selectedMaterialType)
                           }}
                         >
                           <div className="flex-1 min-w-0">

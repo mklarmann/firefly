@@ -13,7 +13,7 @@
  */
 
 import { useRef, useState, useCallback, useEffect } from 'react'
-import { Grid } from '@rowsncolumns/grid'
+import { Grid, type GridRef } from '@rowsncolumns/grid'
 import { Group, Rect, Text } from 'react-konva'
 import type { Exchange } from '@/types/api'
 import type { RendererProps } from '@rowsncolumns/grid/dist/Grid'
@@ -38,18 +38,16 @@ export function ExchangesGrid({
   type,
   onRemoveExchange,
   onUpdateExchange,
-  height = 400,
   isActive = true,
   onFocus,
 }: ExchangesGridProps) {
-  const gridRef = useRef<any>(null)
+  const gridRef = useRef<GridRef>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const [editingCell, setEditingCell] = useState<{ row: number; col: number; x: number; y: number; width: number } | null>(null)
   const [editValue, setEditValue] = useState<string>('')
   const [activeCell, setActiveCell] = useState<{ rowIndex: number; columnIndex: number } | null>({ rowIndex: 1, columnIndex: 1 })
   const [selections, setSelections] = useState<Array<{ bounds: { top: number; bottom: number; left: number; right: number } }>>([])
-  const [isShiftSelecting, setIsShiftSelecting] = useState(false)
   const [selectionStart, setSelectionStart] = useState<{ rowIndex: number; columnIndex: number } | null>(null)
 
   // Column headers
@@ -247,7 +245,7 @@ export function ExchangesGrid({
 
         // Scroll to cell
         if (gridRef.current?.scrollToItem) {
-          gridRef.current.scrollToItem(newActiveCell, 'smart')
+          gridRef.current.scrollToItem(newActiveCell)
         }
       }
     }
