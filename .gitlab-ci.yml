@@ -453,6 +453,11 @@ release:windows:
     - |
       Write-Host "Setting up Windows build environment..."
 
+      # Install MinGW-w64 (provides dlltool.exe and other GNU binutils)
+      Write-Host "Installing MinGW-w64..."
+      choco install mingw -y
+      $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+
       # Install Rust using chocolatey
       choco install rust -y
       $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
