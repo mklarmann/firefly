@@ -188,12 +188,11 @@ function ActivityGraphInner() {
   const handleNodeExpand = useCallback((nodeId: string) => {
     console.log(`Expanding node: ${nodeId}`)
 
-    // Check if the node is a biosphere node - biosphere nodes cannot be expanded
-    const node = nodes.find(n => n.id === nodeId)
-    if (node?.data.isBiosphere) {
-      console.log(`Cannot expand biosphere node: ${nodeId}`)
-      return
-    }
+    // Note: We don't check for biosphere nodes here because:
+    // 1. The expand button is already hidden for biosphere nodes in ActivityNode.tsx
+    // 2. Including nodes in the dependency array creates a circular dependency
+    //    that causes infinite re-renders (nodes changes -> handleNodeExpand recreates
+    //    -> buildGraph recreates -> setNodes called -> nodes changes -> repeat)
 
     // Update depth override for this node
     // This will trigger a graph rebuild via the useEffect below
@@ -220,7 +219,7 @@ function ActivityGraphInner() {
       newMap.set(nodeId, newLimit)
       return newMap
     })
-  }, [nodes, inputDepth])
+  }, [inputDepth])
 
   // Handle edge amount change
   const handleAmountChange = useCallback(
