@@ -83,7 +83,10 @@ async def create_database(
             result = await process_manager.execute_operation(
                 project_name=project_name,
                 user_id=user["user_id"],
-                operation={"type": "create_database", "params": {"name": request.name}},
+                operation={
+                    "type": "create_database",
+                    "params": {"database_name": request.name},
+                },
             )
             return result
         else:

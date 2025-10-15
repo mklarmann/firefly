@@ -18,20 +18,36 @@ import { ActivitiesPanel } from '@/components/ActivitiesPanel'
 import { ActivityDetailSheet } from '@/components/ActivityDetailSheet'
 
 export function BrowserV1() {
-  const { currentProject, databases, fetchProjects, isLoading, error } = useAppStore()
+  const {
+    currentProject,
+    databases,
+    fetchProjects,
+    fetchDatabases,
+    isLoading,
+    error,
+  } = useAppStore()
   const { searchQuery } = useSearch()
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
   const [allActivities, setAllActivities] = useState<Activity[]>([])
   const [loadingActivities, setLoadingActivities] = useState(false)
 
   // Activity detail modal state
-  const [selectedActivity, setSelectedActivity] = useState<ActivityDetail | null>(null)
+  const [selectedActivity, setSelectedActivity] = useState<ActivityDetail | null>(
+    null
+  )
   const [loadingDetail, setLoadingDetail] = useState(false)
 
   // Fetch projects on mount
   useEffect(() => {
     fetchProjects()
   }, [fetchProjects])
+
+  const handleDatabaseCreated = useCallback(() => {
+    // Refresh the databases list after creating a new database
+    if (currentProject) {
+      fetchDatabases()
+    }
+  }, [currentProject, fetchDatabases])
 
   const loadAllActivities = useCallback(async () => {
     if (!selectedDatabase || !currentProject) return
@@ -98,6 +114,7 @@ export function BrowserV1() {
             databases={databases}
             selectedDatabase={selectedDatabase}
             onSelectDatabase={setSelectedDatabase}
+            onDatabaseCreated={handleDatabaseCreated}
           />
         )}
 
