@@ -140,9 +140,7 @@ class PermissionsDB:
                 """CREATE INDEX IF NOT EXISTS idx_project_permissions_project
                 ON project_permissions(project_name)"""
             )
-            cursor.execute(
-                "CREATE INDEX IF NOT EXISTS idx_audit_log_user ON audit_log(user_id)"
-            )
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_audit_log_user ON audit_log(user_id)")
             cursor.execute(
                 """CREATE INDEX IF NOT EXISTS idx_audit_log_project
                 ON audit_log(project_name)"""
