@@ -307,7 +307,7 @@ export function ExchangesGrid({
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [activeCell, editingCell, exchanges.length, handleCellEdit, selectionStart, isActive])
+  }, [activeCell, editingCell, exchanges.length, exchanges, handleCellEdit, selectionStart, isActive, columnWidths])
 
   // Focus container on mount to enable keyboard navigation
   useEffect(() => {

@@ -203,10 +203,12 @@ export function MaterialsFlowSection({
       console.log('[MaterialsFlowSection] Calling onDeleteExchange with:', { inputDb, inputCode })
       await onDeleteExchange(inputDb, inputCode)
       console.log('[MaterialsFlowSection] Delete successful')
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Failed to delete exchange:', error)
       // Extract meaningful error message from API response
-      const errorMessage = error?.response?.data?.detail || error?.message || String(error)
+      const errorMessage = (error as { response?: { data?: { detail?: string } }; message?: string })?.response?.data?.detail
+        || (error as { message?: string })?.message
+        || String(error)
       alert(`Failed to delete exchange: ${errorMessage}`)
     } finally {
       setDeletingExchange(null)
