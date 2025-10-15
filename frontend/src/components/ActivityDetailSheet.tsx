@@ -336,6 +336,7 @@ export function ActivityDetailSheet({
 
                   {/* 2. Materials Flow Section */}
                   <MaterialsFlowSection
+                    key={`${displayActivity.database}-${displayActivity.code}-${JSON.stringify(displayActivity.exchanges)}`}
                     exchanges={displayActivity.exchanges}
                     isCollapsed={materialsCollapsed}
                     onToggle={() => setMaterialsCollapsed(!materialsCollapsed)}

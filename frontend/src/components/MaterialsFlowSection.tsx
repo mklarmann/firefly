@@ -179,11 +179,16 @@ export function MaterialsFlowSection({
   const handleDeleteExchange = async (ex: ExchangeDisplay) => {
     if (!onDeleteExchange) return
 
+    console.log('[MaterialsFlowSection] Attempting to delete exchange:', ex)
+
     const inputDb = ex.input_database || (ex.input_key ? ex.input_key[0] : '')
     const inputCode = ex.input_code || (ex.input_key ? ex.input_key[1] : '')
 
+    console.log('[MaterialsFlowSection] Extracted:', { inputDb, inputCode, input_key: ex.input_key })
+
     if (!inputDb || !inputCode) {
-      console.error('Cannot delete exchange: missing input_key information')
+      console.error('Cannot delete exchange: missing input_key information', ex)
+      alert('Cannot delete exchange: missing identification information. This may be a production exchange that cannot be deleted.')
       return
     }
 
@@ -195,10 +200,14 @@ export function MaterialsFlowSection({
     setDeletingExchange(exchangeId)
 
     try {
+      console.log('[MaterialsFlowSection] Calling onDeleteExchange with:', { inputDb, inputCode })
       await onDeleteExchange(inputDb, inputCode)
-    } catch (error) {
+      console.log('[MaterialsFlowSection] Delete successful')
+    } catch (error: any) {
       console.error('Failed to delete exchange:', error)
-      alert('Failed to delete exchange. See console for details.')
+      // Extract meaningful error message from API response
+      const errorMessage = error?.response?.data?.detail || error?.message || String(error)
+      alert(`Failed to delete exchange: ${errorMessage}`)
     } finally {
       setDeletingExchange(null)
     }
