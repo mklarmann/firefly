@@ -2,7 +2,6 @@
  * Editable Edge Component for React Flow
  * Allows inline editing of exchange amounts by clicking on the label
  */
-
 import { useState, useCallback, useRef, useEffect } from 'react'
 import type { CSSProperties } from 'react'
 import {

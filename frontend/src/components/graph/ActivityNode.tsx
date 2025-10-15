@@ -2,7 +2,6 @@
  * Custom Activity Node for React Flow Graph
  * Displays activity information in a card-based layout
  */
-
 import { memo } from 'react'
 import { Handle, Position, type NodeProps, type Node } from '@xyflow/react'
 import { Badge } from '@/components/ui/badge'
