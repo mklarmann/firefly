@@ -918,9 +918,7 @@ class BrightwayWorker:
             # Find the most recently created backup file
             backup_files = glob.glob(pattern)
             if not backup_files:
-                raise FileNotFoundError(
-                    f"Backup file not found. Searched pattern: {pattern}"
-                )
+                raise FileNotFoundError(f"Backup file not found. Searched pattern: {pattern}")
 
             # Get the most recent file (in case multiple exist)
             backup_file = max(backup_files, key=lambda x: Path(x).stat().st_mtime)

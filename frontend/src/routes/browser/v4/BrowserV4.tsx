@@ -9,6 +9,7 @@ import {
   useEdgesState,
   Panel,
   BackgroundVariant,
+  ConnectionLineType,
   type ReactFlowInstance,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
@@ -39,6 +40,7 @@ interface ActivityNodeData {
   amount: number
   label: string
   isMultiSelected?: boolean
+  [key: string]: unknown  // Index signature for ReactFlow compatibility
 }
 
 type ReactFlowNode = {
@@ -78,7 +80,7 @@ export const BrowserV4: React.FC = () => {
   const [compositionActivity, setCompositionActivity] = useState<Activity | null>(null)
   const [compositionNodeId, setCompositionNodeId] = useState<string | null>(null)
   const reactFlowWrapper = useRef<HTMLDivElement>(null)
-  const [, setReactFlowInstance] = useState<ReactFlowInstance | null>(null)
+  const [, setReactFlowInstance] = useState<ReactFlowInstance<ReactFlowNode, ReactFlowEdge> | null>(null)
 
   // Handle connection between nodes (creates exchange relationship)
   const onConnect = useCallback(
@@ -207,7 +209,7 @@ export const BrowserV4: React.FC = () => {
 
   // Handle grouped activity creation
   const handleGroupCreated = useCallback(
-    (groupActivity: Activity) => {
+    (groupActivity: Activity & { _components?: ComponentActivity[] }) => {
       console.log('BrowserV4: Grouped activity created, adding to canvas:', groupActivity)
 
       // Calculate position for the new grouped activity node
@@ -238,7 +240,7 @@ export const BrowserV4: React.FC = () => {
 
       nodes.forEach((node) => {
         const component = components.find(
-          (c) => c.database === node.data.activity.database && c.code === node.data.activity.code
+          (c: ComponentActivity) => c.database === node.data.activity.database && c.code === node.data.activity.code
         )
 
         if (component) {
@@ -437,7 +439,7 @@ export const BrowserV4: React.FC = () => {
             animated: true,
           }}
           connectionLineStyle={{ stroke: '#3b82f6', strokeWidth: 2 }}
-          connectionLineType="smoothstep"
+          connectionLineType={ConnectionLineType.SmoothStep}
         >
           <Background variant={BackgroundVariant.Dots} gap={16} size={1} />
           <Controls />

@@ -11,13 +11,24 @@ interface ComponentActivity {
   amount?: number
 }
 
+interface ActivityNodeData {
+  activity: Activity & { _components?: ComponentActivity[] }
+  amount: number
+  label: string
+  [key: string]: unknown
+}
+
+type CustomReactFlowNode = ReactFlowNode & {
+  data: ActivityNodeData
+}
+
 interface CompositionModalProps {
   isOpen: boolean
   onClose: () => void
   groupedActivity: Activity & { _components?: ComponentActivity[] }
   groupedNodeId?: string
   edges?: ReactFlowEdge[]
-  nodes?: ReactFlowNode[]
+  nodes?: CustomReactFlowNode[]
   onSaveFlows?: (amounts: Record<string, number>) => void
 }
 

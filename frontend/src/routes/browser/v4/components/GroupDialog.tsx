@@ -87,6 +87,7 @@ export const GroupDialog: React.FC<GroupDialogProps> = ({
 
       // Create the activity object to return to parent
       const groupActivity: Activity & { _components: ComponentActivity[] } = {
+        key: [result.database, result.code],
         name: activityName,
         database: result.database,
         code: result.code,

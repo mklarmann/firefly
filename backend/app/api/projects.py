@@ -310,6 +310,7 @@ async def download_backup(
             try:
                 # Also remove the temp directory
                 import shutil
+
                 temp_dir = os.path.dirname(backup_path)
                 if "brightway_backup_" in temp_dir:
                     shutil.rmtree(temp_dir, ignore_errors=True)
