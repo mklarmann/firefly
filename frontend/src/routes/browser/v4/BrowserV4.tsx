@@ -370,7 +370,7 @@ export const BrowserV4: React.FC = () => {
   }, [nodes, edges])
 
   return (
-    <div className="h-full w-full flex flex-col">
+    <div className="flex flex-col h-[calc(100vh-8rem)]">
       {/* Header */}
       <div className="bg-white border-b px-4 py-3 flex items-center justify-between">
         <div>
