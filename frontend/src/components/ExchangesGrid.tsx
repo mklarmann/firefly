@@ -44,6 +44,7 @@ export function ExchangesGrid({
   type,
   onRemoveExchange,
   onUpdateExchange,
+  height = 400,
   isActive = true,
   onFocus,
 }: ExchangesGridProps) {
