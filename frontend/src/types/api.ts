@@ -211,4 +211,17 @@ export interface ProjectCreateResponse {
   message: string
 }
 
+export interface ProjectBackupResponse {
+  success: boolean
+  project: string
+  backup_path: string
+  message: string
+}
+
+export interface ProjectRestoreRequest {
+  file: File
+  project_name?: string
+  overwrite?: boolean
+}
+
 // Force reload timestamp: 2025-10-14

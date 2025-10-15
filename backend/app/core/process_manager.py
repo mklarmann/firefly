@@ -289,6 +289,108 @@ class ProcessManager:
             logger.error(f"Failed to create project '{project_name}': {e}")
             raise HTTPException(500, f"Failed to create project: {str(e)}")
 
+    async def backup_project(self, user_id: int, project_name: str) -> str:
+        """
+        Backup a project to a .tar.gz file via worker.
+
+        Args:
+            user_id: User requesting backup
+            project_name: Name of project to backup
+
+        Returns:
+            Path to backup file
+
+        Raises:
+            HTTPException: If user lacks permission or backup fails
+        """
+        try:
+            # Execute backup operation via worker
+            result = await self.execute_operation(
+                project_name,
+                user_id,
+                {"type": "backup_project", "params": {"project_name": project_name}},
+                timeout=120,  # Backup can take longer
+            )
+
+            return result["backup_path"]
+
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Failed to backup project '{project_name}': {e}")
+            raise HTTPException(500, f"Failed to backup project: {str(e)}")
+
+    async def restore_project(
+        self,
+        user_id: int,
+        backup_path: str,
+        project_name: Optional[str] = None,
+        overwrite: bool = False,
+    ) -> Dict[str, Any]:
+        """
+        Restore a project from backup via worker and grant user owner permission.
+
+        Args:
+            user_id: User requesting restore
+            backup_path: Path to backup .tar.gz file
+            project_name: Optional name for restored project
+            overwrite: Whether to overwrite existing project
+
+        Returns:
+            Project restore response
+
+        Raises:
+            HTTPException: If restore fails
+        """
+        try:
+            # Create a temporary worker for restore operation
+            # (we can't use a project-specific worker since project may not exist yet)
+            temp_project = f"temp_restore_{uuid.uuid4().hex[:8]}"
+
+            # Spawn temporary worker
+            await self._spawn_worker(temp_project)
+
+            try:
+                # Execute restore via worker
+                result = await self.execute_operation(
+                    temp_project,
+                    user_id,
+                    {
+                        "type": "restore_project",
+                        "params": {
+                            "backup_path": backup_path,
+                            "project_name": project_name,
+                            "overwrite": overwrite,
+                        },
+                    },
+                    timeout=120,  # Restore can take longer
+                )
+
+                restored_name = result["project"]
+
+                # Grant user owner permission on restored project
+                if settings.MULTI_USER:
+                    self.permissions_db.grant_permission(user_id, restored_name, "owner")
+                    logger.info(f"Granted owner permission on '{restored_name}' to user {user_id}")
+
+                return {
+                    "success": True,
+                    "project": restored_name,
+                    "num_databases": result["num_databases"],
+                    "databases": result["databases"],
+                    "message": f"Project '{restored_name}' restored successfully from backup",
+                }
+
+            finally:
+                # Clean up temporary worker
+                await self.terminate_worker(temp_project)
+
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Failed to restore project from backup: {e}")
+            raise HTTPException(500, f"Failed to restore project: {str(e)}")
+
     def _get_required_permission(self, operation_type: str) -> str:
         """Determine required permission level for an operation."""
         # Write operations require 'write' permission
@@ -303,6 +405,7 @@ class ProcessManager:
             "add_exchange",
             "update_exchange",
             "delete_exchange",
+            "restore_project",  # Creates/modifies projects
         }
 
         # Owner-only operations

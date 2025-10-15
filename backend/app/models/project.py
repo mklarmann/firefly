@@ -44,3 +44,19 @@ class ProjectCreateResponse(BaseModel):
     num_databases: int
     databases: List[str]
     message: str
+
+
+class ProjectBackupResponse(BaseModel):
+    """Response model for project backup."""
+
+    success: bool
+    project: str
+    backup_path: str
+    message: str
+
+
+class ProjectRestoreRequest(BaseModel):
+    """Request model for restoring a project from backup."""
+
+    project_name: Optional[str] = None  # Optional name for restored project
+    overwrite: bool = False  # Whether to overwrite existing project

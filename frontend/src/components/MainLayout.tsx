@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
-import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield, Plus } from 'lucide-react'
+import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield, Plus, Download } from 'lucide-react'
 import { NewProjectDialog } from '@/components/NewProjectDialog'
 import {
   Sidebar,
@@ -59,6 +59,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useUI } from '@/contexts/UIContext'
 import { SearchProvider, useSearch } from '@/contexts/SearchContext'
 import type { Project } from '@/types/api'
+import { api } from '@/services/api'
 
 export function MainLayout() {
   const { projects, currentProject, fetchProjects, switchProject } = useAppStore()
@@ -97,6 +98,7 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
   const { fetchProjects } = useAppStore()
   const [projectDropdownOpen, setProjectDropdownOpen] = useState(false)
   const [newProjectDialogOpen, setNewProjectDialogOpen] = useState(false)
+  const [isBackingUp, setIsBackingUp] = useState(false)
 
   const handleProjectSelect = (projectName: string) => {
     handleProjectSwitch(projectName)
@@ -106,6 +108,31 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
   const handleProjectCreated = async () => {
     // Refresh the project list after creating a new project
     await fetchProjects()
+  }
+
+  const handleBackupProject = async () => {
+    if (!currentProject) return
+
+    setIsBackingUp(true)
+    try {
+      // Download the backup file directly
+      const blob = await api.downloadBackup(currentProject.name)
+
+      // Create a download link and trigger it
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${currentProject.name}_backup_${new Date().toISOString().split('T')[0]}.tar.gz`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      window.URL.revokeObjectURL(url)
+    } catch (error) {
+      console.error('Failed to backup project:', error)
+      // TODO: Show error toast/notification
+    } finally {
+      setIsBackingUp(false)
+    }
   }
 
   // Generate breadcrumb text from current path
@@ -201,6 +228,16 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                   >
                     <Plus className="mr-2 h-4 w-4" />
                     New Project
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start"
+                    onClick={handleBackupProject}
+                    disabled={!currentProject || isBackingUp}
+                    data-testid="backup-project-button"
+                  >
+                    <Download className="mr-2 h-4 w-4" />
+                    {isBackingUp ? 'Backing up...' : 'Backup Project'}
                   </Button>
                 </div>
               </SidebarGroup>

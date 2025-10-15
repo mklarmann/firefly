@@ -10,6 +10,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
   SelectContent,
@@ -19,7 +20,7 @@ import {
 } from '@/components/ui/select'
 import { api } from '@/services/api'
 import type { RemoteProject } from '@/types/api'
-import { Loader2, FolderPlus, Cloud, Upload } from 'lucide-react'
+import { Loader2, FolderPlus, Cloud, FileArchive } from 'lucide-react'
 
 interface NewProjectDialogProps {
   open: boolean
@@ -27,13 +28,15 @@ interface NewProjectDialogProps {
   onProjectCreated: () => void
 }
 
-type CreationMode = 'empty' | 'remote' | 'upload'
+type CreationMode = 'empty' | 'remote' | 'restore'
 
 export function NewProjectDialog({ open, onOpenChange, onProjectCreated }: NewProjectDialogProps) {
   const [mode, setMode] = useState<CreationMode>('empty')
   const [projectName, setProjectName] = useState('')
   const [remoteProjects, setRemoteProjects] = useState<RemoteProject[]>([])
   const [selectedRemote, setSelectedRemote] = useState<string>('')
+  const [backupFile, setBackupFile] = useState<File | null>(null)
+  const [overwrite, setOverwrite] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [isLoadingRemote, setIsLoadingRemote] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -65,21 +68,35 @@ export function NewProjectDialog({ open, onOpenChange, onProjectCreated }: NewPr
   }
 
   const handleCreate = async () => {
-    if (!projectName.trim()) {
-      setError('Please enter a project name')
-      return
+    if (mode === 'restore') {
+      // Restore mode validation
+      if (!backupFile) {
+        setError('Please select a backup file to restore')
+        return
+      }
+    } else {
+      // Create mode validation
+      if (!projectName.trim()) {
+        setError('Please enter a project name')
+        return
+      }
     }
 
     setIsLoading(true)
     setError(null)
 
     try {
-      const data = {
-        name: projectName.trim(),
-        remote_seed: mode === 'remote' ? selectedRemote : undefined,
+      if (mode === 'restore') {
+        // Restore from backup
+        await api.restoreProject(backupFile!, projectName.trim() || undefined, overwrite)
+      } else {
+        // Create new project (empty or from remote)
+        const data = {
+          name: projectName.trim(),
+          remote_seed: mode === 'remote' ? selectedRemote : undefined,
+        }
+        await api.createProject(data)
       }
-
-      await api.createProject(data)
 
       // Close dialog and notify parent
       onOpenChange(false)
@@ -89,10 +106,12 @@ export function NewProjectDialog({ open, onOpenChange, onProjectCreated }: NewPr
       setProjectName('')
       setMode('empty')
       setSelectedRemote('')
+      setBackupFile(null)
+      setOverwrite(false)
     } catch (err: unknown) {
-      console.error('Failed to create project:', err)
+      console.error('Failed to create/restore project:', err)
       const error = err as { response?: { data?: { detail?: string } }; message?: string }
-      setError(error.response?.data?.detail || error.message || 'Failed to create project')
+      setError(error.response?.data?.detail || error.message || 'Failed to create/restore project')
     } finally {
       setIsLoading(false)
     }
@@ -104,6 +123,8 @@ export function NewProjectDialog({ open, onOpenChange, onProjectCreated }: NewPr
       setProjectName('')
       setMode('empty')
       setSelectedRemote('')
+      setBackupFile(null)
+      setOverwrite(false)
       setError(null)
     }
     onOpenChange(newOpen)
@@ -115,7 +136,7 @@ export function NewProjectDialog({ open, onOpenChange, onProjectCreated }: NewPr
         <DialogHeader>
           <DialogTitle>Create New Project</DialogTitle>
           <DialogDescription>
-            Create a new Brightway project from scratch, install from remote, or upload an existing project.
+            Create a new Brightway project from scratch, install from remote, or restore from a backup.
           </DialogDescription>
         </DialogHeader>
 
@@ -146,29 +167,34 @@ export function NewProjectDialog({ open, onOpenChange, onProjectCreated }: NewPr
               </Button>
               <Button
                 type="button"
-                variant={mode === 'upload' ? 'default' : 'outline'}
+                variant={mode === 'restore' ? 'default' : 'outline'}
                 className="flex flex-col h-auto py-3 gap-1"
-                onClick={() => setMode('upload')}
-                disabled={true}
-                title="Upload functionality coming soon"
+                onClick={() => setMode('restore')}
+                disabled={isLoading}
               >
-                <Upload className="h-5 w-5" />
-                <span className="text-xs">Upload</span>
+                <FileArchive className="h-5 w-5" />
+                <span className="text-xs">Restore</span>
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
               {mode === 'empty' && 'Create an empty project'}
               {mode === 'remote' && 'Install a project with biosphere flows and LCIA methods'}
-              {mode === 'upload' && 'Upload functionality coming soon'}
+              {mode === 'restore' && 'Restore a project from a backup file (.tar.gz)'}
             </p>
           </div>
 
           {/* Project Name */}
           <div className="space-y-2">
-            <Label htmlFor="project-name">Project Name</Label>
+            <Label htmlFor="project-name">
+              Project Name {mode === 'restore' && '(Optional)'}
+            </Label>
             <Input
               id="project-name"
-              placeholder="my-new-project"
+              placeholder={
+                mode === 'restore'
+                  ? 'Leave empty to use original name'
+                  : 'my-new-project'
+              }
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}
               disabled={isLoading}
@@ -179,7 +205,9 @@ export function NewProjectDialog({ open, onOpenChange, onProjectCreated }: NewPr
               }}
             />
             <p className="text-xs text-muted-foreground">
-              Use lowercase letters, numbers, hyphens, and underscores
+              {mode === 'restore'
+                ? 'Optionally provide a new name for the restored project'
+                : 'Use lowercase letters, numbers, hyphens, and underscores'}
             </p>
           </div>
 
@@ -218,16 +246,51 @@ export function NewProjectDialog({ open, onOpenChange, onProjectCreated }: NewPr
             </div>
           )}
 
-          {/* Upload Section (Coming Soon) */}
-          {mode === 'upload' && (
-            <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-6">
-              <div className="text-center">
-                <Upload className="h-8 w-8 mx-auto text-gray-400 mb-2" />
-                <p className="text-sm text-gray-600 mb-1">Upload Functionality</p>
-                <p className="text-xs text-gray-500">
-                  Upload an existing Brightway project archive (.bw2package or .zip)
+          {/* Restore Section */}
+          {mode === 'restore' && (
+            <div className="space-y-4">
+              {/* File Upload */}
+              <div className="space-y-2">
+                <Label htmlFor="backup-file">Backup File</Label>
+                <div className="flex flex-col gap-2">
+                  <Input
+                    id="backup-file"
+                    type="file"
+                    accept=".tar.gz"
+                    disabled={isLoading}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (file) {
+                        setBackupFile(file)
+                        setError(null)
+                      }
+                    }}
+                  />
+                  {backupFile && (
+                    <p className="text-xs text-green-600">
+                      Selected: {backupFile.name} ({(backupFile.size / 1024 / 1024).toFixed(2)} MB)
+                    </p>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Select a .tar.gz backup file created with the backup feature
                 </p>
-                <p className="text-xs text-amber-600 mt-2">Coming soon in a future update</p>
+              </div>
+
+              {/* Overwrite Option */}
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="overwrite"
+                  checked={overwrite}
+                  onCheckedChange={(checked) => setOverwrite(checked === true)}
+                  disabled={isLoading}
+                />
+                <Label
+                  htmlFor="overwrite"
+                  className="text-sm font-normal cursor-pointer"
+                >
+                  Overwrite existing project if name already exists
+                </Label>
               </div>
             </div>
           )}
@@ -252,15 +315,18 @@ export function NewProjectDialog({ open, onOpenChange, onProjectCreated }: NewPr
           <Button
             type="button"
             onClick={handleCreate}
-            disabled={isLoading || !projectName.trim() || mode === 'upload'}
+            disabled={
+              isLoading ||
+              (mode === 'restore' ? !backupFile : !projectName.trim())
+            }
           >
             {isLoading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Creating...
+                {mode === 'restore' ? 'Restoring...' : 'Creating...'}
               </>
             ) : (
-              'Create Project'
+              mode === 'restore' ? 'Restore Project' : 'Create Project'
             )}
           </Button>
         </DialogFooter>

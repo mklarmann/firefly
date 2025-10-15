@@ -15,6 +15,7 @@ import bw2data as bd  # noqa: E402
 import bw2calc  # noqa: E402
 from bw2io.remote import get_projects as get_remote_projects  # noqa: E402
 from bw2io.remote import install_project  # noqa: E402
+from bw2io.backup import backup_project_directory, restore_project_directory  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -839,6 +840,107 @@ class BrightwayService:
             }
         except Exception as e:
             logger.error(f"Failed to calculate LCA for ({database}, {code}): {e}")
+            raise
+
+    def backup_project(self, project_name: str) -> str:
+        """
+        Backup a brightway project to a .tar.gz file.
+
+        Note: bw2io.backup_project_directory creates the file in home directory.
+        We find it, move it to a temp directory, and return the temp path.
+
+        Args:
+            project_name: Name of the project to backup
+
+        Returns:
+            Path to the backup file (in temp directory, should be cleaned up after download)
+        """
+        try:
+            # Check if project exists
+            if project_name not in bd.projects:
+                raise ValueError(f"Project '{project_name}' does not exist")
+
+            logger.info(f"Creating backup for project '{project_name}'...")
+
+            import glob
+            import shutil
+            import tempfile
+            from pathlib import Path
+
+            # Create backup (creates file in home directory)
+            # Returns just the project name, not the path
+            backup_project_directory(project_name)
+
+            # Find the backup file that was just created
+            # Format: brightway2-project-{project}-backup.{timestamp}.tar.gz
+            home_dir = Path.home()
+            pattern = str(home_dir / f"brightway2-project-{project_name}-backup.*.tar.gz")
+
+            # Find the most recently created backup file
+            backup_files = glob.glob(pattern)
+            if not backup_files:
+                raise FileNotFoundError(
+                    f"Backup file not found. Searched pattern: {pattern}"
+                )
+
+            # Get the most recent file (in case multiple exist)
+            backup_file = max(backup_files, key=lambda x: Path(x).stat().st_mtime)
+            backup_file_path = Path(backup_file)
+
+            # Move to temp directory
+            temp_dir = tempfile.mkdtemp(prefix="brightway_backup_")
+            temp_backup_path = Path(temp_dir) / backup_file_path.name
+            shutil.move(str(backup_file_path), str(temp_backup_path))
+
+            backup_path_str = str(temp_backup_path.absolute())
+            logger.info(f"Backup created at: {backup_path_str}")
+
+            return backup_path_str
+        except Exception as e:
+            logger.error(f"Failed to backup project '{project_name}': {e}")
+            raise
+
+    def restore_project(
+        self, backup_file: str, project_name: Optional[str] = None, overwrite: bool = False
+    ) -> Dict:
+        """
+        Restore a brightway project from a .tar.gz backup file.
+
+        Args:
+            backup_file: Path to the backup .tar.gz file
+            project_name: Optional name for the restored project
+                         (if not provided, uses the original project name)
+            overwrite: Whether to overwrite existing project with same name
+
+        Returns:
+            Dictionary with success status and project information
+        """
+        try:
+            logger.info(f"Restoring project from backup: {backup_file}")
+
+            # Restore the project
+            restored_name = restore_project_directory(
+                backup_file, project_name=project_name, overwrite_existing=overwrite
+            )
+
+            # Switch to the restored project to get metadata
+            bd.projects.set_current(restored_name)
+            num_databases = len(bd.databases)
+            databases = list(bd.databases.keys())
+
+            logger.info(
+                f"Restored project '{restored_name}' from backup " f"with {num_databases} databases"
+            )
+
+            return {
+                "success": True,
+                "project": restored_name,
+                "num_databases": num_databases,
+                "databases": databases,
+                "message": f"Project '{restored_name}' restored successfully from backup",
+            }
+        except Exception as e:
+            logger.error(f"Failed to restore project from backup: {e}")
             raise
 
 
