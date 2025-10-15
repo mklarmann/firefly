@@ -19,6 +19,10 @@ import type {
   PermissionGrantRequest,
   PermissionResponse,
   UserSearchResponse,
+  RemoteProject,
+  ProjectCreateRequest,
+  ProjectCreateResponse,
+  ProjectBackupResponse,
 } from '@/types/api'
 
 // Check if running in Tauri
@@ -140,6 +144,53 @@ export const api = {
     const response = await apiClient.post<ProjectSwitchResponse>(
       `/projects/${projectName}/switch`
     )
+    return response.data
+  },
+
+  async getRemoteProjects(): Promise<RemoteProject[]> {
+    const response = await apiClient.get<RemoteProject[]>('/projects/remote')
+    return response.data
+  },
+
+  async createProject(data: ProjectCreateRequest): Promise<ProjectCreateResponse> {
+    const response = await apiClient.post<ProjectCreateResponse>('/projects/', data)
+    return response.data
+  },
+
+  async backupProject(projectName: string): Promise<ProjectBackupResponse> {
+    const response = await apiClient.post<ProjectBackupResponse>(
+      `/projects/${projectName}/backup`
+    )
+    return response.data
+  },
+
+  async downloadBackup(projectName: string): Promise<Blob> {
+    const response = await apiClient.get(`/projects/${projectName}/backup/download`, {
+      responseType: 'blob',
+    })
+    return response.data
+  },
+
+  async restoreProject(
+    file: File,
+    projectName?: string,
+    overwrite?: boolean
+  ): Promise<ProjectCreateResponse> {
+    const formData = new FormData()
+    formData.append('file', file)
+    if (projectName) {
+      formData.append('project_name', projectName)
+    }
+    if (overwrite !== undefined) {
+      formData.append('overwrite', String(overwrite))
+    }
+
+    const response = await apiClient.post<ProjectCreateResponse>('/projects/restore', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+      timeout: 120000, // 2 minutes for large backup files
+    })
     return response.data
   },
 

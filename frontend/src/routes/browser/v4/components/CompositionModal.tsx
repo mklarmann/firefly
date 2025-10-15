@@ -1,25 +1,35 @@
-// @ts-nocheck - Type compatibility issues
 import React, { useState } from 'react'
 import { Layers, ArrowRight, Edit2 } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { Activity } from '@/types/api'
 import type { Edge as ReactFlowEdge, Node as ReactFlowNode } from '@xyflow/react'
 
-interface CompositionModalProps {
-  isOpen: boolean
-  onClose: () => void
-  groupedActivity: Activity
-  groupedNodeId?: string
-  edges?: ReactFlowEdge[]
-  nodes?: ReactFlowNode[]
-  onSaveFlows?: (amounts: Record<string, number>) => void
-}
-
 interface ComponentActivity {
   database: string
   code: string
   name: string
   amount?: number
+}
+
+interface ActivityNodeData {
+  activity: Activity & { _components?: ComponentActivity[] }
+  amount: number
+  label: string
+  [key: string]: unknown
+}
+
+type CustomReactFlowNode = ReactFlowNode & {
+  data: ActivityNodeData
+}
+
+interface CompositionModalProps {
+  isOpen: boolean
+  onClose: () => void
+  groupedActivity: Activity & { _components?: ComponentActivity[] }
+  groupedNodeId?: string
+  edges?: ReactFlowEdge[]
+  nodes?: CustomReactFlowNode[]
+  onSaveFlows?: (amounts: Record<string, number>) => void
 }
 
 export const CompositionModal: React.FC<CompositionModalProps> = ({
@@ -31,7 +41,7 @@ export const CompositionModal: React.FC<CompositionModalProps> = ({
   nodes,
   onSaveFlows,
 }) => {
-  const components = ((groupedActivity as any)._components || []) as ComponentActivity[]
+  const components = (groupedActivity._components || []) as ComponentActivity[]
 
   // Initialize amounts from edges first (current visual state), fallback to component data
   const [amounts, setAmounts] = useState<Record<string, number>>(() => {

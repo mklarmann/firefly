@@ -1,4 +1,3 @@
-// @ts-nocheck - Type compatibility issues
 import {
   CircleCheckIcon,
   InfoIcon,

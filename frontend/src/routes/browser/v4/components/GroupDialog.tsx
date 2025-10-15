@@ -1,4 +1,3 @@
-// @ts-nocheck - Type compatibility issues
 import React, { useState, useEffect } from 'react'
 import { Package, Loader2, Plus } from 'lucide-react'
 import { api } from '@/services/api'
@@ -6,11 +5,18 @@ import { useAppStore } from '@/stores/appStore'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { Activity } from '@/types/api'
 
+interface ComponentActivity {
+  database: string
+  code: string
+  name: string
+  amount: number
+}
+
 interface GroupDialogProps {
   isOpen: boolean
   onClose: () => void
   selectedActivities: Activity[]
-  onGroupCreated: (groupActivity: Activity) => void
+  onGroupCreated: (groupActivity: Activity & { _components?: ComponentActivity[] }) => void
 }
 
 export const GroupDialog: React.FC<GroupDialogProps> = ({
@@ -80,7 +86,8 @@ export const GroupDialog: React.FC<GroupDialogProps> = ({
       console.log('Grouped activity created:', result)
 
       // Create the activity object to return to parent
-      const groupActivity: Activity = {
+      const groupActivity: Activity & { _components: ComponentActivity[] } = {
+        key: [result.database, result.code],
         name: activityName,
         database: result.database,
         code: result.code,
@@ -88,7 +95,7 @@ export const GroupDialog: React.FC<GroupDialogProps> = ({
         unit: unit,
         // Store the component activities in a special field
         _components: components,
-      } as any
+      }
 
       onGroupCreated(groupActivity)
 
