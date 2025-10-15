@@ -108,7 +108,7 @@ function App() {
     } finally {
       setLoadingActivities(false)
     }
-  }, [selectedDatabase, currentProject?.name])
+  }, [selectedDatabase, currentProject])
 
   useEffect(() => {
     if (selectedDatabase) {
