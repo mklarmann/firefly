@@ -31,6 +31,7 @@ import {
 import { cn } from '@/lib/utils'
 import { useAutoCalculateLCA } from '@/hooks/useAutoCalculateLCA'
 import type { Activity } from '@/types/api'
+import { formatImpactValue } from '@/utils/formatNumber'
 
 interface ImpactAssessmentSectionProps {
   activity: Activity
@@ -96,7 +97,7 @@ export function ImpactAssessmentSection({
                 <div className="space-y-2">
                   <div className="flex items-baseline gap-2">
                     <span className="text-4xl font-bold text-primary">
-                      {results.results.total_score.toExponential(3)}
+                      {formatImpactValue(results.results.total_score)}
                     </span>
                     <span className="text-xl text-muted-foreground">
                       {selectedMethod.unit}

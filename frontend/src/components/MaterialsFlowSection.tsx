@@ -19,6 +19,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { ExchangesByType, ExchangeCreate, Activity } from '@/types/api'
 import { api } from '@/services/api'
 import { ExchangesGridExample } from './ExchangesGridExample'
+import { formatExchangeAmount } from '@/utils/formatNumber'
 
 // Extended Exchange type with all fields that may come from backend
 interface ExchangeDisplay {
@@ -239,6 +240,37 @@ export function MaterialsFlowSection({
     await handleDeleteExchange(exchange)
   }
 
+  // Handler for updating exchange from canvas grid
+  const handleUpdateExchangeFromGrid = async (type: 'production' | 'technosphere' | 'biosphere', index: number, field: 'amount' | 'unit', value: string | number) => {
+    if (!onUpdateExchange) return
+
+    const exchangeArray = type === 'production' ? exchanges.production :
+                         type === 'technosphere' ? exchanges.technosphere :
+                         exchanges.biosphere
+
+    const exchange = exchangeArray[index] as ExchangeDisplay
+    const inputDb = exchange.input_database || (exchange.input_key ? exchange.input_key[0] : '')
+    const inputCode = exchange.input_code || (exchange.input_key ? exchange.input_key[1] : '')
+
+    if (!inputDb || !inputCode) {
+      console.error('Cannot update exchange: missing input_key information')
+      return
+    }
+
+    // Currently we only support amount updates through the backend API
+    if (field === 'amount' && typeof value === 'number') {
+      try {
+        await onUpdateExchange(inputDb, inputCode, value)
+      } catch (error) {
+        console.error('Failed to update exchange amount:', error)
+        alert('Failed to update amount. See console for details.')
+      }
+    } else if (field === 'unit') {
+      // Unit updates would need a separate backend endpoint
+      console.warn('Unit updates are not yet supported by the backend API')
+    }
+  }
+
   // Grid view mode
   if (viewMode === 'grid') {
     return (
@@ -263,6 +295,7 @@ export function MaterialsFlowSection({
           <ExchangesGridExample
             exchanges={exchanges}
             onRemoveExchange={isEditable ? handleRemoveExchangeFromGrid : undefined}
+            onUpdateExchange={isEditable ? handleUpdateExchangeFromGrid : undefined}
           />
         </CardContent>
       </Card>
@@ -500,7 +533,7 @@ export function MaterialsFlowSection({
                                 className="w-full h-7 text-right font-mono text-sm"
                               />
                             ) : (
-                              ex.amount.toExponential(2)
+                              formatExchangeAmount(ex.amount)
                             )}
                           </td>
                           <td className="border-r border-dashed border-slate-200 p-2">
@@ -711,7 +744,7 @@ export function MaterialsFlowSection({
                               className="w-full h-7 text-right font-mono text-sm"
                             />
                           ) : (
-                            ex.amount.toExponential(2)
+                            formatExchangeAmount(ex.amount)
                           )}
                         </td>
                         <td className="border-r border-dashed border-slate-200 p-2">
