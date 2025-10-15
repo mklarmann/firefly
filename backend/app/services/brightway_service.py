@@ -173,15 +173,21 @@ class BrightwayService:
                 if exc_type not in exchanges_by_type:
                     exc_type = "technosphere"
 
+                input_name = exc.input.get("name", "") if exc.input else ""
+                input_location = exc.input.get("location", "") if exc.input else ""
+
                 exchange_data = {
                     "amount": float(exc.get("amount", 0)),
                     "unit": exc.get("unit", ""),
                     "input_key": exc.input.key if exc.input else None,
-                    "input_name": exc.input.get("name", "") if exc.input else "",
+                    "input_name": input_name,
+                    "name": input_name,  # Alias for convenience
                     "input_database": exc.input.key[0] if exc.input else "",
-                    "input_location": exc.input.get("location", "") if exc.input else "",
+                    "input_location": input_location,
+                    "location": input_location,  # Alias for convenience
                     "formula": exc.get("formula", ""),
                     "uncertainty_type": exc.get("uncertainty type", 0),
+                    "categories": (exc.input.get("categories", []) if exc.input else []),
                 }
 
                 exchanges_by_type[exc_type].append(exchange_data)

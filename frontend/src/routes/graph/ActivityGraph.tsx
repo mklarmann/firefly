@@ -1013,18 +1013,26 @@ function ActivityGraphInner() {
           const nodeDepthLimit = getNodeDepthLimit(nodeId)
           const isAtDepthLimit = currentDepth >= nodeDepthLimit
 
+          // Check if node has any inputs (technosphere or biosphere)
+          const hasTechnosphereInputs = detail.exchanges.technosphere && detail.exchanges.technosphere.length > 0
+          const hasBiosphereInputs = detail.exchanges.biosphere && detail.exchanges.biosphere.length > 0
+          const hasAnyInputs = hasTechnosphereInputs || hasBiosphereInputs
+
+          // If at depth limit and has any inputs, mark as having hidden inputs
+          if (isAtDepthLimit && hasAnyInputs) {
+            nodesWithHiddenInputs.set(nodeId, true)
+            console.log(`Node ${nodeId} at depth limit with hidden inputs`)
+          }
+
           // Process technosphere inputs (these are the upstream dependencies)
-          if (detail.exchanges.technosphere && detail.exchanges.technosphere.length > 0) {
+          if (hasTechnosphereInputs) {
             console.log(
               `Found ${detail.exchanges.technosphere.length} technosphere exchanges ` +
               `for ${activity.database}::${activity.code}`
             )
 
-            // If we're at the depth limit and there are inputs, mark node as having hidden inputs
-            if (isAtDepthLimit) {
-              nodesWithHiddenInputs.set(nodeId, true)
-              console.log(`Node ${nodeId} at depth limit with hidden inputs`)
-            } else {
+            // Only process if not at depth limit
+            if (!isAtDepthLimit) {
               // Process inputs normally
               for (const exchange of detail.exchanges.technosphere) {
                 if (exchange.input_key) {
@@ -1070,6 +1078,83 @@ function ActivityGraphInner() {
                   activityInfoMap.set(inputNodeId, inputActivity)
 
                   await traverseInputs(inputActivity, currentDepth + 1, nodeId)
+                }
+              }
+            }
+          }
+
+          // Process biosphere flows (elementary flows - emissions, resource extractions)
+          // Only show biosphere flows if we're NOT at the depth limit
+          if (
+            !isAtDepthLimit &&
+            detail.exchanges.biosphere &&
+            detail.exchanges.biosphere.length > 0
+          ) {
+            console.log(
+              `Found ${detail.exchanges.biosphere.length} biosphere exchanges ` +
+              `for ${activity.database}::${activity.code}`
+            )
+
+            for (const exchange of detail.exchanges.biosphere) {
+              // Biosphere flows are leaf nodes (no upstream)
+              // Create a unique ID for each biosphere flow
+              const biosphereId = exchange.input_key
+                ? createNodeId(exchange.input_key[0], exchange.input_key[1])
+                : `biosphere::${nodeId}::${exchange.input_name.replace(/[^a-zA-Z0-9]/g, '_')}`
+
+              const edgeId = `${biosphereId}->${nodeId}`
+
+              // Only add if not already added
+              if (!visitedEdges.has(edgeId)) {
+                visitedEdges.add(edgeId)
+
+                // Add edge from biosphere flow to current activity
+                newEdges.push({
+                  id: edgeId,
+                  source: biosphereId,
+                  target: nodeId,
+                  type: 'editable',
+                  animated: false,
+                  style: {
+                    stroke: '#10b981', // Green for biosphere
+                    strokeWidth: 2,
+                    strokeDasharray: '5,5', // Dashed line
+                  },
+                  data: {
+                    amount: exchange.amount,
+                    unit: exchange.unit,
+                    onAmountChange: handleAmountChange,
+                    onDelete: handleEdgeDelete,
+                  },
+                })
+
+                // Add biosphere node if not already added
+                if (!visitedNodes.has(biosphereId)) {
+                  visitedNodes.add(biosphereId)
+
+                  // Store biosphere info - use input_name for human-readable name
+                  const biosphereActivity: Activity = {
+                    key: exchange.input_key || ['biosphere', exchange.input_name],
+                    name: exchange.input_name, // Human-readable name
+                    code: exchange.input_key?.[1] || exchange.input_name,
+                    unit: exchange.unit,
+                    location: exchange.categories?.join(' / ') || 'Biosphere',
+                    database: exchange.input_key?.[0] || 'biosphere',
+                  }
+                  activityInfoMap.set(biosphereId, biosphereActivity)
+
+                  // Add to layer tracking (biosphere at depth + 1)
+                  const biosphereDepth = currentDepth + 1
+                  if (!inputLayers[biosphereDepth]) {
+                    inputLayers[biosphereDepth] = []
+                  }
+                  inputLayers[biosphereDepth].push(biosphereId)
+
+                  nodePositions.set(biosphereId, {
+                    depth: biosphereDepth,
+                    index: inputLayers[biosphereDepth].length - 1,
+                    direction: 'input',
+                  })
                 }
               }
             }
@@ -1136,6 +1221,9 @@ function ActivityGraphInner() {
           y = verticalOffset
         }
 
+        // Check if this is a biosphere node
+        const isBiosphere = nodeId.startsWith('biosphere::')
+
         newNodes.push({
           id: nodeId,
           type: 'activity', // Use custom activity node
@@ -1152,6 +1240,7 @@ function ActivityGraphInner() {
             direction: position.direction,
             productionAmount: productionAmounts.get(nodeId),
             hasHiddenInputs: nodesWithHiddenInputs.get(nodeId) || false,
+            isBiosphere: isBiosphere,
           },
         })
       }
@@ -1468,6 +1557,16 @@ function ActivityGraphInner() {
                 <div><strong>Nodes:</strong> {nodes.length}</div>
                 <div><strong>Edges:</strong> {edges.length}</div>
                 <div><strong>Input Depth:</strong> {inputDepth}</div>
+              </div>
+              <div className="pt-2 border-t text-xs space-y-1">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-0.5 bg-slate-400"></div>
+                  <span>Technosphere</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-0.5 bg-green-500" style={{ borderTop: '2px dashed' }}></div>
+                  <span className="text-green-700">Biosphere</span>
+                </div>
               </div>
               <div className="pt-2 border-t text-xs text-muted-foreground">
                 <div>Inputs (Upstream) →</div>

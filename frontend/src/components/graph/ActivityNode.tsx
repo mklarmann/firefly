@@ -19,6 +19,7 @@ export interface ActivityNodeData extends Record<string, unknown> {
   direction: 'input' | 'output' | 'center'
   productionAmount?: number
   hasHiddenInputs?: boolean
+  isBiosphere?: boolean
   onToggleCollapse?: (nodeId: string) => void
   onNodeClick?: (nodeId: string) => void
   onExpand?: (nodeId: string) => void
@@ -32,10 +33,11 @@ interface ActivityNodeProps extends NodeProps {
 }
 
 const ActivityNode = memo(({ data, id }: ActivityNodeProps) => {
-  const { name, isCenter, productionAmount, unit, hasHiddenInputs, onNodeClick, onExpand } = data
+  const { name, location, isCenter, productionAmount, unit, hasHiddenInputs, isBiosphere, onNodeClick, onExpand } = data
 
   const handleClick = () => {
-    if (onNodeClick) {
+    // Only allow clicking non-biosphere nodes for details
+    if (onNodeClick && !isBiosphere) {
       onNodeClick(id)
     }
   }
@@ -47,10 +49,17 @@ const ActivityNode = memo(({ data, id }: ActivityNodeProps) => {
     }
   }
 
-  const style = {
+  // Different color schemes for biosphere vs technosphere nodes
+  const style = isBiosphere ? {
+    borderColor: '#10b981',  // Green for biosphere
+    backgroundColor: '#ecfdf5',  // Light green background
+    shadowColor: 'rgba(16, 185, 129, 0.2)',
+    textColor: '#047857',  // Dark green text
+  } : {
     borderColor: isCenter ? '#3b82f6' : '#8b5cf6',
     backgroundColor: isCenter ? '#eff6ff' : '#ffffff',
     shadowColor: isCenter ? 'rgba(59, 130, 246, 0.3)' : 'rgba(139, 92, 246, 0.15)',
+    textColor: isCenter ? '#1e40af' : '#374151',
   }
 
   return (
@@ -104,17 +113,44 @@ const ActivityNode = memo(({ data, id }: ActivityNodeProps) => {
           </div>
         )}
 
+        {/* Biosphere Badge */}
+        {isBiosphere && (
+          <div className="flex items-center justify-center mb-1">
+            <Badge
+              variant="default"
+              className="text-xs font-semibold py-0 px-2"
+              style={{ backgroundColor: style.borderColor, color: 'white' }}
+            >
+              Biosphere
+            </Badge>
+          </div>
+        )}
+
         {/* Activity Name */}
         <div
           className="font-medium leading-snug text-center"
           style={{
-            color: isCenter ? '#1e40af' : '#374151',
+            color: style.textColor,
             fontSize: '11px',
           }}
           title={name}
         >
           {name.length > 50 ? `${name.substring(0, 50)}...` : name}
         </div>
+
+        {/* Location/Categories for biosphere */}
+        {isBiosphere && location && location !== 'Biosphere' && (
+          <div
+            className="text-center mt-1 text-xs italic"
+            style={{
+              fontSize: '9px',
+              color: style.textColor,
+              opacity: 0.8,
+            }}
+          >
+            {location.length > 40 ? `${location.substring(0, 40)}...` : location}
+          </div>
+        )}
 
         {/* Production Amount */}
         {productionAmount !== undefined && (
@@ -149,8 +185,8 @@ const ActivityNode = memo(({ data, id }: ActivityNodeProps) => {
         onClick={(e) => e.stopPropagation()}
       />
 
-      {/* Expand Button - Shows when there are hidden inputs */}
-      {hasHiddenInputs && (
+      {/* Expand Button - Shows when there are hidden inputs (not for biosphere nodes) */}
+      {hasHiddenInputs && !isBiosphere && (
         <button
           onClick={handleExpandClick}
           className="expand-button"
