@@ -12,8 +12,8 @@ from tests.fixtures.create_simple_lca_project import (
 @pytest.fixture(scope="module")
 def lca_test_project():
     """Set up simple LCA test project with biosphere and LCIA methods."""
-    # Create simple LCA test project if it doesn't exist
-    create_simple_lca_project(force_recreate=False)
+    # Always recreate to ensure clean state (important for CI)
+    create_simple_lca_project(force_recreate=True)
 
     # Switch to LCA test project
     bd.projects.set_current(SIMPLE_LCA_PROJECT_NAME)
