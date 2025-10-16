@@ -45,13 +45,12 @@ export function ActivityDetailSheet({
   const [impactCollapsed, setImpactCollapsed] = useState(false)
   const [metadataCollapsed, setMetadataCollapsed] = useState(true)
 
-  // Resize state - default to 2/3 of window width
+  // Resize state - default to 800px
   const [width, setWidth] = useState(() => {
-    // Calculate 2/3 of window width, with min 600px and max 90% of window
-    const twoThirdsWidth = Math.floor(window.innerWidth * (2 / 3))
-    const minWidth = 600
+    // Default to 800px, with max 90% of window
+    const defaultWidth = 800
     const maxWidth = window.innerWidth * 0.9
-    return Math.max(minWidth, Math.min(twoThirdsWidth, maxWidth))
+    return Math.min(defaultWidth, maxWidth)
   })
   const [isResizing, setIsResizing] = useState(false)
   const resizeRef = useRef<HTMLDivElement>(null)
