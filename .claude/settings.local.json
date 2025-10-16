@@ -89,7 +89,9 @@
       "Bash(timeout 30 uv run pytest:*)",
       "Bash(git checkout:*)",
       "Bash(git commit:*)",
-      "Read(//Users/mklarmann/workspace/activity-browser/**)"
+      "Read(//Users/mklarmann/workspace/activity-browser/**)",
+      "Bash(git log:*)",
+      "Bash(git branch:*)"
     ],
     "deny": [],
     "ask": []
