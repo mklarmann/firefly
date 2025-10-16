@@ -53,11 +53,9 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import { SearchForm } from '@/components/SearchForm'
 import { useAppStore } from '@/stores/appStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useUI } from '@/contexts/UIContext'
-import { SearchProvider, useSearch } from '@/contexts/SearchContext'
 import type { Project } from '@/types/api'
 import { api } from '@/services/api'
 
@@ -74,13 +72,11 @@ export function MainLayout() {
   }
 
   return (
-    <SearchProvider>
-      <MainLayoutContent
-        projects={projects}
-        currentProject={currentProject}
-        handleProjectSwitch={handleProjectSwitch}
-      />
-    </SearchProvider>
+    <MainLayoutContent
+      projects={projects}
+      currentProject={currentProject}
+      handleProjectSwitch={handleProjectSwitch}
+    />
   )
 }
 
@@ -92,7 +88,6 @@ interface MainLayoutContentProps {
 
 function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: MainLayoutContentProps) {
   const location = useLocation()
-  const { searchQuery, setSearchQuery } = useSearch()
   const { user, logout } = useAuthStore()
   const { toggleUI } = useUI()
   const { fetchProjects } = useAppStore()
@@ -409,10 +404,11 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
             </Breadcrumb>
           </div>
           <div className="flex items-center gap-2">
-                <SearchForm
+                {/* Search is now local to BrowserV1 page, not in top bar */}
+                {/* <SearchForm
                   value={searchQuery}
                   onValueChange={setSearchQuery}
-                />
+                /> */}
 
                 {/* UI Switcher Button */}
                 <Button
