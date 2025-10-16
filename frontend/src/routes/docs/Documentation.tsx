@@ -1,12 +1,15 @@
 /**
- * Documentation Page
+ * Documentation Page - Enhanced Version
  *
- * Displays comprehensive project documentation
+ * Comprehensive project documentation with beautiful UI
  */
 
 import { useState } from 'react'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   Book,
   Search,
@@ -16,7 +19,28 @@ import {
   Code,
   FileText,
   HelpCircle,
-  Wrench
+  Wrench,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  Zap,
+  Shield,
+  Users,
+  Database,
+  Terminal,
+  Globe,
+  GitBranch,
+  Package,
+  PlayCircle,
+  Settings,
+  Download,
+  ExternalLink,
+  Star,
+  TrendingUp,
+  Target,
+  Layers,
+  Box,
+  Sparkles
 } from 'lucide-react'
 
 export function Documentation() {
@@ -24,76 +48,118 @@ export function Documentation() {
   const [searchQuery, setSearchQuery] = useState('')
 
   const sections = [
-    { id: 'introduction', title: 'Introduction', icon: Home },
-    { id: 'motivation', title: 'Project Motivation', icon: Rocket },
-    { id: 'history', title: 'Project History', icon: FileText },
-    { id: 'architecture', title: 'Architecture Overview', icon: Code },
-    { id: 'features', title: 'Feature Set', icon: Book },
-    { id: 'getting-started', title: 'Getting Started', icon: Rocket },
-    { id: 'tutorials', title: 'Usage Tutorials', icon: Book },
-    { id: 'api', title: 'API Reference', icon: Code },
-    { id: 'development', title: 'Development Guide', icon: Wrench },
-    { id: 'deployment', title: 'Deployment', icon: Rocket },
-    { id: 'troubleshooting', title: 'Troubleshooting', icon: HelpCircle },
+    { id: 'introduction', title: 'Introduction', icon: Home, category: 'Getting Started' },
+    { id: 'motivation', title: 'Project Motivation', icon: Target, category: 'Getting Started' },
+    { id: 'history', title: 'Project History', icon: FileText, category: 'Getting Started' },
+    { id: 'architecture', title: 'Architecture', icon: Layers, category: 'Technical' },
+    { id: 'features', title: 'Feature Set', icon: Sparkles, category: 'Technical' },
+    { id: 'getting-started', title: 'Getting Started', icon: Rocket, category: 'Guides' },
+    { id: 'tutorials', title: 'Usage Tutorials', icon: Book, category: 'Guides' },
+    { id: 'api', title: 'API Reference', icon: Code, category: 'Reference' },
+    { id: 'development', title: 'Development Guide', icon: Wrench, category: 'Reference' },
+    { id: 'deployment', title: 'Deployment', icon: Globe, category: 'Reference' },
+    { id: 'troubleshooting', title: 'Troubleshooting', icon: HelpCircle, category: 'Reference' },
   ]
 
   const filteredSections = sections.filter(section =>
     section.title.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
+  const categories = Array.from(new Set(sections.map(s => s.category)))
+
   return (
     <div className="h-full flex gap-6">
       {/* Sidebar Navigation */}
-      <div className="w-64 bg-card border rounded-lg p-4 space-y-4">
-        <div className="flex items-center gap-2 mb-4">
-          <Book className="h-5 w-5 text-primary" />
-          <h2 className="font-semibold text-lg">Documentation</h2>
+      <div className="w-72 bg-card border rounded-lg p-6 space-y-6 shadow-sm">
+        <div className="space-y-2">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-primary/10 rounded-lg">
+              <Book className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h2 className="font-bold text-lg">Documentation</h2>
+              <p className="text-xs text-muted-foreground">Brightway Firefly</p>
+            </div>
+          </div>
         </div>
 
         {/* Search */}
         <div className="relative">
-          <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search topics..."
+            placeholder="Search documentation..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-8"
+            className="pl-9"
           />
         </div>
 
-        {/* Navigation */}
-        <ScrollArea className="h-[calc(100vh-16rem)]">
-          <nav className="space-y-1">
-            {filteredSections.map((section) => {
-              const Icon = section.icon
-              return (
-                <button
-                  key={section.id}
-                  onClick={() => setActiveSection(section.id)}
-                  className={`
-                    w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm
-                    transition-colors
-                    ${
-                      activeSection === section.id
-                        ? 'bg-primary text-primary-foreground'
-                        : 'hover:bg-muted'
-                    }
-                  `}
-                >
-                  <Icon className="h-4 w-4" />
-                  <span className="flex-1 text-left">{section.title}</span>
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              )
-            })}
+        {/* Navigation by Category */}
+        <ScrollArea className="h-[calc(100vh-18rem)]">
+          <nav className="space-y-6">
+            {categories.map((category) => (
+              <div key={category} className="space-y-1">
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-3 mb-2">
+                  {category}
+                </h3>
+                {filteredSections
+                  .filter(s => s.category === category)
+                  .map((section) => {
+                    const Icon = section.icon
+                    return (
+                      <button
+                        key={section.id}
+                        onClick={() => setActiveSection(section.id)}
+                        className={`
+                          w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm
+                          transition-all duration-200
+                          ${
+                            activeSection === section.id
+                              ? 'bg-primary text-primary-foreground shadow-sm'
+                              : 'hover:bg-muted/50'
+                          }
+                        `}
+                      >
+                        <Icon className="h-4 w-4 flex-shrink-0" />
+                        <span className="flex-1 text-left font-medium">{section.title}</span>
+                        {activeSection === section.id && (
+                          <ChevronRight className="h-4 w-4 flex-shrink-0" />
+                        )}
+                      </button>
+                    )
+                  })}
+              </div>
+            ))}
           </nav>
         </ScrollArea>
+
+        {/* Quick Links */}
+        <div className="border-t pt-4 space-y-2">
+          <a
+            href="http://localhost:8000/docs"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 text-xs text-muted-foreground hover:text-primary transition-colors"
+          >
+            <ExternalLink className="h-3 w-3" />
+            API Docs (Swagger)
+          </a>
+          <a
+            href="https://docs.brightway.dev"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 text-xs text-muted-foreground hover:text-primary transition-colors"
+          >
+            <ExternalLink className="h-3 w-3" />
+            Brightway Documentation
+          </a>
+        </div>
       </div>
 
       {/* Content Area */}
-      <div className="flex-1 bg-card border rounded-lg">
-        <ScrollArea className="h-[calc(100vh-8rem)] p-8">
-          <div className="max-w-4xl mx-auto prose prose-slate dark:prose-invert">
+      <div className="flex-1 bg-card border rounded-lg shadow-sm">
+        <ScrollArea className="h-[calc(100vh-8rem)]">
+          <div className="p-8 max-w-5xl">
             {activeSection === 'introduction' && <IntroductionSection />}
             {activeSection === 'motivation' && <MotivationSection />}
             {activeSection === 'history' && <HistorySection />}
@@ -116,34 +182,144 @@ export function Documentation() {
 
 function IntroductionSection() {
   return (
-    <div>
-      <h1>Introduction</h1>
-      <p className="lead">
-        The <strong>Web Activity Browser</strong> is a modern, web-based interface for exploring
-        and managing Life Cycle Assessment (LCA) data using the Brightway2 framework.
-      </p>
+    <div className="space-y-6">
+      <div>
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-3 bg-primary/10 rounded-xl">
+            <Home className="h-7 w-7 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold mb-1">Introduction</h1>
+            <p className="text-muted-foreground">Welcome to Brightway Firefly</p>
+          </div>
+        </div>
+      </div>
 
-      <h2>What is Brightway?</h2>
-      <p>
-        Brightway is a Python framework for Life Cycle Assessment calculations. It provides a
-        powerful command-line interface for managing LCA projects, databases, and activities.
-      </p>
+      <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-transparent">
+        <CardHeader>
+          <CardTitle className="text-2xl">What is Brightway Firefly?</CardTitle>
+          <CardDescription className="text-base">
+            A modern, web-based interface for Life Cycle Assessment
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-lg leading-relaxed">
+            <strong>Brightway Firefly</strong> (formerly Web Activity Browser) is a powerful web application
+            that brings the capabilities of the Brightway2 LCA framework to your browser. Browse activities,
+            perform calculations, and manage your LCA data with a beautiful, modern interface.
+          </p>
+        </CardContent>
+      </Card>
 
-      <h2>Why Web Activity Browser?</h2>
-      <ul>
-        <li><strong>Accessibility</strong>: Access your LCA data from any device with a web browser</li>
-        <li><strong>Modern UI</strong>: Clean, responsive interface built with React and Tailwind CSS</li>
-        <li><strong>Fast</strong>: Client-side pagination and fuzzy search for instant results</li>
-        <li><strong>Multi-User Ready</strong>: Architecture designed to support multiple concurrent users</li>
-        <li><strong>Open Source</strong>: MIT licensed, free to use and modify</li>
-      </ul>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Zap className="h-5 w-5 text-yellow-500" />
+              Fast & Responsive
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground">
+              Client-side pagination and fuzzy search provide instant results.
+              Response times under 100ms for most operations.
+            </p>
+          </CardContent>
+        </Card>
 
-      <div className="bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-lg p-4 my-4">
-        <h3 className="text-blue-900 dark:text-blue-100 mt-0">Current Status</h3>
-        <p className="mb-0">
-          <strong>Phase 3.3 Complete</strong> - Production-ready single-user application with 29
-          automated tests, full activity browsing, LCA calculations, and exchange management.
-        </p>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Globe className="h-5 w-5 text-blue-500" />
+              Web-Based
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground">
+              Access your LCA data from anywhere with a web browser.
+              No installation required - just open and start working.
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Shield className="h-5 w-5 text-green-500" />
+              Type-Safe
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground">
+              Built with TypeScript and Pydantic for maximum reliability.
+              Catch errors at compile-time, not runtime.
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-purple-500" />
+              Multi-User Ready
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground">
+              Architecture designed from the ground up to support
+              multiple concurrent users (Phase 2).
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="border-blue-500/50 bg-blue-500/5">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Star className="h-5 w-5 text-blue-500" />
+            Current Status: Phase 3.3 Complete
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            <p className="text-sm">
+              Production-ready single-user application with comprehensive feature set:
+            </p>
+            <div className="grid grid-cols-2 gap-2 text-sm">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-green-500" />
+                <span>29 automated tests</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-green-500" />
+                <span>Full activity browsing</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-green-500" />
+                <span>LCA calculations</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-green-500" />
+                <span>Exchange management</span>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-3 gap-4 text-center">
+        <div className="p-4 bg-muted/30 rounded-lg">
+          <div className="text-3xl font-bold text-primary mb-1">29</div>
+          <div className="text-sm text-muted-foreground">Automated Tests</div>
+        </div>
+        <div className="p-4 bg-muted/30 rounded-lg">
+          <div className="text-3xl font-bold text-primary mb-1">&lt;100ms</div>
+          <div className="text-sm text-muted-foreground">Response Time</div>
+        </div>
+        <div className="p-4 bg-muted/30 rounded-lg">
+          <div className="text-3xl font-bold text-primary mb-1">100%</div>
+          <div className="text-sm text-muted-foreground">Type Safe</div>
+        </div>
       </div>
     </div>
   )
@@ -151,82 +327,238 @@ function IntroductionSection() {
 
 function MotivationSection() {
   return (
-    <div>
-      <h1>Project Motivation</h1>
+    <div className="space-y-6">
+      <div>
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-3 bg-primary/10 rounded-xl">
+            <Target className="h-7 w-7 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold mb-1">Project Motivation</h1>
+            <p className="text-muted-foreground">Why we built Brightway Firefly</p>
+          </div>
+        </div>
+      </div>
 
-      <h2>The Problem</h2>
-      <p>
-        The original Activity Browser is a powerful desktop application, but it has limitations:
-      </p>
-      <ul>
-        <li><strong>Desktop-Only</strong>: Requires installation on each user's machine</li>
-        <li><strong>Single-User</strong>: No support for collaborative work</li>
-        <li><strong>PyQt Dependency</strong>: Complex GUI framework with steep learning curve</li>
-        <li><strong>Limited Web Access</strong>: No remote access capability</li>
-      </ul>
+      <div className="grid md:grid-cols-2 gap-6">
+        <Card className="border-red-500/30">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-red-600 dark:text-red-400">
+              <AlertCircle className="h-5 w-5" />
+              The Problem
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="font-medium">The original Activity Browser has limitations:</p>
+            <div className="space-y-2">
+              {[
+                { icon: Box, text: 'Desktop-Only', desc: 'Requires installation on each machine' },
+                { icon: Users, text: 'Single-User', desc: 'No collaborative work support' },
+                { icon: Package, text: 'PyQt Dependency', desc: 'Complex GUI framework' },
+                { icon: Globe, text: 'No Web Access', desc: 'Cannot access remotely' },
+              ].map((item, i) => (
+                <div key={i} className="flex gap-3 items-start p-3 bg-muted/30 rounded-lg">
+                  <item.icon className="h-5 w-5 text-red-500 mt-0.5" />
+                  <div>
+                    <div className="font-medium text-sm">{item.text}</div>
+                    <div className="text-xs text-muted-foreground">{item.desc}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
 
-      <h2>The Solution</h2>
-      <p>The Web Activity Browser addresses these limitations by providing:</p>
-      <ul>
-        <li><strong>Web-Based</strong>: Access from anywhere via browser - no installation required</li>
-        <li><strong>Modern Stack</strong>: React + FastAPI = fast, maintainable, and developer-friendly</li>
-        <li><strong>Multi-User Architecture</strong>: Designed from the ground up to support concurrent users</li>
-        <li><strong>RESTful API</strong>: Enables integration with other tools and custom workflows</li>
-        <li><strong>Progressive Enhancement</strong>: Start simple, add features incrementally</li>
-      </ul>
+        <Card className="border-green-500/30">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-green-600 dark:text-green-400">
+              <CheckCircle2 className="h-5 w-5" />
+              The Solution
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="font-medium">Brightway Firefly addresses these issues:</p>
+            <div className="space-y-2">
+              {[
+                { icon: Globe, text: 'Web-Based', desc: 'Access from anywhere, no install' },
+                { icon: Zap, text: 'Modern Stack', desc: 'React + FastAPI = fast & maintainable' },
+                { icon: Users, text: 'Multi-User', desc: 'Built for concurrent access' },
+                { icon: Code, text: 'RESTful API', desc: 'Easy integration with other tools' },
+              ].map((item, i) => (
+                <div key={i} className="flex gap-3 items-start p-3 bg-muted/30 rounded-lg">
+                  <item.icon className="h-5 w-5 text-green-500 mt-0.5" />
+                  <div>
+                    <div className="font-medium text-sm">{item.text}</div>
+                    <div className="text-xs text-muted-foreground">{item.desc}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
-      <h2>Design Philosophy</h2>
-      <ol>
-        <li><strong>Start with MVP</strong>: Build a working single-user version first</li>
-        <li><strong>Iterate Based on Feedback</strong>: Add features users actually need</li>
-        <li><strong>Performance Matters</strong>: Sub-second response times for common operations</li>
-        <li><strong>Type Safety</strong>: TypeScript + Pydantic = fewer runtime errors</li>
-        <li><strong>Test Everything</strong>: 29 automated tests ensure reliability</li>
-      </ol>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <TrendingUp className="h-5 w-5 text-primary" />
+            Design Philosophy
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ol className="space-y-3">
+            {[
+              { title: 'Start with MVP', desc: 'Build a working single-user version first' },
+              { title: 'Iterate Based on Feedback', desc: 'Add features users actually need' },
+              { title: 'Performance Matters', desc: 'Sub-second response times for common operations' },
+              { title: 'Type Safety', desc: 'TypeScript + Pydantic = fewer runtime errors' },
+              { title: 'Test Everything', desc: '29 automated tests ensure reliability' },
+            ].map((item, i) => (
+              <li key={i} className="flex gap-3 items-start">
+                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
+                  {i + 1}
+                </div>
+                <div>
+                  <div className="font-medium">{item.title}</div>
+                  <div className="text-sm text-muted-foreground">{item.desc}</div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </CardContent>
+      </Card>
     </div>
   )
 }
 
 function HistorySection() {
   return (
-    <div>
-      <h1>Project History</h1>
-
-      <div className="space-y-6">
-        <div className="border-l-4 border-green-500 pl-4">
-          <h2 className="text-green-700 dark:text-green-400">✅ Phase 0: Foundation (Week 1)</h2>
-          <p>Project structure, Docker, FastAPI + React skeleton</p>
+    <div className="space-y-6">
+      <div>
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-3 bg-primary/10 rounded-xl">
+            <FileText className="h-7 w-7 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold mb-1">Project History</h1>
+            <p className="text-muted-foreground">Development timeline and milestones</p>
+          </div>
         </div>
+      </div>
 
-        <div className="border-l-4 border-green-500 pl-4">
-          <h2 className="text-green-700 dark:text-green-400">✅ Phase 1: Single-User MVP (Weeks 2-4)</h2>
-          <p>Brightway integration, RESTful API, pagination, search, 11 backend tests</p>
-        </div>
+      <div className="space-y-4">
+        {[
+          {
+            phase: 'Phase 0',
+            title: 'Foundation',
+            period: 'Week 1',
+            status: 'complete',
+            description: 'Project structure, Docker, FastAPI + React skeleton',
+            achievements: ['Repository setup', 'CI/CD pipeline', 'Development environment'],
+          },
+          {
+            phase: 'Phase 1',
+            title: 'Single-User MVP',
+            period: 'Weeks 2-4',
+            status: 'complete',
+            description: 'Core Brightway integration and basic UI',
+            achievements: ['RESTful API (5 endpoints)', 'Pagination & search', '11 backend tests'],
+          },
+          {
+            phase: 'Phase 1.5',
+            title: 'Enhanced UX',
+            period: 'Weeks 5-6',
+            status: 'complete',
+            description: 'Improved user experience and testing',
+            achievements: ['Project switching', 'Fuzzy search (Fuse.js)', '18 E2E tests', 'shadcn/ui integration'],
+          },
+          {
+            phase: 'Phase 3.1',
+            title: 'LCA Calculations',
+            period: 'Week 7',
+            status: 'complete',
+            description: 'Full LCA calculation capabilities',
+            achievements: ['LCIA methods', 'bw2calc integration', 'Contribution analysis', 'Results display'],
+          },
+          {
+            phase: 'Phase 3.3',
+            title: 'Exchange Management',
+            period: 'Week 8',
+            status: 'complete',
+            description: 'Activity editing capabilities',
+            achievements: ['Add/delete exchanges', 'Cross-database search', 'Real-time search', 'Edit mode'],
+          },
+          {
+            phase: 'Phase 3.2',
+            title: 'Results Visualization',
+            period: 'Next',
+            status: 'next',
+            description: 'Advanced results visualization and export',
+            achievements: ['Charts & graphs', 'CSV/Excel export', 'Comparison views', 'Saved configurations'],
+          },
+          {
+            phase: 'Phase 2',
+            title: 'Multi-User Support',
+            period: 'Future',
+            status: 'planned',
+            description: 'True multi-user architecture',
+            achievements: ['Process Manager', 'JWT authentication', 'Worker processes', 'Redis sessions'],
+          },
+        ].map((item, i) => {
+          const Icon =
+            item.status === 'complete' ? CheckCircle2 :
+            item.status === 'next' ? PlayCircle :
+            Clock
 
-        <div className="border-l-4 border-green-500 pl-4">
-          <h2 className="text-green-700 dark:text-green-400">✅ Phase 1.5: Enhanced UX (Weeks 5-6)</h2>
-          <p>Project switching, fuzzy search, activity modal, 18 E2E tests, shadcn/ui</p>
-        </div>
+          const borderColor =
+            item.status === 'complete' ? 'border-green-500' :
+            item.status === 'next' ? 'border-blue-500' :
+            'border-gray-400'
 
-        <div className="border-l-4 border-green-500 pl-4">
-          <h2 className="text-green-700 dark:text-green-400">✅ Phase 3.1: LCA Calculations (Week 7)</h2>
-          <p>LCIA methods, bw2calc integration, contribution analysis, results visualization</p>
-        </div>
+          const bgColor =
+            item.status === 'complete' ? 'bg-green-500/10' :
+            item.status === 'next' ? 'bg-blue-500/10' :
+            'bg-gray-500/10'
 
-        <div className="border-l-4 border-green-500 pl-4">
-          <h2 className="text-green-700 dark:text-green-400">✅ Phase 3.3: Exchange Management (Week 8)</h2>
-          <p>Add/delete exchanges, cross-database search, real-time search, edit mode</p>
-        </div>
+          const textColor =
+            item.status === 'complete' ? 'text-green-700 dark:text-green-400' :
+            item.status === 'next' ? 'text-blue-700 dark:text-blue-400' :
+            'text-gray-700 dark:text-gray-400'
 
-        <div className="border-l-4 border-blue-500 pl-4">
-          <h2 className="text-blue-700 dark:text-blue-400">📋 Phase 3.2: Results Visualization (Next)</h2>
-          <p>Charts, export to CSV/Excel, comparison views, saved configurations</p>
-        </div>
-
-        <div className="border-l-4 border-gray-400 pl-4">
-          <h2 className="text-gray-700 dark:text-gray-400">⏳ Phase 2: Multi-User (Future)</h2>
-          <p>Process Manager, JWT auth, worker processes, Redis sessions</p>
-        </div>
+          return (
+            <Card key={i} className={`border-l-4 ${borderColor} ${bgColor}`}>
+              <CardHeader>
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-3">
+                    <Icon className={`h-6 w-6 ${textColor}`} />
+                    <div>
+                      <CardTitle className={textColor}>
+                        {item.phase}: {item.title}
+                      </CardTitle>
+                      <CardDescription className="mt-1">
+                        {item.period} • {item.description}
+                      </CardDescription>
+                    </div>
+                  </div>
+                  <Badge variant={item.status === 'complete' ? 'default' : 'secondary'}>
+                    {item.status === 'complete' ? 'Complete' :
+                     item.status === 'next' ? 'In Progress' :
+                     'Planned'}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-wrap gap-2">
+                  {item.achievements.map((achievement, j) => (
+                    <Badge key={j} variant="outline" className="text-xs">
+                      {achievement}
+                    </Badge>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )
+        })}
       </div>
     </div>
   )
@@ -234,412 +566,1134 @@ function HistorySection() {
 
 function ArchitectureSection() {
   return (
-    <div>
-      <h1>Architecture Overview</h1>
-
-      <h2>Technology Stack</h2>
-
-      <h3>Backend</h3>
-      <ul>
-        <li><strong>FastAPI 0.109.0</strong> - Modern async web framework</li>
-        <li><strong>Brightway2 2.4.7</strong> - LCA framework (stable, production-ready)</li>
-        <li><strong>Pydantic 2.10+</strong> - Data validation and serialization</li>
-        <li><strong>Python 3.10+</strong> - Programming language (3.13 recommended)</li>
-      </ul>
-
-      <h3>Frontend</h3>
-      <ul>
-        <li><strong>React 19</strong> - UI library with hooks</li>
-        <li><strong>TypeScript</strong> - Type-safe JavaScript</li>
-        <li><strong>Vite 7</strong> - Fast build tool</li>
-        <li><strong>Tailwind CSS 4</strong> - Utility-first CSS</li>
-        <li><strong>Zustand 5</strong> - Lightweight state management</li>
-        <li><strong>Fuse.js 7</strong> - Fuzzy search library</li>
-        <li><strong>shadcn/ui</strong> - Accessible UI components</li>
-      </ul>
-
-      <h2>Current Architecture (Single-User)</h2>
-      <p>The current implementation uses a simple architecture where:</p>
-      <ul>
-        <li>Backend runs as a single FastAPI process</li>
-        <li>Brightway operates in the same process with global state</li>
-        <li>No authentication required (development/single-user mode)</li>
-        <li>Fast response times (&lt;100ms for data)</li>
-      </ul>
-
-      <div className="bg-yellow-50 dark:bg-yellow-950 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4 my-4">
-        <h3 className="text-yellow-900 dark:text-yellow-100 mt-0">Multi-User Architecture (Planned)</h3>
-        <p className="mb-0">
-          Phase 2 will introduce dedicated worker processes per user+project, Redis session
-          management, and JWT authentication for true concurrent access.
-        </p>
+    <div className="space-y-6">
+      <div>
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-3 bg-primary/10 rounded-xl">
+            <Layers className="h-7 w-7 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold mb-1">Architecture Overview</h1>
+            <p className="text-muted-foreground">Technical stack and system design</p>
+          </div>
+        </div>
       </div>
+
+      <Tabs defaultValue="stack">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="stack">Technology Stack</TabsTrigger>
+          <TabsTrigger value="current">Current Architecture</TabsTrigger>
+          <TabsTrigger value="future">Future (Multi-User)</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="stack" className="space-y-4 mt-6">
+          <div className="grid md:grid-cols-2 gap-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Terminal className="h-5 w-5 text-primary" />
+                  Backend Stack
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {[
+                  { name: 'FastAPI', version: '0.109.0', desc: 'Modern async web framework' },
+                  { name: 'Brightway2', version: '2.4.7', desc: 'LCA framework (stable)' },
+                  { name: 'Pydantic', version: '2.10+', desc: 'Data validation' },
+                  { name: 'Python', version: '3.10+', desc: 'Programming language' },
+                ].map((item, i) => (
+                  <div key={i} className="flex items-center justify-between p-2 bg-muted/30 rounded">
+                    <div>
+                      <div className="font-medium text-sm">{item.name}</div>
+                      <div className="text-xs text-muted-foreground">{item.desc}</div>
+                    </div>
+                    <Badge variant="outline">{item.version}</Badge>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Code className="h-5 w-5 text-primary" />
+                  Frontend Stack
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {[
+                  { name: 'React', version: '19', desc: 'UI library with hooks' },
+                  { name: 'TypeScript', version: 'Latest', desc: 'Type-safe JavaScript' },
+                  { name: 'Vite', version: '7', desc: 'Fast build tool' },
+                  { name: 'Tailwind CSS', version: '4', desc: 'Utility-first CSS' },
+                  { name: 'Zustand', version: '5', desc: 'State management' },
+                  { name: 'shadcn/ui', version: 'Latest', desc: 'UI components' },
+                ].map((item, i) => (
+                  <div key={i} className="flex items-center justify-between p-2 bg-muted/30 rounded">
+                    <div>
+                      <div className="font-medium text-sm">{item.name}</div>
+                      <div className="text-xs text-muted-foreground">{item.desc}</div>
+                    </div>
+                    <Badge variant="outline">{item.version}</Badge>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="current" className="space-y-4 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Single-User Architecture (Current)</CardTitle>
+              <CardDescription>Simple, fast, and reliable for single-user deployments</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="bg-muted/30 p-6 rounded-lg font-mono text-sm">
+                <div className="text-center space-y-2">
+                  <div className="bg-blue-500/10 border border-blue-500/30 p-3 rounded inline-block">
+                    React Frontend (Port 5174)
+                  </div>
+                  <div className="text-muted-foreground">↕</div>
+                  <div className="bg-green-500/10 border border-green-500/30 p-3 rounded inline-block">
+                    FastAPI Backend (Port 8000)
+                  </div>
+                  <div className="text-muted-foreground">↕</div>
+                  <div className="bg-purple-500/10 border border-purple-500/30 p-3 rounded inline-block">
+                    Brightway2 (In-Process)
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-4">
+                {[
+                  { icon: Zap, title: 'Fast Response', desc: 'Under 100ms for most operations' },
+                  { icon: Package, title: 'Simple Deployment', desc: 'Single process, easy to manage' },
+                  { icon: Shield, title: 'No Auth Needed', desc: 'Development/single-user mode' },
+                  { icon: CheckCircle2, title: 'Production Ready', desc: 'Stable and well-tested' },
+                ].map((item, i) => (
+                  <div key={i} className="flex gap-3 items-start p-3 bg-muted/30 rounded-lg">
+                    <item.icon className="h-5 w-5 text-primary mt-0.5" />
+                    <div>
+                      <div className="font-medium text-sm">{item.title}</div>
+                      <div className="text-xs text-muted-foreground">{item.desc}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="future" className="space-y-4 mt-6">
+          <Card className="border-yellow-500/30">
+            <CardHeader>
+              <CardTitle>Multi-User Architecture (Planned - Phase 2)</CardTitle>
+              <CardDescription>True concurrent access with dedicated worker processes</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="bg-muted/30 p-6 rounded-lg font-mono text-xs">
+                <div className="text-center space-y-2">
+                  <div className="bg-blue-500/10 border border-blue-500/30 p-2 rounded inline-block">
+                    React Frontend
+                  </div>
+                  <div className="text-muted-foreground">↕</div>
+                  <div className="bg-green-500/10 border border-green-500/30 p-2 rounded inline-block">
+                    FastAPI Coordinator + JWT Auth
+                  </div>
+                  <div className="text-muted-foreground">↕</div>
+                  <div className="bg-purple-500/10 border border-purple-500/30 p-2 rounded inline-block">
+                    Process Manager
+                  </div>
+                  <div className="text-muted-foreground">↕</div>
+                  <div className="flex gap-2 justify-center flex-wrap">
+                    <div className="bg-orange-500/10 border border-orange-500/30 p-2 rounded">
+                      Worker 1<br/>(User A)
+                    </div>
+                    <div className="bg-orange-500/10 border border-orange-500/30 p-2 rounded">
+                      Worker 2<br/>(User B)
+                    </div>
+                    <div className="bg-orange-500/10 border border-orange-500/30 p-2 rounded">
+                      Worker 3<br/>(User C)
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-4">
+                {[
+                  { icon: Users, title: 'Multi-User', desc: 'Support multiple concurrent users' },
+                  { icon: Shield, title: 'JWT Auth', desc: 'Secure token-based authentication' },
+                  { icon: Database, title: 'Redis Sessions', desc: 'Fast session management' },
+                  { icon: Layers, title: 'Worker Isolation', desc: 'Dedicated process per user' },
+                ].map((item, i) => (
+                  <div key={i} className="flex gap-3 items-start p-3 bg-muted/30 rounded-lg">
+                    <item.icon className="h-5 w-5 text-yellow-500 mt-0.5" />
+                    <div>
+                      <div className="font-medium text-sm">{item.title}</div>
+                      <div className="text-xs text-muted-foreground">{item.desc}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }
 
 function FeaturesSection() {
   return (
-    <div>
-      <h1>Feature Set</h1>
+    <div className="space-y-6">
+      <div>
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-3 bg-primary/10 rounded-xl">
+            <Sparkles className="h-7 w-7 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold mb-1">Feature Set</h1>
+            <p className="text-muted-foreground">Complete overview of capabilities</p>
+          </div>
+        </div>
+      </div>
 
-      <h2>✅ Completed Features</h2>
+      <Card className="border-green-500/30 bg-green-500/5">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <CheckCircle2 className="h-5 w-5 text-green-500" />
+            Completed Features
+          </CardTitle>
+          <CardDescription>Production-ready features available now</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {[
+            {
+              category: 'Project Management',
+              icon: GitBranch,
+              features: [
+                'List projects with database counts',
+                'Switch between projects',
+                'Create new projects',
+                'Backup projects (.tar.gz)',
+              ],
+            },
+            {
+              category: 'Activity Browsing',
+              icon: Database,
+              features: [
+                'Paginated lists (50 per page)',
+                'Full pagination controls (First/Previous/Next/Last)',
+                'Activity metadata display',
+                'Fast navigation (<1 second page transitions)',
+              ],
+            },
+            {
+              category: 'Fuzzy Search',
+              icon: Search,
+              features: [
+                'Typo-tolerant search (find "electricity" even with typos)',
+                'Partial matching on names and codes',
+                'Real-time results',
+                'Powered by Fuse.js',
+              ],
+            },
+            {
+              category: 'Activity Details',
+              icon: FileText,
+              features: [
+                'Side panel modal',
+                'Grouped exchanges (Production/Technosphere/Biosphere)',
+                'Color-coded exchange types',
+                'Complete activity metadata',
+              ],
+            },
+            {
+              category: 'LCA Calculations',
+              icon: TrendingUp,
+              features: [
+                'Select from all available LCIA methods',
+                'Choose functional unit (activity + amount)',
+                'Calculate environmental impacts',
+                'Contribution analysis (top 10 activities)',
+                'Scientific notation support',
+              ],
+            },
+            {
+              category: 'Exchange Management',
+              icon: Settings,
+              features: [
+                'Add exchanges with cross-database search',
+                'Delete exchanges with confirmation',
+                'Edit mode toggle',
+                'Real-time search with debouncing',
+                'Persistent changes to Brightway database',
+              ],
+            },
+          ].map((section, i) => (
+            <div key={i}>
+              <h3 className="flex items-center gap-2 font-semibold text-lg mb-3">
+                <section.icon className="h-5 w-5 text-primary" />
+                {section.category}
+              </h3>
+              <div className="grid gap-2">
+                {section.features.map((feature, j) => (
+                  <div key={j} className="flex items-start gap-2 text-sm">
+                    <CheckCircle2 className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
+                    <span>{feature}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
-      <h3>Project Management</h3>
-      <ul>
-        <li>List projects with database counts</li>
-        <li>Switch between projects</li>
-        <li>Create new projects</li>
-        <li>Backup projects (.tar.gz)</li>
-      </ul>
-
-      <h3>Activity Browsing</h3>
-      <ul>
-        <li>Paginated lists (50 per page)</li>
-        <li>Full pagination controls (First/Previous/Next/Last)</li>
-        <li>Activity metadata display</li>
-        <li>Fast navigation (&lt;1 second page transitions)</li>
-      </ul>
-
-      <h3>Fuzzy Search</h3>
-      <ul>
-        <li>Typo-tolerant search (find "electricity" even if you type "electrcity")</li>
-        <li>Partial matching on names and codes</li>
-        <li>Real-time results</li>
-        <li>Powered by Fuse.js</li>
-      </ul>
-
-      <h3>Activity Details</h3>
-      <ul>
-        <li>Side panel modal</li>
-        <li>Grouped exchanges (Production/Technosphere/Biosphere)</li>
-        <li>Color-coded exchange types</li>
-        <li>Complete activity metadata</li>
-      </ul>
-
-      <h3>LCA Calculations</h3>
-      <ul>
-        <li>Select from all available LCIA methods</li>
-        <li>Choose functional unit (activity + amount)</li>
-        <li>Calculate environmental impacts</li>
-        <li>Contribution analysis (top 10 activities)</li>
-        <li>Scientific notation support</li>
-      </ul>
-
-      <h3>Exchange Management</h3>
-      <ul>
-        <li>Add exchanges with cross-database search</li>
-        <li>Delete exchanges with confirmation</li>
-        <li>Edit mode toggle</li>
-        <li>Real-time search with debouncing</li>
-        <li>Persistent changes to Brightway database</li>
-      </ul>
-
-      <h2>📋 Coming Soon</h2>
-      <ul>
-        <li>Results visualization (charts, export)</li>
-        <li>Edit exchange amounts inline</li>
-        <li>Formula and uncertainty support</li>
-        <li>Bulk operations</li>
-        <li>Create and duplicate activities</li>
-      </ul>
+      <Card className="border-blue-500/30 bg-blue-500/5">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="h-5 w-5 text-blue-500" />
+            Coming Soon
+          </CardTitle>
+          <CardDescription>Features planned for upcoming releases</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-2">
+            {[
+              'Results visualization (charts, export)',
+              'Edit exchange amounts inline',
+              'Formula and uncertainty support',
+              'Bulk operations',
+              'Create and duplicate activities',
+            ].map((feature, i) => (
+              <div key={i} className="flex items-start gap-2 text-sm">
+                <Clock className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
+                <span>{feature}</span>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }
 
 function GettingStartedSection() {
   return (
-    <div>
-      <h1>Getting Started</h1>
+    <div className="space-y-6">
+      <div>
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-3 bg-primary/10 rounded-xl">
+            <Rocket className="h-7 w-7 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold mb-1">Getting Started</h1>
+            <p className="text-muted-foreground">Quick setup guide for new users</p>
+          </div>
+        </div>
+      </div>
 
-      <h2>Installation Options</h2>
+      <Tabs defaultValue="desktop">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="desktop">
+            <Download className="h-4 w-4 mr-2" />
+            Desktop App
+          </TabsTrigger>
+          <TabsTrigger value="docker">
+            <Package className="h-4 w-4 mr-2" />
+            Docker
+          </TabsTrigger>
+          <TabsTrigger value="local">
+            <Terminal className="h-4 w-4 mr-2" />
+            Local Dev
+          </TabsTrigger>
+        </TabsList>
 
-      <h3>Option 1: Desktop Application (Easiest)</h3>
-      <p>Download pre-built installers from the Releases page:</p>
-      <ul>
-        <li><strong>macOS</strong>: .dmg installer (Apple Silicon + Intel)</li>
-        <li><strong>Windows</strong>: .msi installer</li>
-        <li><strong>Linux</strong>: .deb package (Debian/Ubuntu)</li>
-      </ul>
+        <TabsContent value="desktop" className="space-y-4 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Option 1: Desktop Application (Easiest)</CardTitle>
+              <CardDescription>Pre-built installers for all platforms</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p>Download the appropriate installer for your platform:</p>
+              <div className="grid gap-3">
+                {[
+                  { platform: 'macOS', file: '.dmg installer', desc: 'Apple Silicon + Intel' },
+                  { platform: 'Windows', file: '.msi installer', desc: 'Windows 10/11' },
+                  { platform: 'Linux', file: '.deb package', desc: 'Debian/Ubuntu' },
+                ].map((item, i) => (
+                  <div key={i} className="p-4 bg-muted/30 rounded-lg">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="font-medium">{item.platform}</div>
+                        <div className="text-sm text-muted-foreground">{item.file} • {item.desc}</div>
+                      </div>
+                      <Badge variant="outline">Download</Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-      <h3>Option 2: Docker (Recommended for Development)</h3>
-      <pre><code>{`# Clone the repository
-git clone <repository-url>
-cd web-activity-browser
+        <TabsContent value="docker" className="space-y-4 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Option 2: Docker (Recommended for Development)</CardTitle>
+              <CardDescription>Quick setup with Docker Compose</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-3">
+                <div>
+                  <div className="text-sm font-medium mb-2">1. Clone the repository</div>
+                  <pre className="bg-muted p-3 rounded-lg text-sm overflow-x-auto">
+                    <code>git clone &lt;repository-url&gt;{'\n'}cd web-activity-browser</code>
+                  </pre>
+                </div>
 
-# Start with Docker Compose
-docker-compose up -d
+                <div>
+                  <div className="text-sm font-medium mb-2">2. Start with Docker Compose</div>
+                  <pre className="bg-muted p-3 rounded-lg text-sm">
+                    <code>docker-compose up -d</code>
+                  </pre>
+                </div>
 
-# Create test data
-docker-compose exec backend python tests/fixtures/create_test_project.py
+                <div>
+                  <div className="text-sm font-medium mb-2">3. Create test data</div>
+                  <pre className="bg-muted p-3 rounded-lg text-sm overflow-x-auto">
+                    <code>docker-compose exec backend python tests/fixtures/create_test_project.py</code>
+                  </pre>
+                </div>
 
-# Visit http://localhost:5174`}</code></pre>
+                <div>
+                  <div className="text-sm font-medium mb-2">4. Visit the application</div>
+                  <pre className="bg-muted p-3 rounded-lg text-sm">
+                    <code>http://localhost:5174</code>
+                  </pre>
+                </div>
+              </div>
 
-      <h3>Option 3: Local Development</h3>
-      <pre><code>{`# Backend (using uv)
-cd backend
+              <div className="flex items-start gap-2 p-3 bg-green-500/10 border border-green-500/30 rounded-lg">
+                <CheckCircle2 className="h-5 w-5 text-green-500 mt-0.5" />
+                <div>
+                  <div className="font-medium text-sm">Success!</div>
+                  <div className="text-xs text-muted-foreground">You're ready to start using Brightway Firefly</div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="local" className="space-y-4 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Option 3: Local Development</CardTitle>
+              <CardDescription>Manual setup for development</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-3">
+                <div>
+                  <div className="text-sm font-medium mb-2">Backend Setup</div>
+                  <pre className="bg-muted p-3 rounded-lg text-sm overflow-x-auto">
+                    <code>{`cd backend
 uv sync
 uv run python tests/fixtures/create_test_project.py
-uv run python app/main.py
+uv run python app/main.py`}</code>
+                  </pre>
+                </div>
 
-# Frontend (in new terminal)
-cd frontend
+                <div>
+                  <div className="text-sm font-medium mb-2">Frontend Setup (New Terminal)</div>
+                  <pre className="bg-muted p-3 rounded-lg text-sm overflow-x-auto">
+                    <code>{`cd frontend
 nvm use
 npm install
 cp .env.example .env
-npm run dev`}</code></pre>
+npm run dev`}</code>
+                  </pre>
+                </div>
+              </div>
 
-      <div className="bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg p-4 my-4">
-        <h3 className="text-green-900 dark:text-green-100 mt-0">✅ Success!</h3>
-        <p className="mb-0">
-          Visit <strong>http://localhost:5174</strong> to use the application!
-        </p>
-      </div>
+              <div className="flex items-start gap-2 p-3 bg-blue-500/10 border border-blue-500/30 rounded-lg">
+                <AlertCircle className="h-5 w-5 text-blue-500 mt-0.5" />
+                <div>
+                  <div className="font-medium text-sm">Prerequisites</div>
+                  <div className="text-xs text-muted-foreground">
+                    Python 3.10+, Node.js 18+, uv package manager
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
-      <p>
-        For detailed setup instructions, see <strong>QUICKSTART.md</strong>
-      </p>
+      <Card className="border-primary/30">
+        <CardHeader>
+          <CardTitle>Next Steps</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ol className="space-y-2">
+            {[
+              'Explore the included test project',
+              'Browse activities and databases',
+              'Try the fuzzy search feature',
+              'Perform your first LCA calculation',
+              'Read the Tutorials section for detailed guides',
+            ].map((step, i) => (
+              <li key={i} className="flex gap-3 items-start">
+                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
+                  {i + 1}
+                </div>
+                <span className="pt-0.5">{step}</span>
+              </li>
+            ))}
+          </ol>
+        </CardContent>
+      </Card>
     </div>
   )
 }
 
 function TutorialsSection() {
   return (
-    <div>
-      <h1>Usage Tutorials</h1>
-
-      <div className="bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-lg p-4 my-4">
-        <p className="mb-0">
-          <strong>Pro Tip:</strong> Follow these tutorials in order to get familiar with the application.
-          Each builds on the previous one.
-        </p>
+    <div className="space-y-6">
+      <div>
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-3 bg-primary/10 rounded-xl">
+            <Book className="h-7 w-7 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold mb-1">Usage Tutorials</h1>
+            <p className="text-muted-foreground">Step-by-step guides for common tasks</p>
+          </div>
+        </div>
       </div>
 
-      <h2>Available Tutorials</h2>
-      <ol>
-        <li><strong>Browse Your First Project</strong> - Explore projects, databases, and activities</li>
-        <li><strong>Search for Activities</strong> - Use fuzzy search to find activities quickly</li>
-        <li><strong>View Activity Details</strong> - Explore exchanges and metadata</li>
-        <li><strong>Calculate Environmental Impacts</strong> - Perform LCA with LCIA methods</li>
-        <li><strong>Add Exchanges to Activities</strong> - Edit activity inventories</li>
-        <li><strong>Delete Exchanges</strong> - Remove unwanted flows</li>
-        <li><strong>Switch Between Projects</strong> - Work with multiple projects</li>
-        <li><strong>Create a New Project</strong> - Start fresh projects</li>
-        <li><strong>Backup a Project</strong> - Download project backups</li>
-        <li><strong>Use the Graph Browser</strong> - Visualize relationships</li>
-      </ol>
+      <Card className="border-blue-500/30 bg-blue-500/5">
+        <CardContent className="pt-6">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="h-5 w-5 text-blue-500 mt-0.5" />
+            <div>
+              <div className="font-medium">Pro Tip</div>
+              <div className="text-sm text-muted-foreground">
+                Follow these tutorials in order to get familiar with the application.
+                Each builds on the previous one.
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
-      <h2>Example: Search for Activities</h2>
-      <ol>
-        <li>Open a database with activities</li>
-        <li>Type in the search box at the top of the activities table</li>
-        <li>Try typing with a typo: "electrcity" (missing 'i')</li>
-        <li>The search will still find "electricity" activities</li>
-        <li>Clear the search to see all activities again</li>
-      </ol>
+      <div className="space-y-3">
+        {[
+          {
+            title: 'Browse Your First Project',
+            desc: 'Explore projects, databases, and activities',
+            icon: Database,
+            difficulty: 'Beginner',
+          },
+          {
+            title: 'Search for Activities',
+            desc: 'Use fuzzy search to find activities quickly',
+            icon: Search,
+            difficulty: 'Beginner',
+          },
+          {
+            title: 'View Activity Details',
+            desc: 'Explore exchanges and metadata',
+            icon: FileText,
+            difficulty: 'Beginner',
+          },
+          {
+            title: 'Calculate Environmental Impacts',
+            desc: 'Perform LCA with LCIA methods',
+            icon: TrendingUp,
+            difficulty: 'Intermediate',
+          },
+          {
+            title: 'Add Exchanges to Activities',
+            desc: 'Edit activity inventories',
+            icon: Settings,
+            difficulty: 'Intermediate',
+          },
+          {
+            title: 'Delete Exchanges',
+            desc: 'Remove unwanted flows',
+            icon: Settings,
+            difficulty: 'Intermediate',
+          },
+          {
+            title: 'Switch Between Projects',
+            desc: 'Work with multiple projects',
+            icon: GitBranch,
+            difficulty: 'Beginner',
+          },
+          {
+            title: 'Create a New Project',
+            desc: 'Start fresh projects',
+            icon: Rocket,
+            difficulty: 'Beginner',
+          },
+          {
+            title: 'Backup a Project',
+            desc: 'Download project backups',
+            icon: Download,
+            difficulty: 'Beginner',
+          },
+          {
+            title: 'Use the Graph Browser',
+            desc: 'Visualize relationships',
+            icon: GitBranch,
+            difficulty: 'Advanced',
+          },
+        ].map((tutorial, i) => {
+          const difficultyColor =
+            tutorial.difficulty === 'Beginner' ? 'bg-green-500/10 text-green-700 dark:text-green-400' :
+            tutorial.difficulty === 'Intermediate' ? 'bg-yellow-500/10 text-yellow-700 dark:text-yellow-400' :
+            'bg-red-500/10 text-red-700 dark:text-red-400'
 
-      <p>
-        For complete step-by-step instructions, see the <strong>DOCUMENTATION.md</strong> file
-        in the project root.
-      </p>
+          return (
+            <Card key={i} className="hover:shadow-md transition-shadow cursor-pointer">
+              <CardHeader>
+                <div className="flex items-start justify-between">
+                  <div className="flex gap-3">
+                    <div className="p-2 bg-primary/10 rounded-lg">
+                      <tutorial.icon className="h-5 w-5 text-primary" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg">{i + 1}. {tutorial.title}</CardTitle>
+                      <CardDescription>{tutorial.desc}</CardDescription>
+                    </div>
+                  </div>
+                  <Badge className={difficultyColor} variant="outline">
+                    {tutorial.difficulty}
+                  </Badge>
+                </div>
+              </CardHeader>
+            </Card>
+          )
+        })}
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Example: Search for Activities</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ol className="space-y-3">
+            {[
+              'Open a database with activities',
+              'Type in the search box at the top of the activities table',
+              'Try typing with a typo: "electrcity" (missing \'i\')',
+              'The search will still find "electricity" activities',
+              'Clear the search to see all activities again',
+            ].map((step, i) => (
+              <li key={i} className="flex gap-3 items-start">
+                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
+                  {i + 1}
+                </div>
+                <span className="pt-0.5">{step}</span>
+              </li>
+            ))}
+          </ol>
+        </CardContent>
+      </Card>
     </div>
   )
 }
 
 function ApiSection() {
   return (
-    <div>
-      <h1>API Reference</h1>
-
-      <h2>Base URL</h2>
-      <pre><code>http://localhost:8000/api/v1</code></pre>
-
-      <h2>Core Endpoints</h2>
-
-      <h3>Projects</h3>
-      <ul>
-        <li><code>GET /api/v1/projects/</code> - List all projects</li>
-        <li><code>POST /api/v1/projects/{'{name}'}/switch</code> - Switch to project</li>
-      </ul>
-
-      <h3>Databases</h3>
-      <ul>
-        <li><code>GET /api/v1/databases/</code> - List databases in current project</li>
-      </ul>
-
-      <h3>Activities</h3>
-      <ul>
-        <li><code>GET /api/v1/activities/database/{'{db_name}'}</code> - List activities (paginated)</li>
-        <li><code>GET /api/v1/activities/{'{database}'}/{'{code}'}</code> - Get activity details</li>
-        <li><code>GET /api/v1/activities/search</code> - Search activities</li>
-        <li><code>POST /api/v1/activities/{'{db}'}/{'{code}'}/exchanges</code> - Add exchange</li>
-        <li><code>DELETE /api/v1/activities/{'{db}'}/{'{code}'}/exchanges/{'{input_db}'}/{'{input_code}'}</code> - Delete exchange</li>
-      </ul>
-
-      <h3>Calculations</h3>
-      <ul>
-        <li><code>GET /api/v1/calculations/methods</code> - List LCIA methods</li>
-        <li><code>POST /api/v1/calculations/lca</code> - Calculate environmental impacts</li>
-      </ul>
-
-      <div className="bg-purple-50 dark:bg-purple-950 border border-purple-200 dark:border-purple-800 rounded-lg p-4 my-4">
-        <h3 className="text-purple-900 dark:text-purple-100 mt-0">Interactive API Documentation</h3>
-        <p className="mb-0">
-          Visit <strong>http://localhost:8000/docs</strong> for interactive Swagger UI with
-          request/response examples and a "Try it out" feature.
-        </p>
+    <div className="space-y-6">
+      <div>
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-3 bg-primary/10 rounded-xl">
+            <Code className="h-7 w-7 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold mb-1">API Reference</h1>
+            <p className="text-muted-foreground">RESTful API endpoints documentation</p>
+          </div>
+        </div>
       </div>
+
+      <Card className="border-purple-500/30 bg-purple-500/5">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ExternalLink className="h-5 w-5 text-purple-500" />
+            Interactive API Documentation
+          </CardTitle>
+          <CardDescription>Try out the API with Swagger UI</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="mb-3">
+            Visit the interactive Swagger UI documentation to explore and test all API endpoints:
+          </p>
+          <a
+            href="http://localhost:8000/docs"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+          >
+            Open API Docs
+            <ExternalLink className="h-4 w-4" />
+          </a>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-4">
+        {[
+          {
+            category: 'Projects',
+            endpoints: [
+              { method: 'GET', path: '/api/v1/projects/', desc: 'List all projects' },
+              { method: 'POST', path: '/api/v1/projects/{name}/switch', desc: 'Switch to project' },
+            ],
+          },
+          {
+            category: 'Databases',
+            endpoints: [
+              { method: 'GET', path: '/api/v1/databases/', desc: 'List databases in current project' },
+            ],
+          },
+          {
+            category: 'Activities',
+            endpoints: [
+              { method: 'GET', path: '/api/v1/activities/database/{db_name}', desc: 'List activities (paginated)' },
+              { method: 'GET', path: '/api/v1/activities/{database}/{code}', desc: 'Get activity details' },
+              { method: 'GET', path: '/api/v1/activities/search', desc: 'Search activities' },
+              { method: 'POST', path: '/api/v1/activities/{db}/{code}/exchanges', desc: 'Add exchange' },
+              { method: 'DELETE', path: '/api/v1/activities/{db}/{code}/exchanges/{input_db}/{input_code}', desc: 'Delete exchange' },
+            ],
+          },
+          {
+            category: 'Calculations',
+            endpoints: [
+              { method: 'GET', path: '/api/v1/calculations/methods', desc: 'List LCIA methods' },
+              { method: 'POST', path: '/api/v1/calculations/lca', desc: 'Calculate environmental impacts' },
+            ],
+          },
+        ].map((section, i) => (
+          <Card key={i}>
+            <CardHeader>
+              <CardTitle className="text-lg">{section.category}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {section.endpoints.map((endpoint, j) => {
+                const methodColor =
+                  endpoint.method === 'GET' ? 'bg-blue-500/10 text-blue-700 dark:text-blue-400' :
+                  endpoint.method === 'POST' ? 'bg-green-500/10 text-green-700 dark:text-green-400' :
+                  endpoint.method === 'PUT' ? 'bg-yellow-500/10 text-yellow-700 dark:text-yellow-400' :
+                  'bg-red-500/10 text-red-700 dark:text-red-400'
+
+                return (
+                  <div key={j} className="p-3 bg-muted/30 rounded-lg">
+                    <div className="flex items-start gap-3 mb-1">
+                      <Badge className={methodColor} variant="outline">
+                        {endpoint.method}
+                      </Badge>
+                      <code className="text-sm flex-1 font-mono">{endpoint.path}</code>
+                    </div>
+                    <div className="text-sm text-muted-foreground ml-16">{endpoint.desc}</div>
+                  </div>
+                )
+              })}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Base URL</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <pre className="bg-muted p-3 rounded-lg text-sm">
+            <code>http://localhost:8000/api/v1</code>
+          </pre>
+        </CardContent>
+      </Card>
     </div>
   )
 }
 
 function DevelopmentSection() {
   return (
-    <div>
-      <h1>Development Guide</h1>
-
-      <h2>Prerequisites</h2>
-      <ul>
-        <li>Python 3.10+ (3.13 recommended)</li>
-        <li>Node.js 18+ (24.10+ recommended)</li>
-        <li>uv (Python package manager)</li>
-        <li>Git</li>
-      </ul>
-
-      <h2>Running Development Servers</h2>
-      <pre><code>{`# Terminal 1: Backend with auto-reload
-cd backend
-uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-
-# Terminal 2: Frontend with hot module reload
-cd frontend
-npm run dev`}</code></pre>
-
-      <h2>Code Quality Tools</h2>
-
-      <h3>Backend</h3>
-      <pre><code>{`cd backend
-uv run black app/  # Format code
-uv run flake8 app/  # Lint
-uv run pytest tests/ -v  # Run tests`}</code></pre>
-
-      <h3>Frontend</h3>
-      <pre><code>{`cd frontend
-npm run lint  # ESLint
-npm run type-check  # TypeScript
-npm run build  # Production build
-npm run test:e2e:ui  # E2E tests`}</code></pre>
-
-      <h2>Pre-Commit Checklist</h2>
-      <ol>
-        <li>✅ Run <code>black app/</code> (backend) - MOST IMPORTANT</li>
-        <li>✅ Run <code>flake8 app/</code> (backend)</li>
-        <li>✅ Run <code>npm run lint</code> (frontend)</li>
-        <li>✅ Run tests (backend and/or frontend)</li>
-      </ol>
-
-      <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg p-4 my-4">
-        <h3 className="text-red-900 dark:text-red-100 mt-0">⚠️ Important</h3>
-        <p className="mb-0">
-          GitLab CI will fail if code is not formatted. Run <code>black</code> and <code>eslint</code>
-          FREQUENTLY during development, not just before commit!
-        </p>
+    <div className="space-y-6">
+      <div>
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-3 bg-primary/10 rounded-xl">
+            <Wrench className="h-7 w-7 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold mb-1">Development Guide</h1>
+            <p className="text-muted-foreground">Contributing and development workflow</p>
+          </div>
+        </div>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Prerequisites</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid md:grid-cols-2 gap-3">
+            {[
+              { name: 'Python', version: '3.10+ (3.13 recommended)', icon: Terminal },
+              { name: 'Node.js', version: '18+ (24.10+ recommended)', icon: Code },
+              { name: 'uv', version: 'Python package manager', icon: Package },
+              { name: 'Git', version: 'Version control', icon: GitBranch },
+            ].map((item, i) => (
+              <div key={i} className="flex items-center gap-3 p-3 bg-muted/30 rounded-lg">
+                <item.icon className="h-5 w-5 text-primary" />
+                <div>
+                  <div className="font-medium text-sm">{item.name}</div>
+                  <div className="text-xs text-muted-foreground">{item.version}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Tabs defaultValue="backend">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="backend">Backend</TabsTrigger>
+          <TabsTrigger value="frontend">Frontend</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="backend" className="space-y-4 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Backend Development</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <div className="text-sm font-medium mb-2">Run Development Server</div>
+                <pre className="bg-muted p-3 rounded-lg text-sm overflow-x-auto">
+                  <code>{`cd backend
+uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000`}</code>
+                </pre>
+              </div>
+
+              <div>
+                <div className="text-sm font-medium mb-2">Code Quality Tools</div>
+                <pre className="bg-muted p-3 rounded-lg text-sm overflow-x-auto">
+                  <code>{`uv run black app/       # Format code
+uv run flake8 app/      # Lint
+uv run pytest tests/ -v # Run tests`}</code>
+                </pre>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="frontend" className="space-y-4 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Frontend Development</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <div className="text-sm font-medium mb-2">Run Development Server</div>
+                <pre className="bg-muted p-3 rounded-lg text-sm">
+                  <code>{`cd frontend
+npm run dev`}</code>
+                </pre>
+              </div>
+
+              <div>
+                <div className="text-sm font-medium mb-2">Code Quality Tools</div>
+                <pre className="bg-muted p-3 rounded-lg text-sm overflow-x-auto">
+                  <code>{`npm run lint         # ESLint
+npm run type-check   # TypeScript
+npm run build        # Production build
+npm run test:e2e:ui  # E2E tests`}</code>
+                </pre>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      <Card className="border-red-500/30 bg-red-500/5">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <AlertCircle className="h-5 w-5 text-red-500" />
+            Pre-Commit Checklist (CRITICAL)
+          </CardTitle>
+          <CardDescription>Always run these before committing</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ol className="space-y-2">
+            {[
+              { task: 'Run black app/ (backend)', critical: true },
+              { task: 'Run flake8 app/ (backend)', critical: false },
+              { task: 'Run npm run lint (frontend)', critical: false },
+              { task: 'Run tests (backend and/or frontend)', critical: false },
+            ].map((item, i) => (
+              <li key={i} className="flex gap-3 items-start">
+                <div className={`flex-shrink-0 w-6 h-6 rounded-full ${item.critical ? 'bg-red-500/20 text-red-500' : 'bg-primary/10 text-primary'} flex items-center justify-center text-sm font-bold`}>
+                  {i + 1}
+                </div>
+                <span className="pt-0.5">
+                  {item.task}
+                  {item.critical && <Badge variant="destructive" className="ml-2">CRITICAL</Badge>}
+                </span>
+              </li>
+            ))}
+          </ol>
+
+          <div className="mt-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="h-5 w-5 text-red-500 mt-0.5" />
+              <div>
+                <div className="font-medium text-sm">Warning</div>
+                <div className="text-xs text-muted-foreground">
+                  GitLab CI will fail if code is not formatted. Run black and eslint
+                  FREQUENTLY during development, not just before commit!
+                </div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }
 
 function DeploymentSection() {
   return (
-    <div>
-      <h1>Deployment</h1>
+    <div className="space-y-6">
+      <div>
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-3 bg-primary/10 rounded-xl">
+            <Globe className="h-7 w-7 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold mb-1">Deployment</h1>
+            <p className="text-muted-foreground">Deploy to development and production</p>
+          </div>
+        </div>
+      </div>
 
-      <h2>Development Deployment</h2>
-      <pre><code>{`# Docker Compose (recommended)
-docker-compose up -d
+      <Tabs defaultValue="development">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="development">Development</TabsTrigger>
+          <TabsTrigger value="production">Production</TabsTrigger>
+        </TabsList>
 
-# Or manual:
-# Terminal 1: Backend
+        <TabsContent value="development" className="space-y-4 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Development Deployment</CardTitle>
+              <CardDescription>Quick setup for local development</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <div className="text-sm font-medium mb-2">Option 1: Docker Compose (Recommended)</div>
+                <pre className="bg-muted p-3 rounded-lg text-sm">
+                  <code>docker-compose up -d</code>
+                </pre>
+              </div>
+
+              <div>
+                <div className="text-sm font-medium mb-2">Option 2: Manual</div>
+                <pre className="bg-muted p-3 rounded-lg text-sm overflow-x-auto">
+                  <code>{`# Terminal 1: Backend
 cd backend && uv run python app/main.py
 
 # Terminal 2: Frontend
-cd frontend && npm run dev`}</code></pre>
+cd frontend && npm run dev`}</code>
+                </pre>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-      <h2>Production Deployment</h2>
-      <pre><code>{`# Build production images
-docker-compose -f docker-compose.prod.yml build
+        <TabsContent value="production" className="space-y-4 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Production Deployment</CardTitle>
+              <CardDescription>Deploy to production environment</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <div className="text-sm font-medium mb-2">Build Production Images</div>
+                <pre className="bg-muted p-3 rounded-lg text-sm overflow-x-auto">
+                  <code>docker-compose -f docker-compose.prod.yml build</code>
+                </pre>
+              </div>
 
-# Start production services
-docker-compose -f docker-compose.prod.yml up -d
+              <div>
+                <div className="text-sm font-medium mb-2">Start Services</div>
+                <pre className="bg-muted p-3 rounded-lg text-sm overflow-x-auto">
+                  <code>docker-compose -f docker-compose.prod.yml up -d</code>
+                </pre>
+              </div>
 
-# Check status
-docker-compose -f docker-compose.prod.yml ps`}</code></pre>
+              <div>
+                <div className="text-sm font-medium mb-2">Check Status</div>
+                <pre className="bg-muted p-3 rounded-lg text-sm overflow-x-auto">
+                  <code>docker-compose -f docker-compose.prod.yml ps</code>
+                </pre>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
-      <h2>Security Checklist</h2>
-      <ol>
-        <li>Change SECRET_KEY in backend config</li>
-        <li>Enable HTTPS (Let's Encrypt or similar)</li>
-        <li>Set up authentication (JWT tokens - Phase 2)</li>
-        <li>Configure firewall rules</li>
-        <li>Use environment variables for secrets</li>
-        <li>Enable rate limiting</li>
-        <li>Set up automated backups</li>
-      </ol>
-
-      <p>
-        For complete deployment documentation, see <strong>DOCKER.md</strong>
-      </p>
+      <Card className="border-yellow-500/30">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Shield className="h-5 w-5 text-yellow-500" />
+            Security Checklist
+          </CardTitle>
+          <CardDescription>Essential security steps for production</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-2">
+            {[
+              'Change SECRET_KEY in backend config',
+              'Enable HTTPS (Let\'s Encrypt or similar)',
+              'Set up authentication (JWT tokens - Phase 2)',
+              'Configure firewall rules',
+              'Use environment variables for secrets',
+              'Enable rate limiting',
+              'Set up automated backups',
+            ].map((item, i) => (
+              <div key={i} className="flex items-start gap-2">
+                <Shield className="h-4 w-4 text-yellow-500 mt-0.5" />
+                <span className="text-sm">{item}</span>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }
 
 function TroubleshootingSection() {
   return (
-    <div>
-      <h1>Troubleshooting</h1>
-
-      <h2>Backend Issues</h2>
-
-      <h3>Issue: <code>python3: command not found</code></h3>
-      <p><strong>Solution:</strong> Try <code>python</code> instead:</p>
-      <pre><code>python --version</code></pre>
-
-      <h3>Issue: <code>No module named 'bw2data'</code></h3>
-      <p><strong>Solution:</strong> Activate virtual environment and install dependencies:</p>
-      <pre><code>{`cd backend
-source .venv/bin/activate
-uv sync`}</code></pre>
-
-      <h3>Issue: Port 8000 already in use</h3>
-      <p><strong>Solution:</strong> Kill the process or use a different port:</p>
-      <pre><code>lsof -ti:8000 | xargs kill</code></pre>
-
-      <h2>Frontend Issues</h2>
-
-      <h3>Issue: CORS errors in browser console</h3>
-      <p><strong>Solution:</strong> Check backend CORS configuration and restart backend</p>
-
-      <h3>Issue: "Failed to fetch" or "Network Error"</h3>
-      <p><strong>Solution:</strong></p>
-      <ol>
-        <li>Check backend is running: <code>curl http://localhost:8000/health</code></li>
-        <li>Verify <code>VITE_API_URL</code> in <code>frontend/.env</code></li>
-        <li>Restart frontend: <code>npm run dev</code></li>
-      </ol>
-
-      <h3>Issue: Blank page or React errors</h3>
-      <p><strong>Solution:</strong> Clear caches:</p>
-      <pre><code>{`cd frontend
-rm -rf node_modules/.vite
-npm run dev`}</code></pre>
-
-      <div className="bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-lg p-4 my-4">
-        <h3 className="text-blue-900 dark:text-blue-100 mt-0">💡 Getting Help</h3>
-        <p className="mb-0">
-          For more detailed troubleshooting, see <strong>QUICKSTART.md</strong> or check the
-          project's issue tracker.
-        </p>
+    <div className="space-y-6">
+      <div>
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-3 bg-primary/10 rounded-xl">
+            <HelpCircle className="h-7 w-7 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold mb-1">Troubleshooting</h1>
+            <p className="text-muted-foreground">Common issues and solutions</p>
+          </div>
+        </div>
       </div>
+
+      <div className="space-y-4">
+        {[
+          {
+            category: 'Backend Issues',
+            issues: [
+              {
+                problem: 'python3: command not found',
+                solution: 'Try using python instead',
+                code: 'python --version',
+              },
+              {
+                problem: 'No module named \'bw2data\'',
+                solution: 'Activate virtual environment and install dependencies',
+                code: 'cd backend\nsource .venv/bin/activate\nuv sync',
+              },
+              {
+                problem: 'Port 8000 already in use',
+                solution: 'Kill the process or use a different port',
+                code: 'lsof -ti:8000 | xargs kill',
+              },
+            ],
+          },
+          {
+            category: 'Frontend Issues',
+            issues: [
+              {
+                problem: 'CORS errors in browser console',
+                solution: 'Check backend CORS configuration and restart backend',
+                code: null,
+              },
+              {
+                problem: 'Failed to fetch or Network Error',
+                solution: 'Verify backend is running and VITE_API_URL is correct',
+                code: 'curl http://localhost:8000/health',
+              },
+              {
+                problem: 'Blank page or React errors',
+                solution: 'Clear Vite cache and restart',
+                code: 'cd frontend\nrm -rf node_modules/.vite\nnpm run dev',
+              },
+            ],
+          },
+        ].map((section, i) => (
+          <Card key={i}>
+            <CardHeader>
+              <CardTitle>{section.category}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {section.issues.map((issue, j) => (
+                <div key={j} className="space-y-2">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="h-5 w-5 text-red-500 mt-0.5 flex-shrink-0" />
+                    <div className="flex-1">
+                      <div className="font-medium text-sm">Issue: <code className="text-xs">{issue.problem}</code></div>
+                      <div className="text-sm text-muted-foreground mt-1">
+                        <strong>Solution:</strong> {issue.solution}
+                      </div>
+                      {issue.code && (
+                        <pre className="bg-muted p-2 rounded-lg text-xs mt-2 overflow-x-auto">
+                          <code>{issue.code}</code>
+                        </pre>
+                      )}
+                    </div>
+                  </div>
+                  {j < section.issues.length - 1 && <div className="border-t my-3" />}
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <Card className="border-blue-500/30 bg-blue-500/5">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <HelpCircle className="h-5 w-5 text-blue-500" />
+            Need More Help?
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm mb-3">
+            For more detailed troubleshooting, check these resources:
+          </p>
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm">
+              <FileText className="h-4 w-4 text-blue-500" />
+              <span>QUICKSTART.md - Setup guide</span>
+            </div>
+            <div className="flex items-center gap-2 text-sm">
+              <ExternalLink className="h-4 w-4 text-blue-500" />
+              <a href="https://docs.brightway.dev" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                Brightway Documentation
+              </a>
+            </div>
+            <div className="flex items-center gap-2 text-sm">
+              <GitBranch className="h-4 w-4 text-blue-500" />
+              <span>Project issue tracker (check repository)</span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }
