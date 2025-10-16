@@ -41,6 +41,7 @@ import { Check, ChevronsUpDown, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { api } from '@/services/api'
 import type { Activity, Database } from '@/types/api'
+import { useActivitySearch } from '@/hooks/useActivitySearch'
 
 interface AddInputDialogProps {
   open: boolean
@@ -67,8 +68,18 @@ export function AddInputDialog({
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null)
   const [activityOpen, setActivityOpen] = useState(false)
-  const [filteredActivities, setFilteredActivities] = useState<Activity[]>([])
+  const [allActivities, setAllActivities] = useState<Activity[]>([])
   const [loadingActivities, setLoadingActivities] = useState(false)
+
+  // Activity search with Fuse.js
+  const {
+    searchQuery: activitySearchQuery,
+    setSearchQuery: setActivitySearchQuery,
+    filteredActivities: searchedActivities,
+  } = useActivitySearch({
+    activities: allActivities,
+    threshold: 0.3,
+  })
 
   // New activity creation
   const [newDatabase, setNewDatabase] = useState<string>('')
@@ -81,14 +92,24 @@ export function AddInputDialog({
   const [biosphereDatabase, setBiosphereDatabase] = useState<string>('')
   const [selectedBiosphereFlow, setSelectedBiosphereFlow] = useState<Activity | null>(null)
   const [biosphereFlowOpen, setBiosphereFlowOpen] = useState(false)
-  const [biosphereFlows, setBiosphereFlows] = useState<Activity[]>([])
+  const [allBiosphereFlows, setAllBiosphereFlows] = useState<Activity[]>([])
   const [loadingBiosphereFlows, setLoadingBiosphereFlows] = useState(false)
+
+  // Biosphere flow search with Fuse.js
+  const {
+    searchQuery: biosphereSearchQuery,
+    setSearchQuery: setBiosphereSearchQuery,
+    filteredActivities: searchedBiosphereFlows,
+  } = useActivitySearch({
+    activities: allBiosphereFlows,
+    threshold: 0.3,
+  })
 
   // Fetch activities when database changes
   useEffect(() => {
     const fetchActivities = async () => {
       if (!selectedDatabase) {
-        setFilteredActivities([])
+        setAllActivities([])
         setSelectedActivity(null)
         return
       }
@@ -98,10 +119,10 @@ export function AddInputDialog({
       setLoadingActivities(true)
       try {
         const result = await api.getActivities(selectedDatabase, 0, 50000)
-        setFilteredActivities(result.activities)
+        setAllActivities(result.activities)
       } catch (error) {
         console.error('Failed to load activities:', error)
-        setFilteredActivities([])
+        setAllActivities([])
       } finally {
         setLoadingActivities(false)
       }
@@ -114,7 +135,7 @@ export function AddInputDialog({
   useEffect(() => {
     const fetchBiosphereFlows = async () => {
       if (!biosphereDatabase) {
-        setBiosphereFlows([])
+        setAllBiosphereFlows([])
         setSelectedBiosphereFlow(null)
         return
       }
@@ -124,10 +145,10 @@ export function AddInputDialog({
       setLoadingBiosphereFlows(true)
       try {
         const result = await api.getActivities(biosphereDatabase, 0, 50000)
-        setBiosphereFlows(result.activities)
+        setAllBiosphereFlows(result.activities)
       } catch (error) {
         console.error('Failed to load biosphere flows:', error)
-        setBiosphereFlows([])
+        setAllBiosphereFlows([])
       } finally {
         setLoadingBiosphereFlows(false)
       }
@@ -142,6 +163,7 @@ export function AddInputDialog({
       setMode('existing')
       setSelectedDatabase('')
       setSelectedActivity(null)
+      setActivitySearchQuery('')
       setNewDatabase('')
       setNewCode('')
       setNewName('')
@@ -149,8 +171,9 @@ export function AddInputDialog({
       setNewLocation('GLO')
       setBiosphereDatabase('')
       setSelectedBiosphereFlow(null)
+      setBiosphereSearchQuery('')
     }
-  }, [open])
+  }, [open, setActivitySearchQuery, setBiosphereSearchQuery])
 
   const handleSelectExisting = () => {
     if (selectedActivity) {
@@ -246,8 +269,12 @@ export function AddInputDialog({
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-[550px] p-0" align="start">
-                    <Command>
-                      <CommandInput placeholder="Search activities..." />
+                    <Command shouldFilter={false}>
+                      <CommandInput
+                        placeholder="Search activities..."
+                        value={activitySearchQuery}
+                        onValueChange={setActivitySearchQuery}
+                      />
                       <CommandList>
                         {loadingActivities ? (
                           <div className="flex items-center justify-center p-4">
@@ -260,7 +287,7 @@ export function AddInputDialog({
                           <>
                             <CommandEmpty>No activities found.</CommandEmpty>
                             <CommandGroup>
-                              {filteredActivities.slice(0, 100).map((activity) => (
+                              {searchedActivities.slice(0, 10000).map((activity) => (
                                 <CommandItem
                                   key={`${activity.database}-${activity.code}`}
                                   value={`${activity.name} ${activity.location} ${activity.code}`}
@@ -417,8 +444,12 @@ export function AddInputDialog({
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-[550px] p-0" align="start">
-                    <Command>
-                      <CommandInput placeholder="Search flows..." />
+                    <Command shouldFilter={false}>
+                      <CommandInput
+                        placeholder="Search flows..."
+                        value={biosphereSearchQuery}
+                        onValueChange={setBiosphereSearchQuery}
+                      />
                       <CommandList>
                         {loadingBiosphereFlows ? (
                           <div className="flex items-center justify-center p-4">
@@ -431,7 +462,7 @@ export function AddInputDialog({
                           <>
                             <CommandEmpty>No elementary flows found.</CommandEmpty>
                             <CommandGroup>
-                              {biosphereFlows.slice(0, 100).map((flow) => (
+                              {searchedBiosphereFlows.slice(0, 10000).map((flow) => (
                                 <CommandItem
                                   key={`${flow.database}-${flow.code}`}
                                   value={`${flow.name} ${flow.location} ${flow.code}`}
