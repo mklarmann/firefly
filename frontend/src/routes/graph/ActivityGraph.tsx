@@ -46,6 +46,7 @@ import { ActivityDetailSheet } from '@/components/ActivityDetailSheet'
 import { ActivitySelector } from '@/components/graph/ActivitySelector'
 import { GraphDisplaySettings } from '@/components/graph/GraphDisplaySettings'
 import { GraphToolbar } from '@/components/graph/GraphToolbar'
+import { useSidebar } from '@/components/ui/sidebar'
 import type { Connection } from '@xyflow/react'
 import {
   Dialog,
@@ -90,6 +91,7 @@ function ActivityGraphInner() {
   const { currentProject, databases, fetchProjects, fetchDatabases, isLoading, error } =
     useAppStore()
   const { fitView, screenToFlowPosition } = useReactFlow()
+  const { state: sidebarState } = useSidebar()
 
   // The actual activity displayed as the center of the graph
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null)
@@ -1627,7 +1629,7 @@ function ActivityGraphInner() {
   }
 
   return (
-    <div className="fixed top-14 left-0 right-0 bottom-0 md:left-[var(--sidebar-width)]">
+    <div className={`fixed top-14 left-0 right-0 bottom-0 ${sidebarState === 'expanded' ? 'md:left-[var(--sidebar-width)]' : 'md:left-[var(--sidebar-width-icon)]'}`}>
       {/* Floating Toolbar */}
       {currentProject && (
         <GraphToolbar
