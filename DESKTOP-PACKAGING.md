@@ -2,7 +2,7 @@
 
 ## Overview
 
-This guide explains how to package the Web Activity Browser as a standalone desktop application using Electron. The desktop app bundles the React frontend, FastAPI backend, and Python runtime into a single executable for Windows, macOS, and Linux.
+This guide explains how to package the Brightway Firefly as a standalone desktop application using Electron. The desktop app bundles the React frontend, FastAPI backend, and Python runtime into a single executable for Windows, macOS, and Linux.
 
 **Key Features:**
 - 🖥️ Native desktop application (no browser required)
@@ -132,7 +132,7 @@ async function createWindow() {
       preload: path.join(__dirname, 'preload.js')
     },
     icon: path.join(__dirname, '../assets/icon.png'),
-    title: 'Web Activity Browser',
+    title: 'Brightway Firefly',
     show: false  // Don't show until ready
   })
 
@@ -425,7 +425,7 @@ function createMenu(mainWindow) {
   const template = [
     // App menu (macOS only)
     ...(isMac ? [{
-      label: 'Web Activity Browser',
+      label: 'Brightway Firefly',
       submenu: [
         { role: 'about' },
         { type: 'separator' },
@@ -555,8 +555,8 @@ function createMenu(mainWindow) {
           click: () => {
             dialog.showMessageBox(mainWindow, {
               type: 'info',
-              title: 'About Web Activity Browser',
-              message: 'Web Activity Browser',
+              title: 'About Brightway Firefly',
+              message: 'Brightway Firefly',
               detail: 'Version 1.0.0\n\nA desktop application for browsing Brightway2 LCA activities.',
               buttons: ['OK']
             })
@@ -602,7 +602,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 ```json
 {
   "name": "web-activity-browser-desktop",
-  "productName": "Web Activity Browser",
+  "productName": "Brightway Firefly",
   "version": "1.0.0",
   "description": "Desktop application for browsing Brightway2 LCA activities",
   "main": "electron/main.js",
@@ -635,7 +635,7 @@ const path = require('path')
 
 module.exports = {
   packagerConfig: {
-    name: 'Web Activity Browser',
+    name: 'Brightway Firefly',
     executableName: 'web-activity-browser',
     icon: path.join(__dirname, 'assets', 'icon'),
     appBundleId: 'com.yourorg.web-activity-browser',
@@ -691,7 +691,7 @@ module.exports = {
         format: 'ULFO',
         icon: path.join(__dirname, 'assets', 'icon.icns'),
         background: path.join(__dirname, 'assets', 'dmg-background.png'),
-        name: 'Web Activity Browser'
+        name: 'Brightway Firefly'
       }
     },
 
@@ -887,7 +887,7 @@ test.describe('Desktop App', () => {
   })
 
   test('should open window', async () => {
-    expect(await window.title()).toBe('Web Activity Browser')
+    expect(await window.title()).toBe('Brightway Firefly')
   })
 
   test('should start backend', async () => {

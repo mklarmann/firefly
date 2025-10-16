@@ -194,7 +194,7 @@ Is Admin: True
 **Backend Server Started:**
 ```
 INFO: Uvicorn running on http://127.0.0.1:8000
-INFO: Starting Web Activity Browser v0.1.0
+INFO: Starting Brightway Firefly v0.1.0
 INFO: Multi-user mode: disabled
 ```
 
@@ -207,7 +207,7 @@ $ curl http://localhost:8000/health
 {
   "status": "healthy",
   "version": "0.1.0",
-  "project": "Web Activity Browser"
+  "project": "Brightway Firefly"
 }
 ```
 ✅ **PASS**

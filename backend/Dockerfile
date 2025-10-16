@@ -1,4 +1,4 @@
-# Backend Dockerfile for Web Activity Browser
+# Backend Dockerfile for Brightway Firefly
 FROM python:3.13-slim
 
 # Set working directory

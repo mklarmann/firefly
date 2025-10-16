@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 /**
- * E2E tests for the Web Activity Browser
+ * E2E tests for the Brightway Firefly
  *
  * These tests verify the complete user journey through the application:
  * 1. Project browsing and switching
@@ -11,7 +11,7 @@ import { test, expect } from '@playwright/test';
  * 5. Activity detail modal
  */
 
-test.describe('Web Activity Browser', () => {
+test.describe('Brightway Firefly', () => {
   test.beforeEach(async ({ page }) => {
     // Navigate to the application
     await page.goto('/');

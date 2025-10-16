@@ -1,4 +1,4 @@
-# Feature Gap Analysis: Web Activity Browser vs Original Activity Browser
+# Feature Gap Analysis: Brightway Firefly vs Original Activity Browser
 
 **Date**: 2025-01-13
 **Current Phase**: Phase 1.5 Complete (Basic browsing functionality)
@@ -6,7 +6,7 @@
 
 ## Executive Summary
 
-The current Web Activity Browser implements **basic data browsing** functionality (Phase 1 + 1.5), but lacks the **core LCA calculation and impact assessment features** that make the original Activity Browser a complete LCA tool.
+The current Brightway Firefly implements **basic data browsing** functionality (Phase 1 + 1.5), but lacks the **core LCA calculation and impact assessment features** that make the original Activity Browser a complete LCA tool.
 
 This document identifies the critical gaps and proposes an implementation roadmap for Phase 3.
 
@@ -777,7 +777,7 @@ test('should perform LCA calculation and display results', async ({ page }) => {
 
 ## Conclusion
 
-The current Web Activity Browser successfully implements **data browsing** (Phase 1 + 1.5), but to become a complete LCA tool, it needs **LCA calculation capabilities** (Phase 3).
+The current Brightway Firefly successfully implements **data browsing** (Phase 1 + 1.5), but to become a complete LCA tool, it needs **LCA calculation capabilities** (Phase 3).
 
 **Immediate Next Steps:**
 1. Implement backend LCA service (`lca_service.py`)

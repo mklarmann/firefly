@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create an admin user for the Web Activity Browser.
+"""Create an admin user for the Brightway Firefly.
 
 Usage:
     python scripts/create_admin.py --username admin --email admin@example.com --password <password>

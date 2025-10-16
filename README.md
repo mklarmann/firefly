@@ -1,4 +1,4 @@
-# Web Activity Browser
+# Brightway Firefly
 
 A modern web-based interface for browsing and managing Brightway Life Cycle Assessment (LCA) data.
 
@@ -9,7 +9,7 @@ A modern web-based interface for browsing and managing Brightway Life Cycle Asse
 
 ## Overview
 
-The Web Activity Browser provides an intuitive interface for exploring Brightway projects, databases, and activities. Built with modern technologies, it offers fast, responsive browsing of LCA data with advanced search and filtering capabilities.
+The Brightway Firefly provides an intuitive interface for exploring Brightway projects, databases, and activities. Built with modern technologies, it offers fast, responsive browsing of LCA data with advanced search and filtering capabilities.
 
 ### Key Features
 
@@ -481,11 +481,12 @@ Built with:
 - 📋 Future: Create/edit/duplicate activities
 - 📋 Future: Bulk exchange operations
 
-**Phase 2 (📋 Later)** - Multi-user
-- Authentication and authorization
-- User sessions
-- Background workers
-- Redis session management
+**Phase 2 (✅ Complete)** - Multi-user
+- ✅ JWT authentication and authorization
+- ✅ User sessions with Redis
+- ✅ Background worker processes
+- ✅ Process Manager for session isolation
+- ✅ IPC via multiprocessing Queues
 
 ---
 

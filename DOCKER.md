@@ -1,6 +1,6 @@
 # Docker Deployment Guide
 
-This guide explains how to run the Web Activity Browser using Docker and Docker Compose.
+This guide explains how to run the Brightway Firefly using Docker and Docker Compose.
 
 ## Prerequisites
 

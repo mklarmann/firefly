@@ -1,4 +1,4 @@
-# GitLab CI/CD Configuration for Web Activity Browser
+# GitLab CI/CD Configuration for Brightway Firefly
 # Tests full project setup from scratch and runs all tests
 
 stages:

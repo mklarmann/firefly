@@ -1,4 +1,4 @@
-# Web Activity Browser - Backend
+# Brightway Firefly - Backend
 
 FastAPI backend for Brightway LCA web interface.
 

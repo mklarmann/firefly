@@ -1,3 +1,3 @@
-"""Web Activity Browser Backend Application."""
+"""Brightway Firefly Backend Application."""
 
 __version__ = "0.1.0"

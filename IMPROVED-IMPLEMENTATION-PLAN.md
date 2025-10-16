@@ -1,4 +1,4 @@
-# Web Activity Browser - Comprehensive Implementation Plan v2.0
+# Brightway Firefly - Comprehensive Implementation Plan v2.0
 
 ## Executive Summary
 
@@ -54,7 +54,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 app = FastAPI(
-    title="Web Activity Browser API",
+    title="Brightway Firefly API",
     version="0.1.0",
     description="REST API for Brightway LCA Activity Browser"
 )
@@ -74,7 +74,7 @@ async def health_check():
 
 @app.get("/")
 async def root():
-    return {"message": "Web Activity Browser API"}
+    return {"message": "Brightway Firefly API"}
 
 if __name__ == "__main__":
     import uvicorn
@@ -91,7 +91,7 @@ import os
 class Settings(BaseSettings):
     # API Settings
     API_V1_STR: str = "/api/v1"
-    PROJECT_NAME: str = "Web Activity Browser"
+    PROJECT_NAME: str = "Brightway Firefly"
 
     # CORS
     BACKEND_CORS_ORIGINS: list = ["http://localhost:5173", "http://localhost:3000"]
