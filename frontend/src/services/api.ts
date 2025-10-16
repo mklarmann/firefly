@@ -1,7 +1,7 @@
 /**
  * API client for backend communication
  */
-import axios, { AxiosError } from 'axios'
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { invoke } from '@tauri-apps/api/core'
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
 import { useAppStore } from '@/stores/appStore'
@@ -30,7 +30,7 @@ import type {
 const isTauri = '__TAURI_INTERNALS__' in window
 
 // Tauri HTTP adapter for axios
-const tauriHttpAdapter = async (config: any) => {
+const tauriHttpAdapter = async (config: InternalAxiosRequestConfig) => {
   // Build full URL from baseURL + url
   let fullUrl = config.url
   if (config.baseURL && !config.url.startsWith('http')) {
@@ -60,14 +60,15 @@ const tauriHttpAdapter = async (config: any) => {
       config,
       request: {},
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[Tauri HTTP] Request failed:', error)
+    const err = error as { code?: string; message?: string; response?: unknown }
     throw {
       config,
-      code: error.code || 'ERR_NETWORK',
-      message: error.message || 'Network Error',
+      code: err.code || 'ERR_NETWORK',
+      message: err.message || 'Network Error',
       request: {},
-      response: error.response,
+      response: err.response,
     }
   }
 }
