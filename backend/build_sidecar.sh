@@ -23,8 +23,16 @@ elif [[ "$OSTYPE" == "linux-gnu"* ]]; then
         TARGET_TRIPLE="aarch64-unknown-linux-gnu"
     fi
 elif [[ "$OSTYPE" == "msys" ]] || [[ "$OSTYPE" == "win32" ]]; then
-    # Windows
-    TARGET_TRIPLE="x86_64-pc-windows-msvc"
+    # Windows - detect which Rust toolchain is installed (MSVC or GNU)
+    # Check for rustc and get the default target
+    if command -v rustc &> /dev/null; then
+        TARGET_TRIPLE=$(rustc -vV | grep 'host:' | awk '{print $2}')
+        echo "Detected Rust target from rustc: $TARGET_TRIPLE"
+    else
+        # Fallback to MSVC if rustc not found
+        TARGET_TRIPLE="x86_64-pc-windows-msvc"
+        echo "rustc not found, defaulting to: $TARGET_TRIPLE"
+    fi
 fi
 
 echo "Target platform: $TARGET_TRIPLE"
