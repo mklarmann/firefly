@@ -288,10 +288,11 @@ docker:backend:
     - echo "  - $IMAGE_TAG_BRANCH"
     - echo "  - $IMAGE_TAG_SHA"
     - echo "  - $IMAGE_TAG_LATEST"
-  only:
-    - main
-    - develop
-    - tags
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH == "deployment"
+    - if: $CI_COMMIT_TAG
 
 docker:frontend:
   stage: docker
@@ -329,10 +330,11 @@ docker:frontend:
     - echo "  - $IMAGE_TAG_BRANCH"
     - echo "  - $IMAGE_TAG_SHA"
     - echo "  - $IMAGE_TAG_LATEST"
-  only:
-    - main
-    - develop
-    - tags
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH == "deployment"
+    - if: $CI_COMMIT_TAG
 
 # ============================================================================
 # E2E TESTS (Optional - requires running backend)
