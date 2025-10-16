@@ -350,6 +350,10 @@ class ProcessManager:
             # Spawn temporary worker
             await self._spawn_worker(temp_project)
 
+            # Grant user owner permission on temporary project for restore operation
+            if settings.MULTI_USER:
+                self.permissions_db.grant_permission(user_id, temp_project, "owner")
+
             try:
                 # Execute restore via worker
                 result = await self.execute_operation(
@@ -384,6 +388,10 @@ class ProcessManager:
             finally:
                 # Clean up temporary worker
                 await self.terminate_worker(temp_project)
+
+                # Clean up temporary permission
+                if settings.MULTI_USER:
+                    self.permissions_db.revoke_permission(user_id, temp_project)
 
         except HTTPException:
             raise
