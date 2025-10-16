@@ -16,7 +16,7 @@
       "../README-DMG.md"
     ],
     "externalBin": [
-      "binaries/activity_browser_backend"
+      "activity_browser_backend"
     ],
     "icon": [
       "icons/32x32.png",
@@ -55,7 +55,7 @@
               "identifier": "shell:allow-execute",
               "allow": [
                 {
-                  "name": "binaries/activity_browser_backend",
+                  "name": "activity_browser_backend",
                   "sidecar": true
                 }
               ]
