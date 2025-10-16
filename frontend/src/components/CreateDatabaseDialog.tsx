@@ -16,7 +16,7 @@ import { Loader2, Database as DatabaseIcon } from 'lucide-react'
 interface CreateDatabaseDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onDatabaseCreated: () => void
+  onDatabaseCreated: (databaseName: string) => void
 }
 
 export function CreateDatabaseDialog({
@@ -38,11 +38,12 @@ export function CreateDatabaseDialog({
     setError(null)
 
     try {
-      await api.createDatabase(databaseName.trim())
+      const createdDbName = databaseName.trim()
+      await api.createDatabase(createdDbName)
 
-      // Close dialog and notify parent
+      // Close dialog and notify parent with the created database name
       onOpenChange(false)
-      onDatabaseCreated()
+      onDatabaseCreated(createdDbName)
 
       // Reset form
       setDatabaseName('')

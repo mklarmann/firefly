@@ -35,35 +35,17 @@ import {
 import { useAppStore } from '@/stores/appStore'
 import { api } from '@/services/api'
 import type { Activity, ActivityDetail } from '@/types/api'
-import { DatabasesPanel } from '@/components/DatabasesPanel'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Loader2, Network, Check, ChevronsUpDown, Plus } from 'lucide-react'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
-import { cn } from '@/lib/utils'
+import { Input } from '@/components/ui/input'
+import { Loader2, Network } from 'lucide-react'
 import ActivityNode, { type ActivityNodeData } from '@/components/graph/ActivityNode'
 import EditableEdge, { type EditableEdgeData } from '@/components/graph/EditableEdge'
 import { AddInputDialog } from '@/components/graph/AddInputDialog'
 import { ActivityDetailSheet } from '@/components/ActivityDetailSheet'
+import { ActivitySelector } from '@/components/graph/ActivitySelector'
+import { GraphDisplaySettings } from '@/components/graph/GraphDisplaySettings'
+import { GraphToolbar } from '@/components/graph/GraphToolbar'
 import type { Connection } from '@xyflow/react'
 import {
   Dialog,
@@ -73,7 +55,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 
 type GraphNode = Node<ActivityNodeData, 'activity'>
 type GraphEdge = Edge<EditableEdgeData, 'editable'>
@@ -109,12 +90,23 @@ function ActivityGraphInner() {
   const { currentProject, databases, fetchProjects, fetchDatabases, isLoading, error } =
     useAppStore()
   const { fitView } = useReactFlow()
-  const [selectedDatabase, setSelectedDatabase] = useState<string>('')
-  const [activities, setActivities] = useState<Activity[]>([])
-  const [, setLoadingActivities] = useState(false)
+
+  // The actual activity displayed as the center of the graph
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null)
+
+  // Separate state for "Open Activity" panel (UI state)
+  const [openSelectedDatabase, setOpenSelectedDatabase] = useState<string>('')
+  const [openSelectedActivity, setOpenSelectedActivity] = useState<Activity | null>(null)
+
+  // Separate state for "Add Activity" panel (UI state)
+  const [addSelectedDatabase, setAddSelectedDatabase] = useState<string>('')
+  const [addSelectedActivity, setAddSelectedActivity] = useState<Activity | null>(null)
+
+  // Track which sheet is open (for controlling open/close behavior)
+  const [isOpenSheetOpen, setIsOpenSheetOpen] = useState(false)
+  const [isAddSheetOpen, setIsAddSheetOpen] = useState(false)
+
   const [loadingGraph, setLoadingGraph] = useState(false)
-  const [open, setOpen] = useState(false)
 
   // Depth controls
   const [inputDepth, setInputDepth] = useState<number>(1)
@@ -152,8 +144,6 @@ function ActivityGraphInner() {
     productionAmount: 1,
   })
 
-  // New database dialog state
-  const [createDatabaseDialogOpen, setCreateDatabaseDialogOpen] = useState(false)
 
   const [nodes, setNodes, onNodesChange] = useNodesState<GraphNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<GraphEdge>([])
@@ -619,7 +609,7 @@ function ActivityGraphInner() {
 
   // Handle creating standalone activity
   const handleCreateStandaloneActivity = useCallback(async () => {
-    if (!selectedDatabase || !currentProject) return
+    if (!openSelectedDatabase || !currentProject) return
 
     const { name, code, unit, location, productionAmount } = newActivityForm
 
@@ -630,18 +620,18 @@ function ActivityGraphInner() {
 
     try {
       // Create activity in backend
-      await api.createActivity(selectedDatabase, code, name, unit, location)
+      await api.createActivity(openSelectedDatabase, code, name, unit, location)
 
       // Update the production exchange amount if different from 1
       if (productionAmount !== 1) {
         try {
           // Get the activity detail to find the production exchange
-          const detail = await api.getActivity(selectedDatabase, code)
+          const detail = await api.getActivity(openSelectedDatabase, code)
           if (detail.exchanges.production && detail.exchanges.production.length > 0) {
             const prodExchange = detail.exchanges.production[0]
             if (prodExchange.input_key) {
               await api.updateExchange(
-                selectedDatabase,
+                openSelectedDatabase,
                 code,
                 prodExchange.input_key[0],
                 prodExchange.input_key[1],
@@ -656,12 +646,12 @@ function ActivityGraphInner() {
 
       // Create activity object
       const newActivity: Activity = {
-        key: [selectedDatabase, code],
+        key: [openSelectedDatabase, code],
         name,
         code,
         unit,
         location,
-        database: selectedDatabase,
+        database: openSelectedDatabase,
       }
 
       // Set as selected activity (this will trigger buildGraph)
@@ -676,15 +666,11 @@ function ActivityGraphInner() {
         location: 'GLO',
         productionAmount: 1,
       })
-
-      // Reload activities list
-      const result = await api.getActivities(selectedDatabase, 0, 50000)
-      setActivities(result.activities)
     } catch (err) {
       console.error('Failed to create standalone activity:', err)
       // TODO: Show error toast
     }
-  }, [currentProject, selectedDatabase, newActivityForm, setActivities])
+  }, [currentProject, openSelectedDatabase, newActivityForm])
 
 
   // ============================================================================
@@ -1076,30 +1062,21 @@ function ActivityGraphInner() {
     fetchProjects()
   }, [fetchProjects])
 
-  // Load activities when database is selected
-  useEffect(() => {
-    const loadActivities = async () => {
-      if (!selectedDatabase || !currentProject) return
-
-      setLoadingActivities(true)
-      try {
-        const result = await api.getActivities(selectedDatabase, 0, 50000)
-        setActivities(result.activities)
-      } catch (err) {
-        console.error('Failed to load activities:', err)
-      } finally {
-        setLoadingActivities(false)
-      }
-    }
-
-    loadActivities()
-  }, [selectedDatabase, currentProject])
-
   // Build graph recursively
   const buildGraph = useCallback(async (centerActivity: Activity) => {
     if (!centerActivity) return
 
     setLoadingGraph(true)
+
+    // Preserve manually added nodes (those with depth: undefined)
+    const manuallyAddedNodes = nodes.filter(n => n.data.depth === undefined && !n.data.isCenter)
+    const manuallyAddedNodeIds = new Set(manuallyAddedNodes.map(n => n.id))
+
+    // Preserve edges connected to manually added nodes
+    const manualEdges = edges.filter(e =>
+      manuallyAddedNodeIds.has(e.source) || manuallyAddedNodeIds.has(e.target)
+    )
+
     const newNodes: GraphNode[] = []
     const newEdges: GraphEdge[] = []
     const visitedNodes = new Set<string>()
@@ -1354,11 +1331,8 @@ function ActivityGraphInner() {
         // Store node depth in ref for expand handler
         nodeDepthsRef.current.set(nodeId, position.depth)
 
-        // Find activity info - first check our map, then fall back to the activities array
-        let activityInfo = activityInfoMap.get(nodeId)
-        if (!activityInfo) {
-          activityInfo = activities.find(a => a.database === db && a.code === code)
-        }
+        // Find activity info from our map (populated during traversal)
+        const activityInfo = activityInfoMap.get(nodeId)
 
         let x = 0
         let y = 0
@@ -1411,7 +1385,7 @@ function ActivityGraphInner() {
       console.log('Final nodes:', newNodes)
       console.log('Final edges:', newEdges)
 
-      // Add handlers to all nodes
+      // Add handlers to all nodes (both auto-generated and manually added)
       const nodesWithHandlers = newNodes.map(node => ({
         ...node,
         data: {
@@ -1422,18 +1396,40 @@ function ActivityGraphInner() {
         },
       }))
 
-      setNodes(nodesWithHandlers)
-      setEdges(newEdges)
+      // Add manually added nodes with updated handlers
+      const manualNodesWithHandlers = manuallyAddedNodes.map(node => ({
+        ...node,
+        data: {
+          ...node.data,
+          onToggleCollapse: handleToggleCollapse,
+          onNodeClick: handleNodeClick,
+          onExpand: handleNodeExpand,
+        },
+      }))
+
+      // Combine auto-generated nodes with manually added nodes
+      const allNodes = [...nodesWithHandlers, ...manualNodesWithHandlers]
+
+      // Combine auto-generated edges with manual edges
+      const allEdges = [...newEdges, ...manualEdges]
+
+      setNodes(allNodes)
+      setEdges(allEdges)
+
+      console.log(`Total nodes (including manual): ${allNodes.length}`)
+      console.log(`Total edges (including manual): ${allEdges.length}`)
     } catch (err) {
       console.error('Failed to build graph:', err)
     } finally {
       setLoadingGraph(false)
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     currentProject,
     inputDepth,
     nodeDepthOverrides,
-    activities,
+    // Note: nodes and edges are accessed from closure to preserve manually added nodes
+    // Not included in deps to avoid infinite loops
     setNodes,
     setEdges,
     handleAmountChange,
@@ -1443,18 +1439,106 @@ function ActivityGraphInner() {
     handleNodeExpand,
   ])
 
-  const handleActivitySelect = (activityCode: string) => {
-    const activity = activities.find(a => a.code === activityCode)
-    if (activity) {
-      setSelectedActivity(activity)
-      setOpen(false)
-    }
+  // Handle activity selection from "Open Activity" panel
+  const handleOpenActivitySelect = (activity: Activity) => {
+    setOpenSelectedActivity(activity)
+    setSelectedActivity(activity)
+    // Auto-close the open sheet after selection
+    setIsOpenSheetOpen(false)
   }
+
+  // Handle activity selection from "Add Activity" panel (just stores selection)
+  const handleAddActivitySelect = useCallback((activity: Activity) => {
+    setAddSelectedActivity(activity)
+  }, [])
+
+  // Handle actually adding the selected activity to the graph
+  const handleAddToGraph = useCallback(async () => {
+    if (!addSelectedActivity) return
+
+    const activity = addSelectedActivity
+    const nodeId = `${activity.database}::${activity.code}`
+
+    // Check if node already exists
+    const existingNode = nodes.find(n => n.id === nodeId)
+    if (existingNode) {
+      console.log('Activity already exists in graph:', nodeId)
+      return
+    }
+
+    try {
+      if (!currentProject) return
+
+      // Fetch activity details to get unit and other info
+      const activityDetail = await api.getActivity(activity.database, activity.code)
+
+      // Calculate position for new node (place it to the right and down from center)
+      // Find center node to position relative to it
+      const centerNode = nodes.find(n => n.data.isCenter)
+      const baseX = centerNode ? centerNode.position.x : 0
+      const baseY = centerNode ? centerNode.position.y : 0
+
+      // Position new nodes in a staggered pattern below and to the right
+      const existingAddedNodes = nodes.filter(n => !n.data.isCenter && n.data.depth === undefined)
+      const offsetIndex = existingAddedNodes.length
+      const newX = baseX + 300 + (offsetIndex % 3) * 100
+      const newY = baseY + 300 + Math.floor(offsetIndex / 3) * 150
+
+      // Create new standalone node
+      const newNode: GraphNode = {
+        id: nodeId,
+        type: 'activity',
+        position: { x: newX, y: newY },
+        data: {
+          label: activityDetail.name,
+          name: activityDetail.name,
+          location: activityDetail.location || 'Unknown',
+          database: activity.database,
+          code: activity.code,
+          unit: activityDetail.unit || '',
+          isCenter: false,
+          depth: undefined, // Mark as manually added (no depth)
+          direction: 'input',
+          isBiosphere: activity.database.toLowerCase().includes('biosphere'),
+          onToggleCollapse: handleToggleCollapse,
+          onNodeClick: handleNodeClick,
+        },
+      }
+
+      // Add node to graph
+      setNodes((nds) => [...nds, newNode])
+
+      console.log('Added standalone activity to graph:', nodeId)
+
+      // Clear selection after adding
+      setAddSelectedActivity(null)
+
+      // Don't close the add panel - user might want to add more
+    } catch (err) {
+      console.error('Failed to add activity:', err)
+      // TODO: Show error toast
+    }
+  }, [addSelectedActivity, nodes, currentProject, handleToggleCollapse, handleNodeClick, setNodes])
 
   // Reset depth overrides when activity or global depth changes
   useEffect(() => {
     setNodeDepthOverrides(new Map())
   }, [selectedActivity, inputDepth])
+
+  // Auto-select center node's database when add sheet opens
+  useEffect(() => {
+    if (isAddSheetOpen && selectedActivity) {
+      setAddSelectedDatabase(selectedActivity.database)
+      setAddSelectedActivity(null) // Reset activity selection
+    }
+  }, [isAddSheetOpen, selectedActivity])
+
+  // Reset add panel's activity selection when add sheet opens
+  useEffect(() => {
+    if (isAddSheetOpen) {
+      setAddSelectedActivity(null)
+    }
+  }, [isAddSheetOpen])
 
   // Auto-build graph when activity or depth settings change
   useEffect(() => {
@@ -1522,156 +1606,67 @@ function ActivityGraphInner() {
   }
 
   return (
-    <div className="space-y-4">
-      {/* Controls Row - Side by Side */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Database Selection */}
-        {currentProject && (
-          <div className="bg-card p-4 rounded-lg border">
-            <div className="flex items-center justify-between mb-2">
-              <Label className="text-sm font-medium">Database</Label>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCreateDatabaseDialogOpen(true)}
-                data-testid="create-database-button"
-              >
-                <Plus className="h-3.5 w-3.5 mr-1" />
-                New
-              </Button>
-            </div>
-            <DatabasesPanel
+    <div className="fixed top-14 left-0 right-0 bottom-0 md:left-[var(--sidebar-width)]">
+      {/* Floating Toolbar */}
+      {currentProject && (
+        <GraphToolbar
+          openSheetContent={
+            <ActivitySelector
               databases={databases}
-              selectedDatabase={selectedDatabase}
-              onSelectDatabase={setSelectedDatabase}
-              onDatabaseCreated={fetchDatabases}
-              createDialogOpen={createDatabaseDialogOpen}
-              onCreateDialogChange={setCreateDatabaseDialogOpen}
+              selectedDatabase={openSelectedDatabase}
+              selectedActivity={openSelectedActivity}
+              onSelectDatabase={setOpenSelectedDatabase}
+              onSelectActivity={handleOpenActivitySelect}
+              onDatabaseCreated={(databaseName) => {
+                fetchDatabases()
+                setOpenSelectedDatabase(databaseName)
+              }}
             />
-          </div>
-        )}
-
-        {/* Activity Selection */}
-        {selectedDatabase && (
-          <div className="bg-card p-4 rounded-lg border">
-            <div className="flex items-center justify-between mb-2">
-              <Label htmlFor="activity-select" className="text-sm font-medium">
-                Activity
-              </Label>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setNewActivityDialogOpen(true)}
-                data-testid="new-activity-button"
-              >
-                <Plus className="h-3.5 w-3.5 mr-1" />
-                New
-              </Button>
-            </div>
-            <Popover open={open} onOpenChange={setOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  id="activity-select"
-                  variant="outline"
-                  role="combobox"
-                  aria-expanded={open}
-                  className="w-full justify-between"
-                  data-testid="activity-select-button"
-                >
-                  {selectedActivity ? (
-                    <span className="truncate">
-                      {selectedActivity.name}
-                    </span>
-                  ) : (
-                    "Select activity..."
-                  )}
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[600px] p-0" align="start">
-                <Command>
-                  <CommandInput placeholder="Search activities..." />
-                  <CommandList>
-                    <CommandEmpty>No activities found.</CommandEmpty>
-                    <CommandGroup>
-                      {activities.map((activity) => (
-                        <CommandItem
-                          key={`${activity.database}-${activity.code}`}
-                          value={`${activity.name} ${activity.location} ${activity.code}`}
-                          onSelect={() => handleActivitySelect(activity.code)}
-                          data-testid={`activity-option-${activity.code}`}
-                        >
-                          <Check
-                            className={cn(
-                              "mr-2 h-4 w-4",
-                              selectedActivity?.code === activity.code ? "opacity-100" : "opacity-0"
-                            )}
-                          />
-                          <div className="flex-1 overflow-hidden">
-                            <div className="font-medium truncate">{activity.name}</div>
-                            <div className="text-sm text-muted-foreground truncate">
-                              {activity.location} • {activity.unit}
-                            </div>
-                          </div>
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
-          </div>
-        )}
-
-        {/* Graph Display Settings */}
-        {selectedActivity && (
-          <div className="bg-card p-4 rounded-lg border">
-            <div className="space-y-2">
-              <div className="flex items-center gap-3">
-                <Label htmlFor="input-depth" className="text-sm w-24 shrink-0">
-                  Graph Depth:
-                </Label>
-                <Select
-                  value={inputDepth.toString()}
-                  onValueChange={(val) => setInputDepth(parseInt(val))}
-                >
-                  <SelectTrigger id="input-depth" data-testid="input-depth-select" className="flex-1">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[0, 1, 2, 3, 4, 5].map((depth) => (
-                      <SelectItem key={depth} value={depth.toString()}>
-                        {depth} level{depth !== 1 ? 's' : ''}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+          }
+          addSheetContent={
+            <div className="flex flex-col h-full">
+              <div className="flex-1 overflow-auto">
+                <ActivitySelector
+                  databases={databases}
+                  selectedDatabase={addSelectedDatabase}
+                  selectedActivity={addSelectedActivity}
+                  onSelectDatabase={setAddSelectedDatabase}
+                  onSelectActivity={handleAddActivitySelect}
+                  onDatabaseCreated={(databaseName) => {
+                    fetchDatabases()
+                    setAddSelectedDatabase(databaseName)
+                  }}
+                />
               </div>
-
-              {nodes.length > 0 && (
-                <div className="flex items-center gap-3">
-                  <Label htmlFor="layout-select" className="text-sm w-24 shrink-0">
-                    Graph Layout:
-                  </Label>
-                  <Select
-                    value={activeLayout}
-                    onValueChange={handleLayoutChange}
-                  >
-                    <SelectTrigger id="layout-select" data-testid="layout-select" className="flex-1">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="default">Default (Manual)</SelectItem>
-                      <SelectItem value="hierarchical">Hierarchical</SelectItem>
-                      <SelectItem value="force">Force-Directed</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
+              <div className="border-t p-4 bg-background">
+                <Button
+                  onClick={handleAddToGraph}
+                  disabled={!addSelectedActivity}
+                  className="w-full"
+                  data-testid="add-to-graph-button"
+                >
+                  Add to Graph
+                </Button>
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          }
+          displaySheetContent={
+            selectedActivity && (
+              <GraphDisplaySettings
+                inputDepth={inputDepth}
+                onInputDepthChange={setInputDepth}
+                activeLayout={activeLayout}
+                onLayoutChange={handleLayoutChange}
+                showLayoutSelector={nodes.length > 0}
+              />
+            )
+          }
+          onOpenSheetChange={setIsOpenSheetOpen}
+          onAddSheetChange={setIsAddSheetOpen}
+          openSheetOpen={isOpenSheetOpen}
+          addSheetOpen={isAddSheetOpen}
+        />
+      )}
 
       {/* Loading indicator - Floating */}
       {loadingGraph && (
@@ -1684,9 +1679,9 @@ function ActivityGraphInner() {
         </div>
       )}
 
-      {/* React Flow Graph */}
+      {/* React Flow Graph - Full Page */}
       {selectedActivity && nodes.length > 0 && (
-        <div className="h-[700px] border rounded-lg bg-background relative" data-testid="activity-graph">
+        <div className="absolute inset-0 bg-background" data-testid="activity-graph">
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -1757,23 +1752,14 @@ function ActivityGraphInner() {
       />
 
 
-      {/* Empty state */}
-      {!selectedDatabase && (
-        <div className="flex flex-col items-center justify-center p-12 border-2 border-dashed rounded-lg">
-          <Network className="h-12 w-12 text-muted-foreground mb-4" />
-          <h3 className="text-lg font-semibold mb-2">No Database Selected</h3>
-          <p className="text-muted-foreground text-center">
-            Select a database above to view activities and build a graph visualization
-          </p>
-        </div>
-      )}
-
-      {selectedDatabase && !selectedActivity && (
-        <div className="flex flex-col items-center justify-center p-12 border-2 border-dashed rounded-lg">
-          <Network className="h-12 w-12 text-muted-foreground mb-4" />
-          <h3 className="text-lg font-semibold mb-2">No Activity Selected</h3>
-          <p className="text-muted-foreground text-center">
-            Select an activity from the dropdown above to visualize its supply chain
+      {/* Empty state - Show when no activity is selected */}
+      {!selectedActivity && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-background">
+          <Network className="h-16 w-16 text-muted-foreground mb-6" />
+          <h3 className="text-2xl font-semibold mb-3">No Activity Selected</h3>
+          <p className="text-muted-foreground text-center mb-6 max-w-md">
+            Click the <strong>Open</strong> button in the top-left toolbar to select an activity
+            and visualize its supply chain
           </p>
         </div>
       )}

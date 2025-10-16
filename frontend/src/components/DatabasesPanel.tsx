@@ -28,7 +28,7 @@ interface DatabasesPanelProps {
   databases: Database[]
   selectedDatabase: string | null
   onSelectDatabase: (name: string) => void
-  onDatabaseCreated?: () => void
+  onDatabaseCreated?: (databaseName: string) => void
   createDialogOpen?: boolean
   onCreateDialogChange?: (open: boolean) => void
 }
@@ -48,8 +48,8 @@ export function DatabasesPanel({
     setOpen(false)
   }
 
-  const handleDatabaseCreated = () => {
-    onDatabaseCreated?.()
+  const handleDatabaseCreated = (databaseName: string) => {
+    onDatabaseCreated?.(databaseName)
   }
 
   const selectedDb = databases.find((db) => db.name === selectedDatabase)
