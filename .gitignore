@@ -78,7 +78,8 @@ backend/MANIFEST
 
 # PyInstaller
 backend/*.manifest
-backend/*.spec
+# NOTE: We keep activity_browser_backend.spec in version control
+# It's a hand-crafted configuration file, not auto-generated
 
 # Unit test / coverage reports
 backend/htmlcov/

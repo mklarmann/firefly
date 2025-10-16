@@ -336,8 +336,9 @@ fn main() {
                         println!("[Tauri] Starting bundled backend sidecar in production mode...");
 
                         // Use Tauri's sidecar API to launch the PyInstaller-bundled backend
+                        // Note: Tauri places externalBin directly in MacOS/ not in binaries/ subdirectory
                         let sidecar_command = app.shell()
-                            .sidecar("binaries/activity_browser_backend")
+                            .sidecar("activity_browser_backend")
                             .expect("Failed to create sidecar command");
 
                         println!("[Tauri] Spawning backend sidecar...");
