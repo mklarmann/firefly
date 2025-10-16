@@ -101,7 +101,7 @@ async def health_check():
     return {"status": "healthy", "version": settings.VERSION, "project": settings.PROJECT_NAME}
 
 
-@app.get("/config")
+@app.get(f"{settings.API_V1_STR}/config")
 async def get_config():
     """Get application configuration."""
     return {
