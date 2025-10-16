@@ -1,0 +1,23 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Start Backend",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/backend/app/main.py",
+            "cwd": "${workspaceFolder}/backend",
+            "console": "integratedTerminal",
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}/backend"
+            },
+            "args": [],
+            "justMyCode": false,
+            "subProcess": true,
+            "gevent": false,
+            "stopOnEntry": false,
+            "showReturnValue": true,
+            "redirectOutput": true
+        }
+    ]
+}

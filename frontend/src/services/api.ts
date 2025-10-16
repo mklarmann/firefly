@@ -2,6 +2,8 @@
  * API client for backend communication
  */
 import axios, { AxiosError } from 'axios'
+import { invoke } from '@tauri-apps/api/core'
+import { useAppStore } from '@/stores/appStore'
 import type {
   Project,
   Database,
@@ -11,31 +13,123 @@ import type {
   Method,
   LCARequest,
   LCAResponse,
-  ExchangeCreate,
-  ExchangeUpdate,
   ExchangeDeleteResponse,
   Activity,
+  ProjectPermissionsResponse,
+  PermissionGrantRequest,
+  PermissionResponse,
+  UserSearchResponse,
+  RemoteProject,
+  ProjectCreateRequest,
+  ProjectCreateResponse,
+  ProjectBackupResponse,
 } from '@/types/api'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+// Check if running in Tauri
+const isTauri = '__TAURI_INTERNALS__' in window
+
+// Backend configuration from Tauri
+interface BackendConfig {
+  mode: 'bundled' | 'localhost' | 'remote'
+  remote_url: string
+  local_port: number
+}
+
+// Get backend URL - either from Tauri config or environment variable
+async function getBackendUrl(): Promise<string> {
+  if (isTauri) {
+    try {
+      const config = await invoke<BackendConfig>('get_backend_config')
+      const url = await invoke<string>('get_backend_url', { config })
+      console.log('[API] Using Tauri backend URL:', url)
+      return url
+    } catch (error) {
+      console.error('[API] Failed to get Tauri backend config, using default:', error)
+      return import.meta.env.VITE_API_URL || 'http://localhost:8000'
+    }
+  }
+  // In browser (dev mode with Vite), use proxy or env variable
+  return import.meta.env.VITE_API_URL || 'http://localhost:8000'
+}
+
+// Initialize backend URL once at app startup
+let backendUrlPromise: Promise<string> | null = null
+
+function initializeBackendUrl(): Promise<string> {
+  if (!backendUrlPromise) {
+    backendUrlPromise = getBackendUrl()
+    backendUrlPromise.then(url => {
+      console.log('[API] Backend URL initialized:', url)
+    })
+  }
+  return backendUrlPromise
+}
 
 // Create axios instance with default config
 const apiClient = axios.create({
-  baseURL: `${API_BASE_URL}/api/v1`,
+  baseURL: '/api/v1', // Will be set dynamically by interceptor
   headers: {
     'Content-Type': 'application/json',
   },
   timeout: 30000, // 30 seconds
 })
 
+// Request interceptor to set the backend URL dynamically and add JWT token
+apiClient.interceptors.request.use(
+  async (config) => {
+    // Set backend URL dynamically
+    const backendUrl = await initializeBackendUrl()
+    config.baseURL = `${backendUrl}/api/v1`
+
+    // Add JWT token from localStorage (Zustand persist)
+    const authStorage = localStorage.getItem('auth-storage')
+    if (authStorage) {
+      try {
+        const { state } = JSON.parse(authStorage)
+        if (state?.token) {
+          config.headers.Authorization = `Bearer ${state.token}`
+        }
+      } catch (error) {
+        console.error('Failed to parse auth storage:', error)
+      }
+    }
+
+    return config
+  },
+  (error) => {
+    return Promise.reject(error)
+  }
+)
+
 // Error handling interceptor
 apiClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
     console.error('API Error:', error.response?.data || error.message)
+
+    // Handle 401 Unauthorized - token expired or invalid
+    if (error.response?.status === 401) {
+      // Clear auth state
+      localStorage.removeItem('auth-storage')
+      // Optionally redirect to login (will be handled by App.tsx)
+      window.location.reload()
+    }
+
     return Promise.reject(error)
   }
 )
+
+/**
+ * Helper function to automatically inject project_name from the store
+ * This eliminates the need to pass projectName to every API method
+ */
+function addProjectParam(params: URLSearchParams = new URLSearchParams()): URLSearchParams {
+  const currentProject = useAppStore.getState().currentProject
+  if (currentProject) {
+    params.append('project_name', currentProject.name)
+  }
+  return params
+}
 
 export const api = {
   /**
@@ -53,16 +147,65 @@ export const api = {
     return response.data
   },
 
+  async getRemoteProjects(): Promise<RemoteProject[]> {
+    const response = await apiClient.get<RemoteProject[]>('/projects/remote')
+    return response.data
+  },
+
+  async createProject(data: ProjectCreateRequest): Promise<ProjectCreateResponse> {
+    const response = await apiClient.post<ProjectCreateResponse>('/projects/', data)
+    return response.data
+  },
+
+  async backupProject(projectName: string): Promise<ProjectBackupResponse> {
+    const response = await apiClient.post<ProjectBackupResponse>(
+      `/projects/${projectName}/backup`
+    )
+    return response.data
+  },
+
+  async downloadBackup(projectName: string): Promise<Blob> {
+    const response = await apiClient.get(`/projects/${projectName}/backup/download`, {
+      responseType: 'blob',
+    })
+    return response.data
+  },
+
+  async restoreProject(
+    file: File,
+    projectName?: string,
+    overwrite?: boolean
+  ): Promise<ProjectCreateResponse> {
+    const formData = new FormData()
+    formData.append('file', file)
+    if (projectName) {
+      formData.append('project_name', projectName)
+    }
+    if (overwrite !== undefined) {
+      formData.append('overwrite', String(overwrite))
+    }
+
+    const response = await apiClient.post<ProjectCreateResponse>('/projects/restore', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+      timeout: 120000, // 2 minutes for large backup files
+    })
+    return response.data
+  },
+
   /**
    * Databases API
    */
   async getDatabases(): Promise<Database[]> {
-    const response = await apiClient.get<Database[]>('/databases/')
+    const params = addProjectParam()
+    const response = await apiClient.get<Database[]>(`/databases/?${params}`)
     return response.data
   },
 
   async createDatabase(name: string): Promise<{ success: boolean; database: string; message: string }> {
-    const response = await apiClient.post('/databases/', { name })
+    const params = addProjectParam()
+    const response = await apiClient.post(`/databases/?${params}`, { name })
     return response.data
   },
 
@@ -73,7 +216,8 @@ export const api = {
     newCode?: string,
     newName?: string
   ): Promise<{ success: boolean; message: string }> {
-    const response = await apiClient.post('/databases/copy-activity', {
+    const params = addProjectParam()
+    const response = await apiClient.post(`/databases/copy-activity?${params}`, {
       source_database: sourceDatabase,
       source_code: sourceCode,
       target_database: targetDatabase,
@@ -92,7 +236,7 @@ export const api = {
     limit: number = 100,
     search?: string
   ): Promise<ActivityList> {
-    const params = new URLSearchParams()
+    const params = addProjectParam()
     params.append('offset', offset.toString())
     params.append('limit', limit.toString())
     if (search) params.append('search', search)
@@ -104,8 +248,9 @@ export const api = {
   },
 
   async getActivity(database: string, code: string): Promise<ActivityDetail> {
+    const params = addProjectParam()
     const response = await apiClient.get<ActivityDetail>(
-      `/activities/${database}/${code}`
+      `/activities/${database}/${code}?${params}`
     )
     return response.data
   },
@@ -118,7 +263,8 @@ export const api = {
     location: string = 'GLO',
     comment: string = ''
   ): Promise<{ success: boolean; database: string; code: string; message: string }> {
-    const response = await apiClient.post('/activities/', {
+    const params = addProjectParam()
+    const response = await apiClient.post(`/activities/?${params}`, {
       database,
       code,
       name,
@@ -129,38 +275,19 @@ export const api = {
     return response.data
   },
 
-  async addExchange(
-    targetDatabase: string,
-    targetCode: string,
-    inputDatabase: string,
-    inputCode: string,
-    amount: number = 1.0,
-    exchangeType: string = 'technosphere'
-  ): Promise<{ success: boolean; message: string }> {
-    const response = await apiClient.post('/activities/add-exchange', {
-      target_database: targetDatabase,
-      target_code: targetCode,
-      input_database: inputDatabase,
-      input_code: inputCode,
-      amount,
-      exchange_type: exchangeType,
-    })
-    return response.data
-  },
-
-  async updateExchange(
-    targetDatabase: string,
-    targetCode: string,
-    inputDatabase: string,
-    inputCode: string,
-    amount: number
-  ): Promise<{ success: boolean; message: string }> {
-    const response = await apiClient.put('/activities/update-exchange', {
-      target_database: targetDatabase,
-      target_code: targetCode,
-      input_database: inputDatabase,
-      input_code: inputCode,
-      amount,
+  async createGroupedActivity(
+    database: string,
+    name: string,
+    location: string,
+    unit: string,
+    components: Array<{ database: string; code: string; name: string; amount: number }>
+  ): Promise<{ success: boolean; database: string; code: string; name: string; message: string }> {
+    const response = await apiClient.post('/activities/create-grouped', {
+      database,
+      name,
+      location,
+      unit,
+      components,
     })
     return response.data
   },
@@ -169,13 +296,15 @@ export const api = {
    * LCA Calculations API
    */
   async getMethods(): Promise<Method[]> {
-    const response = await apiClient.get<Method[]>('/calculations/methods')
+    const params = addProjectParam()
+    const response = await apiClient.get<Method[]>(`/calculations/methods?${params}`)
     return response.data
   },
 
   async calculateLCA(request: LCARequest): Promise<LCAResponse> {
+    const params = addProjectParam()
     const response = await apiClient.post<LCAResponse>(
-      '/calculations/lca',
+      `/calculations/lca?${params}`,
       request,
       {
         timeout: 60000, // LCA calculations can take longer - 60 seconds
@@ -190,11 +319,22 @@ export const api = {
   async addExchange(
     database: string,
     code: string,
-    exchange: ExchangeCreate
-  ): Promise<ActivityDetail> {
-    const response = await apiClient.post<ActivityDetail>(
-      `/activities/${database}/${code}/exchanges`,
-      exchange
+    inputDatabase: string,
+    inputCode: string,
+    amount: number,
+    exchangeType: 'technosphere' | 'biosphere' | 'production' = 'technosphere'
+  ): Promise<{ success: boolean; message: string; activity: ActivityDetail }> {
+    const params = addProjectParam()
+    const response = await apiClient.post(
+      `/activities/add-exchange?${params}`,
+      {
+        target_database: database,
+        target_code: code,
+        input_database: inputDatabase,
+        input_code: inputCode,
+        amount: amount,
+        exchange_type: exchangeType,
+      }
     )
     return response.data
   },
@@ -205,8 +345,9 @@ export const api = {
     inputDatabase: string,
     inputCode: string
   ): Promise<ExchangeDeleteResponse> {
+    const params = addProjectParam()
     const response = await apiClient.delete<ExchangeDeleteResponse>(
-      `/activities/${database}/${code}/exchanges/${inputDatabase}/${inputCode}`
+      `/activities/${database}/${code}/exchanges/${inputDatabase}/${inputCode}?${params}`
     )
     return response.data
   },
@@ -216,17 +357,24 @@ export const api = {
     code: string,
     inputDatabase: string,
     inputCode: string,
-    exchange: ExchangeUpdate
-  ): Promise<ActivityDetail> {
-    const response = await apiClient.put<ActivityDetail>(
-      `/activities/${database}/${code}/exchanges/${inputDatabase}/${inputCode}`,
-      exchange
+    amount: number
+  ): Promise<{ success: boolean; message: string; activity: ActivityDetail }> {
+    const params = addProjectParam()
+    const response = await apiClient.put(
+      `/activities/update-exchange?${params}`,
+      {
+        target_database: database,
+        target_code: code,
+        input_database: inputDatabase,
+        input_code: inputCode,
+        amount: amount,
+      }
     )
     return response.data
   },
 
   async searchActivities(searchTerm: string, limit: number = 50): Promise<Activity[]> {
-    const params = new URLSearchParams()
+    const params = addProjectParam()
     params.append('q', searchTerm)
     params.append('limit', limit.toString())
 
@@ -237,11 +385,49 @@ export const api = {
   },
 
   async getConsumers(database: string, code: string, limit: number = 50): Promise<Activity[]> {
-    const params = new URLSearchParams()
+    const params = addProjectParam()
     params.append('limit', limit.toString())
 
     const response = await apiClient.get<Activity[]>(
       `/activities/${database}/${code}/consumers?${params}`
+    )
+    return response.data
+  },
+
+  /**
+   * Permissions API
+   */
+  async getProjectPermissions(projectName: string): Promise<ProjectPermissionsResponse> {
+    const response = await apiClient.get<ProjectPermissionsResponse>(
+      `/permissions/projects/${projectName}`
+    )
+    return response.data
+  },
+
+  async grantPermission(
+    projectName: string,
+    request: PermissionGrantRequest
+  ): Promise<PermissionResponse> {
+    const response = await apiClient.post<PermissionResponse>(
+      `/permissions/projects/${projectName}`,
+      request
+    )
+    return response.data
+  },
+
+  async revokePermission(
+    projectName: string,
+    userId: number
+  ): Promise<PermissionResponse> {
+    const response = await apiClient.delete<PermissionResponse>(
+      `/permissions/projects/${projectName}/users/${userId}`
+    )
+    return response.data
+  },
+
+  async searchUsers(query: string): Promise<UserSearchResponse> {
+    const response = await apiClient.get<UserSearchResponse>(
+      `/permissions/users/search?q=${encodeURIComponent(query)}`
     )
     return response.data
   },

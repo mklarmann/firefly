@@ -1,4 +1,5 @@
 """Create minimal Brightway test project for automated testing."""
+
 import bw2data as bd
 from typing import Optional
 
@@ -37,112 +38,114 @@ def create_minimal_test_project(force_recreate: bool = False) -> None:
 
     # Create biosphere database (elementary flows)
     print("  Creating biosphere database...")
-    bd.Database("test_biosphere").write({
-        ("test_biosphere", "co2"): {
-            "name": "Carbon dioxide",
-            "unit": "kg",
-            "type": "emission",
-            "categories": ("air",),
-        },
-        ("test_biosphere", "ch4"): {
-            "name": "Methane",
-            "unit": "kg",
-            "type": "emission",
-            "categories": ("air",),
-        },
-        ("test_biosphere", "water"): {
-            "name": "Water",
-            "unit": "m3",
-            "type": "resource",
-            "categories": ("water",),
-        },
-    })
+    bd.Database("test_biosphere").write(
+        {
+            ("test_biosphere", "co2"): {
+                "name": "Carbon dioxide",
+                "unit": "kg",
+                "type": "emission",
+                "categories": ("air",),
+            },
+            ("test_biosphere", "ch4"): {
+                "name": "Methane",
+                "unit": "kg",
+                "type": "emission",
+                "categories": ("air",),
+            },
+            ("test_biosphere", "water"): {
+                "name": "Water",
+                "unit": "m3",
+                "type": "resource",
+                "categories": ("water",),
+            },
+        }
+    )
 
     # Create foreground database (processes/activities)
     print("  Creating energy database...")
-    bd.Database("test_energy").write({
-        ("test_energy", "electricity_grid"): {
-            "name": "Electricity, grid mix",
-            "unit": "kWh",
-            "location": "US",
-            "exchanges": [
-                {
-                    "amount": 1.0,
-                    "input": ("test_energy", "electricity_grid"),
-                    "type": "production",
-                    "unit": "kWh",
-                },
-                {
-                    "amount": 0.5,
-                    "input": ("test_energy", "electricity_coal"),
-                    "type": "technosphere",
-                    "unit": "kWh",
-                },
-                {
-                    "amount": 0.5,
-                    "input": ("test_energy", "electricity_solar"),
-                    "type": "technosphere",
-                    "unit": "kWh",
-                },
-                {
-                    "amount": 0.8,
-                    "input": ("test_biosphere", "co2"),
-                    "type": "biosphere",
-                    "unit": "kg",
-                },
-            ],
-        },
-        ("test_energy", "electricity_coal"): {
-            "name": "Electricity, coal power plant",
-            "unit": "kWh",
-            "location": "US",
-            "exchanges": [
-                {
-                    "amount": 1.0,
-                    "input": ("test_energy", "electricity_coal"),
-                    "type": "production",
-                    "unit": "kWh",
-                },
-                {
-                    "amount": 1.5,
-                    "input": ("test_biosphere", "co2"),
-                    "type": "biosphere",
-                    "unit": "kg",
-                },
-                {
-                    "amount": 0.05,
-                    "input": ("test_biosphere", "water"),
-                    "type": "biosphere",
-                    "unit": "m3",
-                },
-            ],
-        },
-        ("test_energy", "electricity_solar"): {
-            "name": "Electricity, solar photovoltaic",
-            "unit": "kWh",
-            "location": "US",
-            "exchanges": [
-                {
-                    "amount": 1.0,
-                    "input": ("test_energy", "electricity_solar"),
-                    "type": "production",
-                    "unit": "kWh",
-                },
-                {
-                    "amount": 0.05,
-                    "input": ("test_biosphere", "co2"),
-                    "type": "biosphere",
-                    "unit": "kg",
-                },
-            ],
-        },
-    })
+    bd.Database("test_energy").write(
+        {
+            ("test_energy", "electricity_grid"): {
+                "name": "Electricity, grid mix",
+                "unit": "kWh",
+                "location": "US",
+                "exchanges": [
+                    {
+                        "amount": 1.0,
+                        "input": ("test_energy", "electricity_grid"),
+                        "type": "production",
+                        "unit": "kWh",
+                    },
+                    {
+                        "amount": 0.5,
+                        "input": ("test_energy", "electricity_coal"),
+                        "type": "technosphere",
+                        "unit": "kWh",
+                    },
+                    {
+                        "amount": 0.5,
+                        "input": ("test_energy", "electricity_solar"),
+                        "type": "technosphere",
+                        "unit": "kWh",
+                    },
+                    {
+                        "amount": 0.8,
+                        "input": ("test_biosphere", "co2"),
+                        "type": "biosphere",
+                        "unit": "kg",
+                    },
+                ],
+            },
+            ("test_energy", "electricity_coal"): {
+                "name": "Electricity, coal power plant",
+                "unit": "kWh",
+                "location": "US",
+                "exchanges": [
+                    {
+                        "amount": 1.0,
+                        "input": ("test_energy", "electricity_coal"),
+                        "type": "production",
+                        "unit": "kWh",
+                    },
+                    {
+                        "amount": 1.5,
+                        "input": ("test_biosphere", "co2"),
+                        "type": "biosphere",
+                        "unit": "kg",
+                    },
+                    {
+                        "amount": 0.05,
+                        "input": ("test_biosphere", "water"),
+                        "type": "biosphere",
+                        "unit": "m3",
+                    },
+                ],
+            },
+            ("test_energy", "electricity_solar"): {
+                "name": "Electricity, solar photovoltaic",
+                "unit": "kWh",
+                "location": "US",
+                "exchanges": [
+                    {
+                        "amount": 1.0,
+                        "input": ("test_energy", "electricity_solar"),
+                        "type": "production",
+                        "unit": "kWh",
+                    },
+                    {
+                        "amount": 0.05,
+                        "input": ("test_biosphere", "co2"),
+                        "type": "biosphere",
+                        "unit": "kg",
+                    },
+                ],
+            },
+        }
+    )
 
     # Store metadata (skip if API doesn't support it in newer bw2data)
     try:
-        bd.projects.current.update({
-            "test_data_version": TEST_DATA_VERSION
-        })
+        bd.projects.current.update({"test_data_version": TEST_DATA_VERSION})
     except AttributeError:
         # Newer bw2data versions where current is a string, not a dict-like object
         pass
@@ -183,7 +186,9 @@ def verify_test_project() -> bool:
 
         # Check database sizes
         if len(bd.Database("test_biosphere")) != 3:
-            print(f"❌ test_biosphere should have 3 flows, has {len(bd.Database('test_biosphere'))}")
+            print(
+                f"❌ test_biosphere should have 3 flows, has {len(bd.Database('test_biosphere'))}"
+            )
             return False
 
         if len(bd.Database("test_energy")) != 3:

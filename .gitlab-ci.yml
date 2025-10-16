@@ -5,6 +5,7 @@ stages:
   - setup
   - test
   - build
+  - release
 
 variables:
   # Use project Python version
@@ -295,10 +296,16 @@ smoke:backend-health:
     - backend:setup
   before_script:
     # Install runtime dependencies for numpy (compiled packages need runtime libs)
-    - apt-get update && apt-get install -y --no-install-recommends libopenblas0 libgfortran5
+    - apt-get update && apt-get install -y --no-install-recommends libopenblas0 libgfortran5 curl
   script:
     - cd backend
     - pip install uv
+
+    # Create Brightway data directory and initialize test project
+    # This is required for the backend to start (bw2data needs a valid directory)
+    - echo "Initializing Brightway test environment..."
+    - uv run python tests/fixtures/create_test_project.py
+    - echo "Brightway initialization complete"
 
     # Start server in background
     - uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 &
@@ -308,7 +315,6 @@ smoke:backend-health:
     - sleep 5
 
     # Test health endpoint
-    - apt-get update && apt-get install -y curl
     - curl -f http://localhost:8000/health || exit 1
     - echo "Health check passed"
 
@@ -329,3 +335,398 @@ smoke:backend-health:
         - .cache/uv
         - backend/.venv
       policy: pull  # Only download cache, don't upload (readonly)
+
+# ============================================================================
+# TAURI DESKTOP APP RELEASE BUILDS
+# ============================================================================
+# Manual pipeline jobs that build native desktop applications for all platforms
+# and create GitLab releases with downloadable installers.
+#
+# Usage:
+#   1. Go to CI/CD > Pipelines in GitLab
+#   2. Click "Run Pipeline" button
+#   3. Select the branch you want to release from (usually main)
+#   4. Click "Run Pipeline"
+#   5. The pipeline will show manual jobs: release:macos, release:windows, release:linux
+#   6. Click the play button on the jobs you want to run
+#   7. Wait for builds to complete (15-30 minutes per platform)
+#   8. Once all jobs complete, the release:publish job will create a GitLab Release
+#   9. Download installers from Releases page
+#
+# Outputs:
+#   - macOS: .dmg installer (Intel + Apple Silicon universal binary)
+#   - Windows: .msi installer
+#   - Linux: .deb (Debian/Ubuntu)
+# Note: AppImage removed due to glibc compatibility issues with Ubuntu 24.04
+# ============================================================================
+
+# Build backend sidecar with PyInstaller for each platform
+# This creates standalone executables that Tauri will bundle
+# Each platform job builds its own sidecar to ensure compatibility
+release:backend:
+  stage: release
+  image: python:${PYTHON_VERSION}-slim
+  when: manual
+  script:
+    - echo "Validating backend structure for PyInstaller build..."
+    - ls -la backend/
+    - test -f backend/pyproject.toml || (echo "ERROR - backend/pyproject.toml not found!" && exit 1)
+    - test -f backend/activity_browser_backend.spec || (echo "ERROR - backend/activity_browser_backend.spec not found!" && exit 1)
+    - test -d backend/app || (echo "ERROR - backend/app/ directory not found!" && exit 1)
+    - echo "Backend structure validated successfully"
+    - echo "Each platform job will build its own PyInstaller sidecar"
+  artifacts:
+    paths:
+      - backend/
+    expire_in: 1 day
+
+# macOS build (runs on GitLab SaaS macOS runners)
+# Note: Uses saas-macos-large-m2pro for Apple Silicon builds
+release:macos:
+  stage: release
+  tags:
+    - saas-macos-large-m2pro  # GitLab SaaS macOS runner (Apple Silicon M2 Pro)
+  needs:
+    - release:backend
+  when: manual
+  variables:
+    # Prevent Homebrew from auto-updating, which slows down CI
+    HOMEBREW_NO_AUTO_UPDATE: "1"
+  before_script:
+    - echo "Setting up macOS build environment..."
+    - sw_vers
+    - xcode-select -p
+
+    # Install Rust
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+    - source $HOME/.cargo/env
+    - rustc --version
+
+    # Install Node.js using nvm
+    - curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.0/install.sh | bash
+    - export NVM_DIR="$HOME/.nvm"
+    - '[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"'
+    - nvm install ${NODE_VERSION}
+    - nvm use ${NODE_VERSION}
+    - node --version
+    - npm --version
+
+    # Install Python and uv (required for building backend with PyInstaller)
+    - echo "Installing Python and uv..."
+    - brew install python@3.13
+    - curl -LsSf https://astral.sh/uv/install.sh | sh
+    - export PATH="$HOME/.local/bin:$PATH"
+    - uv --version
+    - python3 --version
+  script:
+    # Step 1: Build backend sidecar with PyInstaller
+    - echo "Building backend sidecar for macOS..."
+    - cd backend
+
+    # Debug: Check if build script exists
+    - |
+      if [ -f build_sidecar.sh ]; then
+        echo "✓ build_sidecar.sh found"
+      else
+        echo "✗ build_sidecar.sh NOT found!"
+        exit 1
+      fi
+
+    # Run the build script
+    - bash build_sidecar.sh
+
+    # Debug: Check if PyInstaller created the binary
+    - echo ""
+    - echo "Checking PyInstaller output..."
+    - |
+      if [ -f "dist/activity_browser_backend" ]; then
+        echo "✓ PyInstaller binary created: dist/activity_browser_backend"
+        ls -lh dist/activity_browser_backend
+      else
+        echo "✗ PyInstaller binary NOT created!"
+        echo "Contents of dist/:"
+        ls -la dist/ || echo "dist/ directory doesn't exist"
+        exit 1
+      fi
+
+    # Debug: Check if binary was copied to Tauri binaries directory
+    - echo ""
+    - echo "Checking Tauri binaries directory..."
+    - |
+      if [ -d "../frontend/src-tauri/binaries/" ]; then
+        echo "✓ Binaries directory exists"
+        echo "Contents:"
+        ls -lah ../frontend/src-tauri/binaries/
+      else
+        echo "✗ Binaries directory NOT found!"
+        exit 1
+      fi
+
+    - cd ..
+
+    # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
+    - cd frontend
+    - npm ci
+    - npm run tauri build
+
+    # List built artifacts
+    - echo "Built artifacts:"
+    - ls -lah src-tauri/target/release/bundle/dmg/
+    - ls -lah src-tauri/target/release/bundle/macos/
+
+    # Rename with version
+    - export VERSION=$(node -p "require('./package.json').version")
+    - mv src-tauri/target/release/bundle/dmg/*.dmg "src-tauri/target/release/bundle/dmg/Activity-Browser-${VERSION}-macos-universal.dmg" || true
+  artifacts:
+    paths:
+      - frontend/src-tauri/target/release/bundle/dmg/*.dmg
+      - frontend/src-tauri/target/release/bundle/macos/*.app
+    expire_in: 7 days
+
+# Windows build (runs on GitLab SaaS Windows runners)
+release:windows:
+  stage: release
+  tags:
+    - saas-windows-medium-amd64  # GitLab SaaS Windows runner
+  needs:
+    - release:backend
+  when: manual
+  before_script:
+    # All commands use PowerShell
+    - |
+      Write-Host "Setting up Windows build environment..."
+
+      # Install Git (includes Git Bash needed for build scripts)
+      Write-Host "Installing Git with Git Bash..."
+      choco install git -y --params '/GitOnlyOnPath /NoAutoCrlf /SChannel'
+      $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+
+      # Add Git's bin directory to PATH (contains bash.exe)
+      $env:PATH += ";C:\Program Files\Git\bin"
+      Write-Host "Git Bash location:"
+      Get-Command bash -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+
+      # Install MinGW-w64 (provides dlltool.exe and other GNU binutils)
+      Write-Host "Installing MinGW-w64..."
+      choco install mingw -y
+      $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+
+      # Install Rust using chocolatey
+      choco install rust -y
+      $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+      rustc --version
+
+      # Install Node.js using chocolatey
+      choco install nodejs --version=$env:NODE_VERSION -y
+      $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+      node --version
+      npm --version
+
+      # Install Visual Studio Build Tools if not present (ignore errors if already installed)
+      $vsInstall = choco install visualstudio2022buildtools --package-parameters "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --passive" -y
+      if ($LASTEXITCODE -ne 0) { Write-Host "VS Build Tools already installed or installation skipped" }
+
+      # Install Python and uv (required for building backend with PyInstaller)
+      Write-Host "Installing Python and uv..."
+      choco install python313 -y --force
+      $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+      python --version
+
+      # Install uv
+      irm https://astral.sh/uv/install.ps1 | iex
+      $env:PATH += ";$env:USERPROFILE\.local\bin"
+      uv --version
+  script:
+    - |
+      # Step 1: Build backend sidecar with PyInstaller
+      Write-Host "Building backend sidecar for Windows..."
+      cd backend
+
+      # Debug: Check if build script exists
+      if (Test-Path build_sidecar.ps1) {
+        Write-Host "✓ build_sidecar.ps1 found"
+      } else {
+        Write-Host "✗ build_sidecar.ps1 NOT found!"
+        exit 1
+      }
+
+      # Run the PowerShell build script
+      .\build_sidecar.ps1
+
+      # Debug: Check if PyInstaller created the binary
+      Write-Host "`nChecking PyInstaller output..."
+      if (Test-Path "dist/activity_browser_backend.exe") {
+        Write-Host "✓ PyInstaller binary created: dist/activity_browser_backend.exe"
+        Write-Host "  Size: $((Get-Item 'dist/activity_browser_backend.exe').Length / 1MB) MB"
+      } else {
+        Write-Host "✗ PyInstaller binary NOT created!"
+        Write-Host "Contents of dist/:"
+        Get-ChildItem dist/ -ErrorAction SilentlyContinue
+        exit 1
+      }
+
+      # Debug: Check if binary was copied to Tauri binaries directory
+      Write-Host "`nChecking Tauri binaries directory..."
+      if (Test-Path "../frontend/src-tauri/binaries/") {
+        Write-Host "✓ Binaries directory exists"
+        Write-Host "Contents:"
+        Get-ChildItem "../frontend/src-tauri/binaries/" -Recurse
+      } else {
+        Write-Host "✗ Binaries directory NOT found!"
+        exit 1
+      }
+
+      # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
+      cd ../frontend
+      npm ci
+      npm run tauri build
+
+      # List built artifacts
+      Write-Host "Built artifacts:"
+      Get-ChildItem src-tauri\target\release\bundle\msi\
+
+      # Rename with version
+      $VERSION = node -p "require('./package.json').version"
+      Get-ChildItem "src-tauri\target\release\bundle\msi\*.msi" | Rename-Item -NewName "Activity-Browser-$VERSION-windows-x64.msi"
+  artifacts:
+    paths:
+      - frontend/src-tauri/target/release/bundle/msi/*.msi
+    expire_in: 7 days
+
+# Linux build (runs on Ubuntu with necessary build tools)
+# Note: Using Ubuntu 24.04 for native webkit2gtk-4.1 support (Tauri 2.0 requirement)
+release:linux:
+  stage: release
+  image: ubuntu:24.04
+  needs:
+    - release:backend
+  when: manual
+  before_script:
+    - echo "Setting up Linux build environment..."
+
+    # Install build dependencies for Tauri
+    - apt-get update
+    - apt-get install -y curl wget build-essential libssl-dev libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+    # Install Rust
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+    - source $HOME/.cargo/env
+    - rustc --version
+
+    # Install Node.js
+    - curl -fsSL https://deb.nodesource.com/setup_${NODE_VERSION%%.*}.x | bash -
+    - apt-get install -y nodejs
+    - node --version
+    - npm --version
+
+    # Install Python and uv (required for building backend with PyInstaller)
+    - echo "Installing Python and uv..."
+    # Ubuntu 24.04 comes with Python 3.12, which is sufficient
+    - apt-get install -y python3 python3-pip python3-venv
+    - python3 --version
+    - curl -LsSf https://astral.sh/uv/install.sh | sh
+    - export PATH="$HOME/.local/bin:$PATH"
+    - uv --version
+  script:
+    # Step 1: Build backend sidecar with PyInstaller
+    - echo "Building backend sidecar for Linux..."
+    - cd backend
+
+    # Debug: Check if build script exists
+    - |
+      if [ -f build_sidecar.sh ]; then
+        echo "✓ build_sidecar.sh found"
+      else
+        echo "✗ build_sidecar.sh NOT found!"
+        exit 1
+      fi
+
+    # Run the build script
+    - bash build_sidecar.sh
+
+    # Debug: Check if PyInstaller created the binary
+    - echo ""
+    - echo "Checking PyInstaller output..."
+    - |
+      if [ -f "dist/activity_browser_backend" ]; then
+        echo "✓ PyInstaller binary created: dist/activity_browser_backend"
+        ls -lh dist/activity_browser_backend
+      else
+        echo "✗ PyInstaller binary NOT created!"
+        echo "Contents of dist/:"
+        ls -la dist/ || echo "dist/ directory doesn't exist"
+        exit 1
+      fi
+
+    # Debug: Check if binary was copied to Tauri binaries directory
+    - echo ""
+    - echo "Checking Tauri binaries directory..."
+    - |
+      if [ -d "../frontend/src-tauri/binaries/" ]; then
+        echo "✓ Binaries directory exists"
+        echo "Contents:"
+        ls -lah ../frontend/src-tauri/binaries/
+      else
+        echo "✗ Binaries directory NOT found!"
+        exit 1
+      fi
+
+    - cd ..
+
+    # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
+    - cd frontend
+    - npm ci
+    - npm run tauri build
+
+    # List built artifacts
+    - echo "Built artifacts:"
+    - ls -lah src-tauri/target/release/bundle/deb/
+
+    # Rename with version
+    - export VERSION=$(node -p "require('./package.json').version")
+    - mv src-tauri/target/release/bundle/deb/*.deb "src-tauri/target/release/bundle/deb/activity-browser_${VERSION}_amd64.deb" || true
+  artifacts:
+    paths:
+      - frontend/src-tauri/target/release/bundle/deb/*.deb
+    expire_in: 7 days
+
+# Publish GitLab Release with all platform builds
+release:publish:
+  stage: release
+  image: alpine:latest
+  needs:
+    - release:macos
+    - release:windows
+    - release:linux
+  when: manual
+  before_script:
+    - apk add --no-cache curl jq
+  script:
+    - echo "Creating GitLab Release..."
+
+    # Get version from package.json (stored in artifacts)
+    - cd frontend
+    - export VERSION=$(cat package.json | grep '"version"' | head -1 | cut -d'"' -f4)
+    - export TAG="v${VERSION}"
+    - cd ..
+    - echo "Release version - ${TAG}"
+    - |
+      curl --request POST \
+        --header "PRIVATE-TOKEN: ${CI_JOB_TOKEN}" \
+        --header "Content-Type: application/json" \
+        --data "{
+          \"name\": \"Activity Browser ${TAG}\",
+          \"tag_name\": \"${TAG}\",
+          \"description\": \"## Activity Browser ${TAG}\\n\\nDesktop application for Brightway Life Cycle Assessment.\\n\\n### Downloads\\n\\n- **macOS**: Activity-Browser-${VERSION}-macos-universal.dmg (Apple Silicon + Intel)\\n- **Windows**: Activity-Browser-${VERSION}-windows-x64.msi\\n- **Linux**: activity-browser_${VERSION}_amd64.deb (Debian/Ubuntu)\\n\\n### Installation\\n\\n#### macOS\\n1. Download the .dmg file\\n2. Open it and drag Activity Browser to Applications\\n3. Right-click the app and select Open (first time only)\\n\\n#### Windows\\n1. Download the .msi file\\n2. Run the installer\\n3. Follow the installation wizard\\n\\n#### Linux (Debian/Ubuntu)\\n\`\`\`bash\\nsudo dpkg -i activity-browser_${VERSION}_amd64.deb\\n\`\`\`\\n\\n### What's New\\n\\nSee CHANGELOG.md for detailed release notes.\\n\\n---\\n\\n*Built with Tauri 2.0, React 19, and Brightway2*\",
+          \"assets\": {
+            \"links\": []
+          }
+        }" \
+        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/releases"
+
+    - echo "Release ${TAG} created successfully!"
+    - echo "View it at - ${CI_PROJECT_URL}/-/releases/${TAG}"
+  artifacts:
+    paths:
+      - frontend/src-tauri/target/release/bundle/**/*
+    expire_in: 30 days

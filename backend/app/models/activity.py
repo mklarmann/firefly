@@ -1,10 +1,12 @@
 """Pydantic models for activities."""
+
 from pydantic import BaseModel
-from typing import List, Optional, Tuple, Dict, Any
+from typing import List, Optional, Tuple, Dict
 
 
 class Activity(BaseModel):
     """Basic activity model."""
+
     key: Tuple[str, str]  # (database, code)
     name: str
     code: str
@@ -15,6 +17,7 @@ class Activity(BaseModel):
 
 class PaginationMeta(BaseModel):
     """Pagination metadata."""
+
     offset: int
     limit: int
     total: int
@@ -23,12 +26,14 @@ class PaginationMeta(BaseModel):
 
 class ActivityList(BaseModel):
     """Paginated activity list response."""
+
     activities: List[Activity]
     pagination: PaginationMeta
 
 
 class Exchange(BaseModel):
     """Exchange model."""
+
     amount: float
     unit: str
     input_key: Optional[Tuple[str, str]]
@@ -41,6 +46,7 @@ class Exchange(BaseModel):
 
 class ExchangesByType(BaseModel):
     """Exchanges grouped by type."""
+
     production: List[Exchange]
     technosphere: List[Exchange]
     biosphere: List[Exchange]
@@ -48,6 +54,7 @@ class ExchangesByType(BaseModel):
 
 class ActivityDetail(BaseModel):
     """Detailed activity model with exchanges."""
+
     key: Tuple[str, str]
     name: str
     code: str
@@ -61,6 +68,7 @@ class ActivityDetail(BaseModel):
 
 class ExchangeCreate(BaseModel):
     """Request model for creating a new exchange."""
+
     input_database: str
     input_code: str
     amount: float
@@ -72,6 +80,7 @@ class ExchangeCreate(BaseModel):
 
 class ExchangeUpdate(BaseModel):
     """Request model for updating an exchange."""
+
     amount: Optional[float] = None
     formula: Optional[str] = None
     uncertainty_type: Optional[int] = None
@@ -79,6 +88,7 @@ class ExchangeUpdate(BaseModel):
 
 class ExchangeDeleteResponse(BaseModel):
     """Response model for exchange deletion."""
+
     success: bool
     message: str
     exchanges_remaining: int
