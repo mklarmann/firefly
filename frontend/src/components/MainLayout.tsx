@@ -289,6 +289,17 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                               </Link>
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
+                          <SidebarMenuSubItem>
+                            <SidebarMenuSubButton
+                              asChild
+                              isActive={location.pathname === '/browser/fwe-simple'}
+                            >
+                              <Link to="/browser/fwe-simple">
+                                <LayoutGrid className="h-4 w-4" />
+                                <span>Browser FWe Simple</span>
+                              </Link>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
                         </SidebarMenuSub>
                       </CollapsibleContent>
                     </SidebarMenuItem>
