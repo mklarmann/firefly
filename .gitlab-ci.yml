@@ -432,7 +432,12 @@ release:macos:
         exit 1
       fi
 
-    # Run the build script
+    # Ensure uv environment is set up with dependencies (including PyInstaller)
+    # Use extended timeout for package downloads in CI environment
+    - echo "Setting up Python environment with uv..."
+    - UV_HTTP_TIMEOUT=120 uv sync
+
+    # Run the build script (which will also run uv sync, but that's okay - it's cached)
     - bash build_sidecar.sh
 
     # Debug: Check if PyInstaller created the binary
@@ -457,6 +462,24 @@ release:macos:
         echo "✓ Binaries directory exists"
         echo "Contents:"
         ls -lah ../frontend/src-tauri/binaries/
+
+        # Verify the expected binary exists
+        EXPECTED_ARCH=$(uname -m)
+        if [[ "$EXPECTED_ARCH" == "arm64" ]]; then
+          EXPECTED_BINARY="activity_browser_backend-aarch64-apple-darwin"
+        else
+          EXPECTED_BINARY="activity_browser_backend-x86_64-apple-darwin"
+        fi
+
+        if [ -f "../frontend/src-tauri/binaries/$EXPECTED_BINARY" ]; then
+          echo "✓ Expected binary found: $EXPECTED_BINARY"
+          ls -lh "../frontend/src-tauri/binaries/$EXPECTED_BINARY"
+        else
+          echo "✗ Expected binary NOT found: $EXPECTED_BINARY"
+          echo "Available files:"
+          ls -la ../frontend/src-tauri/binaries/ || echo "Directory is empty"
+          exit 1
+        fi
       else
         echo "✗ Binaries directory NOT found!"
         exit 1
@@ -467,6 +490,33 @@ release:macos:
     # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
     - cd frontend
     - npm ci
+
+    # CRITICAL: Verify binary still exists after npm ci
+    - echo ""
+    - echo "Verifying binary exists before Tauri build..."
+    - |
+      EXPECTED_ARCH=$(uname -m)
+      if [[ "$EXPECTED_ARCH" == "arm64" ]]; then
+        EXPECTED_BINARY="activity_browser_backend-aarch64-apple-darwin"
+      else
+        EXPECTED_BINARY="activity_browser_backend-x86_64-apple-darwin"
+      fi
+
+      if [ -f "src-tauri/binaries/$EXPECTED_BINARY" ]; then
+        echo "✓ Binary confirmed present: src-tauri/binaries/$EXPECTED_BINARY"
+        ls -lh "src-tauri/binaries/$EXPECTED_BINARY"
+        file "src-tauri/binaries/$EXPECTED_BINARY"
+      else
+        echo "✗ CRITICAL ERROR: Binary missing after npm ci!"
+        echo "Contents of src-tauri/binaries/:"
+        ls -la src-tauri/binaries/ || echo "Directory doesn't exist"
+        echo ""
+        echo "This suggests npm ci cleared the binaries directory."
+        echo "Checking if .gitignore is preventing npm from seeing it..."
+        git check-ignore -v "src-tauri/binaries/$EXPECTED_BINARY" || echo "Not git-ignored"
+        exit 1
+      fi
+
     - npm run tauri build
 
     # List built artifacts
@@ -550,7 +600,13 @@ release:windows:
         exit 1
       }
 
-      # Run the PowerShell build script
+      # Ensure uv environment is set up with dependencies (including PyInstaller)
+      # Use extended timeout for package downloads in CI environment
+      Write-Host "Setting up Python environment with uv..."
+      $env:UV_HTTP_TIMEOUT = "120"
+      uv sync
+
+      # Run the PowerShell build script (which will also run uv sync, but that's okay - it's cached)
       .\build_sidecar.ps1
 
       # Debug: Check if PyInstaller created the binary
@@ -641,7 +697,12 @@ release:linux:
         exit 1
       fi
 
-    # Run the build script
+    # Ensure uv environment is set up with dependencies (including PyInstaller)
+    # Use extended timeout for package downloads in CI environment
+    - echo "Setting up Python environment with uv..."
+    - UV_HTTP_TIMEOUT=120 uv sync
+
+    # Run the build script (which will also run uv sync, but that's okay - it's cached)
     - bash build_sidecar.sh
 
     # Debug: Check if PyInstaller created the binary
@@ -666,6 +727,18 @@ release:linux:
         echo "✓ Binaries directory exists"
         echo "Contents:"
         ls -lah ../frontend/src-tauri/binaries/
+
+        # Verify the expected binary exists for Linux
+        EXPECTED_BINARY="activity_browser_backend-x86_64-unknown-linux-gnu"
+        if [ -f "../frontend/src-tauri/binaries/$EXPECTED_BINARY" ]; then
+          echo "✓ Expected binary found: $EXPECTED_BINARY"
+          ls -lh "../frontend/src-tauri/binaries/$EXPECTED_BINARY"
+        else
+          echo "✗ Expected binary NOT found: $EXPECTED_BINARY"
+          echo "Available files:"
+          ls -la ../frontend/src-tauri/binaries/ || echo "Directory is empty"
+          exit 1
+        fi
       else
         echo "✗ Binaries directory NOT found!"
         exit 1
@@ -676,6 +749,23 @@ release:linux:
     # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
     - cd frontend
     - npm ci
+
+    # CRITICAL: Verify binary still exists after npm ci
+    - echo ""
+    - echo "Verifying binary exists before Tauri build..."
+    - |
+      EXPECTED_BINARY="activity_browser_backend-x86_64-unknown-linux-gnu"
+      if [ -f "src-tauri/binaries/$EXPECTED_BINARY" ]; then
+        echo "✓ Binary confirmed present: src-tauri/binaries/$EXPECTED_BINARY"
+        ls -lh "src-tauri/binaries/$EXPECTED_BINARY"
+        file "src-tauri/binaries/$EXPECTED_BINARY"
+      else
+        echo "✗ CRITICAL ERROR: Binary missing after npm ci!"
+        echo "Contents of src-tauri/binaries/:"
+        ls -la src-tauri/binaries/ || echo "Directory doesn't exist"
+        exit 1
+      fi
+
     - npm run tauri build
 
     # List built artifacts

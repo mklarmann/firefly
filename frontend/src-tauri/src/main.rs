@@ -139,13 +139,23 @@ fn create_menu(app: &tauri::AppHandle) -> Result<Menu<tauri::Wry>, tauri::Error>
         ],
     )?;
 
-    Menu::with_items(app, &[&app_menu, &settings_menu])
+    let view_menu = Submenu::with_items(
+        app,
+        "View",
+        true,
+        &[
+            &MenuItem::with_id(app, "toggle-devtools", "Toggle Developer Tools", true, Some("CmdOrCtrl+Shift+I"))?,
+        ],
+    )?;
+
+    Menu::with_items(app, &[&app_menu, &view_menu, &settings_menu])
 }
 
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_http::init())
         .setup(|app| {
             // Create and set menu
             let menu = create_menu(&app.app_handle())?;
@@ -154,6 +164,15 @@ fn main() {
             // Menu event handler
             app.on_menu_event(|app, event| {
                 match event.id().as_ref() {
+                    "toggle-devtools" => {
+                        println!("[Menu] Toggle devtools requested");
+                        if let Some(window) = app.get_webview_window("main") {
+                            // Use webview introspection to show console logs in terminal
+                            println!("[Menu] Devtools toggle - console logs will appear in terminal");
+                            println!("[Menu] Devtools not available in Tauri v2 production builds");
+                            println!("[Menu] Use 'npm run tauri dev' for devtools access");
+                        }
+                    }
                     "preferences" => {
                         println!("[Menu] Preferences clicked - opening backend settings dialog");
                         // Emit event to frontend to open settings dialog
