@@ -287,40 +287,33 @@ export function ActivityDetailSheet({
             {/* Show activity content when available */}
             {displayActivity && (
               <>
-                {/* Header Section */}
-                <SheetHeader className="mb-6">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1 min-w-0">
-                      <SheetTitle className="text-2xl mb-2">{displayActivity.name}</SheetTitle>
-                      <SheetDescription className="text-base">
-                        Activity details, environmental impacts, and material flows
-                      </SheetDescription>
-                    </div>
-                  </div>
+                {/* Header Section - Compact */}
+                <SheetHeader className="mb-4">
+                  <SheetTitle className="text-xl mb-3">{displayActivity.name}</SheetTitle>
 
-                  {/* Basic Info Cards */}
-                  <div className="grid grid-cols-2 gap-3 mt-4">
-                    <div className="bg-muted/30 rounded-lg p-3">
-                      <p className="text-xs text-muted-foreground mb-1">Database</p>
-                      <p className="font-medium text-sm">{displayActivity.database}</p>
+                  {/* Compact info line */}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-medium">Database:</span>
+                      <span>{displayActivity.database}</span>
                     </div>
-                    <div className="bg-muted/30 rounded-lg p-3">
-                      <p className="text-xs text-muted-foreground mb-1">Code</p>
-                      <p className="font-medium text-sm font-mono">{displayActivity.code}</p>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-medium">Code:</span>
+                      <span className="font-mono">{displayActivity.code}</span>
                     </div>
-                    <div className="bg-muted/30 rounded-lg p-3">
-                      <p className="text-xs text-muted-foreground mb-1">Location</p>
-                      <p className="font-medium text-sm">{displayActivity.location || 'Global'}</p>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-medium">Location:</span>
+                      <span>{displayActivity.location || 'Global'}</span>
                     </div>
-                    <div className="bg-muted/30 rounded-lg p-3">
-                      <p className="text-xs text-muted-foreground mb-1">Unit</p>
-                      <p className="font-medium text-sm">{displayActivity.unit}</p>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-medium">Unit:</span>
+                      <span>{displayActivity.unit}</span>
                     </div>
                   </div>
 
                   {/* Comment if available */}
                   {displayActivity.comment && (
-                    <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-3 mt-3">
+                    <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-2.5 mt-3">
                       <div className="flex items-start gap-2">
                         <Info className="h-4 w-4 text-blue-600 flex-shrink-0 mt-0.5" />
                         <p className="text-sm text-blue-900 dark:text-blue-100">{displayActivity.comment}</p>

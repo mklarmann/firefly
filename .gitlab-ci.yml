@@ -497,11 +497,43 @@ release:windows:
       # Step 1: Build backend sidecar with PyInstaller
       Write-Host "Building backend sidecar for Windows..."
       cd backend
+
+      # Debug: Check if build script exists
+      if (Test-Path build_sidecar.sh) {
+        Write-Host "✓ build_sidecar.sh found"
+      } else {
+        Write-Host "✗ build_sidecar.sh NOT found!"
+        exit 1
+      }
+
+      # Run the build script
       bash build_sidecar.sh
-      cd ..
+
+      # Debug: Check if PyInstaller created the binary
+      Write-Host "`nChecking PyInstaller output..."
+      if (Test-Path "dist/activity_browser_backend.exe") {
+        Write-Host "✓ PyInstaller binary created: dist/activity_browser_backend.exe"
+        Write-Host "  Size: $((Get-Item 'dist/activity_browser_backend.exe').Length / 1MB) MB"
+      } else {
+        Write-Host "✗ PyInstaller binary NOT created!"
+        Write-Host "Contents of dist/:"
+        Get-ChildItem dist/ -ErrorAction SilentlyContinue
+        exit 1
+      }
+
+      # Debug: Check if binary was copied to Tauri binaries directory
+      Write-Host "`nChecking Tauri binaries directory..."
+      if (Test-Path "../frontend/src-tauri/binaries/") {
+        Write-Host "✓ Binaries directory exists"
+        Write-Host "Contents:"
+        Get-ChildItem "../frontend/src-tauri/binaries/" -Recurse
+      } else {
+        Write-Host "✗ Binaries directory NOT found!"
+        exit 1
+      }
 
       # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
-      cd frontend
+      cd ../frontend
       npm ci
       npm run tauri build
 
