@@ -504,15 +504,15 @@ release:windows:
       cd backend
 
       # Debug: Check if build script exists
-      if (Test-Path build_sidecar.sh) {
-        Write-Host "✓ build_sidecar.sh found"
+      if (Test-Path build_sidecar.ps1) {
+        Write-Host "✓ build_sidecar.ps1 found"
       } else {
-        Write-Host "✗ build_sidecar.sh NOT found!"
+        Write-Host "✗ build_sidecar.ps1 NOT found!"
         exit 1
       }
 
-      # Run the build script
-      bash build_sidecar.sh
+      # Run the PowerShell build script
+      .\build_sidecar.ps1
 
       # Debug: Check if PyInstaller created the binary
       Write-Host "`nChecking PyInstaller output..."

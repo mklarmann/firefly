@@ -1,0 +1,21 @@
+# PyInstaller Backend Binaries for Tauri Sidecar
+#
+# These are platform-specific executables built by PyInstaller and bundled by Tauri.
+# They are generated during CI/CD build process and should NOT be committed.
+#
+# The binaries directory itself MUST exist in git for the build to work,
+# which is why this .gitignore file exists - to keep the directory tracked
+# while ignoring the actual binary files.
+#
+# Binaries are named: activity_browser_backend-{target-triple}[.exe]
+# Examples:
+#   - activity_browser_backend-aarch64-apple-darwin (macOS ARM64)
+#   - activity_browser_backend-x86_64-apple-darwin (macOS Intel)
+#   - activity_browser_backend-x86_64-pc-windows-msvc.exe (Windows)
+#   - activity_browser_backend-x86_64-unknown-linux-gnu (Linux)
+
+# Ignore all files in this directory
+*
+
+# But keep this .gitignore file itself
+!.gitignore
