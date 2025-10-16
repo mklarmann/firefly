@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Web Activity Browser is a web-based interface for **Brightway2 Life Cycle Assessment (LCA)** framework. It provides a modern, multi-user alternative to the desktop Activity Browser application.
+Brightway Firefly is a web-based interface for **Brightway2 Life Cycle Assessment (LCA)** framework. It provides a modern, multi-user alternative to the desktop Activity Browser application.
 
 **Brightway Version**: Uses Brightway2 2.4.7 (stable, production-ready). Not using Brightway 2.5 as it's still in beta with potential breaking changes.
 

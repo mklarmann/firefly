@@ -1,6 +1,6 @@
 # Tauri Desktop App Setup Guide
 
-This guide shows how to convert the Web Activity Browser into a native desktop application using Tauri with the Python/FastAPI backend bundled as a sidecar.
+This guide shows how to convert the Brightway Firefly into a native desktop application using Tauri with the Python/FastAPI backend bundled as a sidecar.
 
 ## Overview
 

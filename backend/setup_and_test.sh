@@ -4,7 +4,7 @@
 set -e  # Exit on error
 
 echo "================================================"
-echo "Web Activity Browser - Backend Setup & Test"
+echo "Brightway Firefly - Backend Setup & Test"
 echo "================================================"
 echo ""
 

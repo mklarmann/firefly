@@ -1,4 +1,4 @@
-# Web Activity Browser - Complete Documentation
+# Brightway Firefly - Complete Documentation
 
 **Version**: 0.1.0
 **Last Updated**: January 2025
@@ -25,13 +25,13 @@
 
 ## Introduction
 
-The **Web Activity Browser** is a modern, web-based interface for exploring and managing Life Cycle Assessment (LCA) data using the [Brightway2 framework](https://brightway.dev/). It provides researchers, practitioners, and students with an intuitive, fast, and accessible way to browse activities, analyze environmental impacts, and edit inventory data—all through a web browser.
+The **Brightway Firefly** is a modern, web-based interface for exploring and managing Life Cycle Assessment (LCA) data using the [Brightway2 framework](https://brightway.dev/). It provides researchers, practitioners, and students with an intuitive, fast, and accessible way to browse activities, analyze environmental impacts, and edit inventory data—all through a web browser.
 
 ### What is Brightway?
 
-Brightway is a Python framework for Life Cycle Assessment calculations. It provides a powerful command-line interface for managing LCA projects, databases, and activities. The Web Activity Browser extends Brightway with a graphical user interface that makes it accessible to users who prefer visual tools over command-line interfaces.
+Brightway is a Python framework for Life Cycle Assessment calculations. It provides a powerful command-line interface for managing LCA projects, databases, and activities. The Brightway Firefly extends Brightway with a graphical user interface that makes it accessible to users who prefer visual tools over command-line interfaces.
 
-### Why Web Activity Browser?
+### Why Brightway Firefly?
 
 - **Accessibility**: Access your LCA data from any device with a web browser
 - **Modern UI**: Clean, responsive interface built with React and Tailwind CSS
@@ -54,7 +54,7 @@ The original [Activity Browser](https://github.com/LCA-ActivityBrowser/activity-
 
 ### The Solution
 
-The Web Activity Browser addresses these limitations by providing:
+The Brightway Firefly addresses these limitations by providing:
 
 - **Web-Based**: Access from anywhere via browser - no installation required
 - **Modern Stack**: React + FastAPI = fast, maintainable, and developer-friendly

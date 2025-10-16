@@ -1,1 +1,1 @@
-"""Tests for Web Activity Browser backend."""
+"""Tests for Brightway Firefly backend."""

@@ -1,4 +1,4 @@
-# Web Activity Browser - Frontend
+# Brightway Firefly - Frontend
 
 React + TypeScript + Vite frontend for browsing Brightway LCA activities. Available as both a web application and a desktop app powered by Tauri.
 

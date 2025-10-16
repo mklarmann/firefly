@@ -1,6 +1,6 @@
 """Process manager for multi-user Brightway worker processes.
 
-This module manages worker processes for the multi-user Web Activity Browser.
+This module manages worker processes for the multi-user Brightway Firefly.
 Key architecture decisions:
 - ONE WORKER PER PROJECT (not per user)
 - All users share the same BRIGHTWAY2_DIR

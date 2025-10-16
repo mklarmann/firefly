@@ -210,7 +210,7 @@ function IntroductionSection() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-lg leading-relaxed">
-            <strong>Brightway Firefly</strong> (formerly Web Activity Browser) is a powerful web application
+            <strong>Brightway Firefly</strong> (formerly Brightway Firefly) is a powerful web application
             that brings the capabilities of the Brightway2 LCA framework to your browser. Browse activities,
             perform calculations, and manage your LCA data with a beautiful, modern interface.
           </p>

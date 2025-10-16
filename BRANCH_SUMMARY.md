@@ -2,7 +2,7 @@
 
 ## 📊 Overview
 
-This branch contains improvements to the Web Activity Browser, focusing on enhanced filtering capabilities and bug fixes for a better user experience.
+This branch contains improvements to the Brightway Firefly, focusing on enhanced filtering capabilities and bug fixes for a better user experience.
 
 **Latest Commit:** `d8cc36d` - Fix ESLint errors in ActivitiesPanel and ActivityFilterForm  
 **Status:** ✅ Ready for review  

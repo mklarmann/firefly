@@ -1,6 +1,6 @@
-# Web Activity Browser - Quick Start Guide
+# Brightway Firefly - Quick Start Guide
 
-This guide will help you set up and run the Web Activity Browser on any machine from scratch.
+This guide will help you set up and run the Brightway Firefly on any machine from scratch.
 
 ## Prerequisites
 
@@ -132,7 +132,7 @@ python app/main.py
 
 **Expected output:**
 ```
-INFO:     Starting Web Activity Browser v0.1.0
+INFO:     Starting Brightway Firefly v0.1.0
 INFO:     Brightway directory: /Users/<your-username>/.local/share/Brightway3
 INFO:     Initialized with project: default
 INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
@@ -198,7 +198,7 @@ npm run dev
 1. Open your web browser
 2. Navigate to: **http://localhost:5174**
 
-You should see the Web Activity Browser with three main sections:
+You should see the Brightway Firefly with three main sections:
 
 1. **Projects** - Shows Brightway projects (you'll see "test_web_browser" and possibly others)
 2. **Databases** - Shows databases in the current project
@@ -558,4 +558,4 @@ web-activity-browser/
 
 ---
 
-**You're all set!** Enjoy exploring your Brightway LCA data with the Web Activity Browser! 🎉🌍
+**You're all set!** Enjoy exploring your Brightway LCA data with the Brightway Firefly! 🎉🌍
