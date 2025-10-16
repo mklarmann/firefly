@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AddActivityDialog } from '@/components/AddActivityDialog'
-import type { FilterOptions } from './ActivityFilterForm'
+import { ActivityFilters, type ActivityFilterState } from '@/components/ActivityFilters'
 
 interface ActivitiesPanelProps {
   activities: Activity[]
@@ -25,7 +25,9 @@ interface ActivitiesPanelProps {
   isLoading: boolean
   onActivityClick: (activity: Activity) => void
   onActivityAdded?: () => void
-  filterOptions?: FilterOptions
+  // Filter props
+  filters?: ActivityFilterState
+  onFiltersChange?: (filters: ActivityFilterState) => void
 }
 
 export function ActivitiesPanel({
@@ -35,7 +37,8 @@ export function ActivitiesPanel({
   isLoading,
   onActivityClick,
   onActivityAdded,
-  filterOptions
+  filters = { location: null, unit: null },
+  onFiltersChange,
 }: ActivitiesPanelProps) {
   const [currentPage, setCurrentPage] = useState(1)
   const itemsPerPage = 50
@@ -51,54 +54,26 @@ export function ActivitiesPanel({
   // Reset to page 1 when search, filters, or activities change
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchQuery, filterOptions, activities])
+  }, [searchQuery, filters, activities])
 
-  // Apply all filters to activities
-  const filteredActivities = (() => {
-    let result = activities;
-    
-    // First apply search query with fuse.js
-    if (searchQuery && searchQuery.trim()) {
-      const searchResults = fuse.search(searchQuery);
-      result = searchResults.map(r => r.item);
-    }
-    
-    // Then apply additional filters if provided
-    if (filterOptions) {
-      result = result.filter(activity => {
-        // Filter by location
-        if (filterOptions.location && activity.location !== filterOptions.location) {
-          return false;
-        }
-        
-        // Filter by unit
-        if (filterOptions.unit && activity.unit !== filterOptions.unit) {
-          return false;
-        }
-        
-        // Filter for activities with exchanges
-        if (filterOptions.onlyWithExchanges) {
-          // This would require additional API calls or data, for now we'll skip
-          // In a real implementation, we'd need to check if the activity has exchanges
-        }
-        
-        return true;
-      });
-    }
-    
-    return result;
-  })()
+  // Filter activities by search
+  let filteredActivities = searchQuery
+    ? fuse.search(searchQuery).map((result) => result.item)
+    : activities
+
+  // Apply additional filters
+  if (filters.location) {
+    filteredActivities = filteredActivities.filter(a => a.location === filters.location)
+  }
+  if (filters.unit) {
+    filteredActivities = filteredActivities.filter(a => a.unit === filters.unit)
+  }
 
   // Pagination
   const totalPages = Math.ceil(filteredActivities.length / itemsPerPage)
   const startIndex = (currentPage - 1) * itemsPerPage
   const endIndex = startIndex + itemsPerPage
   const currentActivities = filteredActivities.slice(startIndex, endIndex)
-
-  // Reset to page 1 when search changes
-  // useEffect(() => {
-  //   setCurrentPage(1)
-  // }, [searchQuery])
 
   // Pagination handlers
   const goToFirstPage = () => setCurrentPage(1)
@@ -135,8 +110,8 @@ export function ActivitiesPanel({
             {searchQuery && ` matching "${searchQuery}"`}
           </p>
         </div>
-          <Button 
-            variant="outline" 
+          <Button
+            variant="outline"
             size="sm"
             className="flex items-center gap-1"
             onClick={() => setAddActivityOpen(true)}
@@ -146,7 +121,7 @@ export function ActivitiesPanel({
             <span>Add Activity</span>
           </Button>
         </div>
-      
+
       {/* Add Activity Dialog */}
       <AddActivityDialog
         open={addActivityOpen}
@@ -155,7 +130,16 @@ export function ActivitiesPanel({
         onActivityAdded={handleActivityAdded}
       />
 
-      <div className="p-4">
+      <div className="p-4 space-y-4">
+        {/* Filter Component */}
+        {onFiltersChange && activities.length > 0 && (
+          <ActivityFilters
+            activities={activities}
+            filters={filters}
+            onFiltersChange={onFiltersChange}
+          />
+        )}
+
         {isLoading ? (
           <div className="text-center py-8 text-muted-foreground">
             Loading activities...

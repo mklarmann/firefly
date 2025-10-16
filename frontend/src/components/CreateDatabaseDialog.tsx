@@ -1,106 +1,145 @@
-import React, { useState } from 'react';
+import { useState } from 'react'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-  DialogClose
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { api } from '@/services/api';
-import { toast } from 'sonner';
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { api } from '@/services/api'
+import { Loader2, Database as DatabaseIcon } from 'lucide-react'
 
 interface CreateDatabaseDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onDatabaseCreated: () => void;
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onDatabaseCreated: () => void
 }
 
 export function CreateDatabaseDialog({
   open,
   onOpenChange,
-  onDatabaseCreated
+  onDatabaseCreated,
 }: CreateDatabaseDialogProps) {
-  const [databaseName, setDatabaseName] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [nameError, setNameError] = useState('');
+  const [databaseName, setDatabaseName] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    // Validate database name
+  const handleCreate = async () => {
     if (!databaseName.trim()) {
-      setNameError('Database name is required');
-      return;
+      setError('Please enter a database name')
+      return
     }
-    
-    if (!/^[a-zA-Z0-9_-]+$/.test(databaseName)) {
-      setNameError('Database name can only contain letters, numbers, underscores and hyphens');
-      return;
-    }
-    
-    setNameError('');
-    setIsSubmitting(true);
-    
+
+    setIsLoading(true)
+    setError(null)
+
     try {
-      await api.createDatabase(databaseName);
-      toast.success(`Database ${databaseName} created successfully`);
-      setDatabaseName('');
-      onOpenChange(false);
-      onDatabaseCreated();
-    } catch (error) {
-      console.error('Failed to create database:', error);
-      toast.error('Failed to create database. Please try again.');
+      await api.createDatabase(databaseName.trim())
+
+      // Close dialog and notify parent
+      onOpenChange(false)
+      onDatabaseCreated()
+
+      // Reset form
+      setDatabaseName('')
+    } catch (err: unknown) {
+      console.error('Failed to create database:', err)
+      const error = err as {
+        response?: { data?: { detail?: string } }
+        message?: string
+      }
+      setError(
+        error.response?.data?.detail ||
+          error.message ||
+          'Failed to create database'
+      )
     } finally {
-      setIsSubmitting(false);
+      setIsLoading(false)
     }
-  };
+  }
+
+  const handleOpenChange = (newOpen: boolean) => {
+    if (!newOpen && !isLoading) {
+      // Reset form when closing
+      setDatabaseName('')
+      setError(null)
+    }
+    onOpenChange(newOpen)
+  }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
-        <form onSubmit={handleSubmit}>
-          <DialogHeader>
-            <DialogTitle>Create New Database</DialogTitle>
-          </DialogHeader>
-          
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="databaseName" className="text-right">
-                Name
-              </Label>
-              <div className="col-span-3">
-                <Input
-                  id="databaseName"
-                  value={databaseName}
-                  onChange={(e) => setDatabaseName(e.target.value)}
-                  placeholder="Enter database name"
-                  className={nameError ? 'border-red-500' : ''}
-                  autoFocus
-                  disabled={isSubmitting}
-                />
-                {nameError && (
-                  <span className="text-xs text-red-500">{nameError}</span>
-                )}
-              </div>
-            </div>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <DatabaseIcon className="h-5 w-5" />
+            Create New Database
+          </DialogTitle>
+          <DialogDescription>
+            Create a new empty database in the current project.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-4">
+          {/* Database Name */}
+          <div className="space-y-2">
+            <Label htmlFor="database-name">Database Name</Label>
+            <Input
+              id="database-name"
+              placeholder="my_new_database"
+              value={databaseName}
+              onChange={(e) => setDatabaseName(e.target.value)}
+              disabled={isLoading}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !isLoading) {
+                  handleCreate()
+                }
+              }}
+              data-testid="database-name-input"
+            />
+            <p className="text-xs text-muted-foreground">
+              Use lowercase letters, numbers, and underscores
+            </p>
           </div>
-          
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="outline" disabled={isSubmitting}>
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Creating...' : 'Create Database'}
-            </Button>
-          </DialogFooter>
-        </form>
+
+          {/* Error Display */}
+          {error && (
+            <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-800">
+              {error}
+            </div>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => handleOpenChange(false)}
+            disabled={isLoading}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            onClick={handleCreate}
+            disabled={isLoading || !databaseName.trim()}
+            data-testid="create-database-button"
+          >
+            {isLoading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Creating...
+              </>
+            ) : (
+              'Create Database'
+            )}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
+  )
 }

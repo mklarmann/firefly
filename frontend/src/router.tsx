@@ -9,7 +9,11 @@ import { MainLayout } from '@/components/MainLayout'
 import { BrowserV1 } from '@/routes/browser/v1/BrowserV1'
 import { BrowserV2 } from '@/routes/browser/v2/BrowserV2'
 import { BrowserV3 } from '@/routes/browser/v3/BrowserV3'
+import { BrowserFWeSimple } from '@/routes/browser/fwe-simple/BrowserFWeSimple'
+import { BrowserV4 } from '@/routes/browser/v4/BrowserV4'
 import { ActivityGraph } from '@/routes/graph/ActivityGraph'
+import { ProjectPermissions } from '@/routes/permissions/ProjectPermissions'
+import { Documentation } from '@/routes/docs/Documentation'
 
 // Placeholder for unimplemented routes
 function ComingSoon({ title }: { title: string }) {
@@ -45,6 +49,14 @@ export const router = createBrowserRouter([
         element: <BrowserV3 />,
       },
       {
+        path: 'browser/fwe-simple',
+        element: <BrowserFWeSimple />,
+      },
+      {
+        path: 'browser/v4',
+        element: <BrowserV4 />,
+      },
+      {
         path: 'graph',
         element: <ActivityGraph />,
       },
@@ -58,7 +70,11 @@ export const router = createBrowserRouter([
       },
       {
         path: 'docs',
-        element: <ComingSoon title="Documentation" />,
+        element: <Documentation />,
+      },
+      {
+        path: 'permissions/:projectName?',
+        element: <ProjectPermissions />,
       },
     ],
   },

@@ -3,55 +3,93 @@
  *
  * Side panel implementation with auto-calculating LCA
  * - Projects switcher in top bar
- * - Search functionality
+ * - Local search functionality
  * - Databases grid
  * - Activities table
  * - Advanced filtering for activities
  */
 
-import { useEffect, useState, useCallback, useMemo } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useAppStore } from '@/stores/appStore'
-import { useSearch } from '@/contexts/SearchContext'
 import { api } from '@/services/api'
 import type { Activity, ActivityDetail } from '@/types/api'
 import { DatabasesPanel } from '@/components/DatabasesPanel'
 import { ActivitiesPanel } from '@/components/ActivitiesPanel'
 import { ActivityDetailSheet } from '@/components/ActivityDetailSheet'
-import { ActivityFilterForm } from '@/components/ActivityFilterForm'
-import type { FilterOptions } from '@/components/ActivityFilterForm'
+import { useActivitySearch } from '@/hooks/useActivitySearch'
+import { ActivitySearchInput } from '@/components/ActivitySearchInput'
+import { type ActivityFilterState } from '@/components/ActivityFilters'
 
 export function BrowserV1() {
-  const { databases, fetchProjects, isLoading, error } = useAppStore()
-  const { searchQuery } = useSearch()
+  const {
+    currentProject,
+    databases,
+    fetchProjects,
+    fetchDatabases,
+    isLoading,
+    error,
+  } = useAppStore()
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
   const [allActivities, setAllActivities] = useState<Activity[]>([])
   const [loadingActivities, setLoadingActivities] = useState(false)
-  
-  // Advanced filter state
-  const [filterOptions, setFilterOptions] = useState<FilterOptions>({
-    searchQuery: searchQuery || '',
-    location: undefined,
-    unit: undefined,
-    onlyWithExchanges: false
+
+  // Filter state for ActivityFilters component
+  const [filters, setFilters] = useState<ActivityFilterState>({
+    location: null,
+    unit: null,
+  })
+
+  // Local activity search with Fuse.js
+  const {
+    searchQuery,
+    setSearchQuery,
+    filteredActivities,
+    totalActivities,
+    isSearching,
+  } = useActivitySearch({
+    activities: allActivities,
+    threshold: 0.4,
+    distance: 100,
+    minMatchCharLength: 2,
   })
 
   // Activity detail modal state
-  const [selectedActivity, setSelectedActivity] = useState<ActivityDetail | null>(null)
+  const [selectedActivity, setSelectedActivity] = useState<ActivityDetail | null>(
+    null
+  )
   const [loadingDetail, setLoadingDetail] = useState(false)
+  const [isSheetOpen, setIsSheetOpen] = useState(false)
+
+  // Debug: Log when isSheetOpen or selectedActivity changes
+  useEffect(() => {
+    console.log('[BrowserV1] isSheetOpen changed to:', isSheetOpen)
+  }, [isSheetOpen])
+
+  useEffect(() => {
+    console.log('[BrowserV1] selectedActivity changed:', selectedActivity ? selectedActivity.name : 'null')
+  }, [selectedActivity])
 
   // Fetch projects on mount
   useEffect(() => {
     fetchProjects()
   }, [fetchProjects])
 
+  const handleDatabaseCreated = useCallback(() => {
+    // Refresh the databases list after creating a new database
+    if (currentProject) {
+      fetchDatabases()
+    }
+  }, [currentProject, fetchDatabases])
+
   const loadAllActivities = useCallback(async () => {
     console.log('Loading activities for database:', selectedDatabase);
-    if (!selectedDatabase) {
-      console.log('No database selected, skipping activity load');
+    if (!selectedDatabase || !currentProject) {
+      console.log('No database selected or no current project, skipping activity load');
       return;
     }
 
     setLoadingActivities(true)
+    setSearchQuery('') // Reset search when switching databases
     try {
       console.log('Fetching activities from API...');
       const result = await api.getActivities(selectedDatabase, 0, 10000)
@@ -62,53 +100,21 @@ export function BrowserV1() {
     } finally {
       setLoadingActivities(false)
     }
-  }, [selectedDatabase])
-
-  // Update search query in filter options when it changes in the search context
-  useEffect(() => {
-    setFilterOptions(prev => ({
-      ...prev,
-      searchQuery: searchQuery || ''
-    }))
-  }, [searchQuery])
+  }, [selectedDatabase, currentProject, setSearchQuery])
 
   useEffect(() => {
     if (selectedDatabase) {
       loadAllActivities()
     }
   }, [selectedDatabase, loadAllActivities])
-  
-  // Extract available locations and units for filters
-  const availableLocations = useMemo(() => {
-    const locations = new Set<string>()
-    allActivities.forEach(activity => {
-      if (activity.location) {
-        locations.add(activity.location)
-      }
-    })
-    return Array.from(locations).sort()
-  }, [allActivities])
-  
-  const availableUnits = useMemo(() => {
-    const units = new Set<string>()
-    allActivities.forEach(activity => {
-      if (activity.unit) {
-        units.add(activity.unit)
-      }
-    })
-    return Array.from(units).sort()
-  }, [allActivities])
-  
-  // Handle filter changes
-  const handleFilterChange = useCallback((newFilters: FilterOptions) => {
-    setFilterOptions(newFilters)
-  }, [])
 
   const handleActivityClick = async (activity: Activity) => {
+    if (!currentProject) return
     setLoadingDetail(true)
     try {
       const detail = await api.getActivity(activity.database, activity.code)
       setSelectedActivity(detail)
+      setIsSheetOpen(true)
     } catch (err) {
       console.error('Failed to load activity detail:', err)
     } finally {
@@ -117,19 +123,18 @@ export function BrowserV1() {
   }
 
   const closeModal = () => {
-    setSelectedActivity(null)
+    console.log('[BrowserV1] closeModal called - closing sheet')
+    setIsSheetOpen(false)
+    // Small delay before clearing activity to allow sheet close animation
+    setTimeout(() => {
+      setSelectedActivity(null)
+    }, 300)
   }
 
-  // Define hooks BEFORE any conditional returns to follow React Rules of Hooks
-  const handleDatabaseCreated = useCallback(() => {
-    // Refresh the databases list
-    fetchProjects();
-  }, [fetchProjects]);
-  
   const handleActivityAdded = useCallback(() => {
     // Reload activities for the selected database
     console.log('Activity added, refreshing activities for database:', selectedDatabase);
-    
+
     // Directly reload activities - no timeout needed
     loadAllActivities();
   }, [loadAllActivities, selectedDatabase]);
@@ -157,20 +162,26 @@ export function BrowserV1() {
     <>
       <div className="space-y-6">
         {/* Databases Panel */}
-        <DatabasesPanel
-          databases={databases}
-          selectedDatabase={selectedDatabase}
-          onSelectDatabase={setSelectedDatabase}
-          onDatabaseCreated={handleDatabaseCreated}
-        />
+        {currentProject && (
+          <DatabasesPanel
+            databases={databases}
+            selectedDatabase={selectedDatabase}
+            onSelectDatabase={setSelectedDatabase}
+            onDatabaseCreated={handleDatabaseCreated}
+          />
+        )}
 
-        {/* Advanced Filter Panel - only show when database is selected */}
-        {selectedDatabase && (
+        {/* Activity Search - Only shown when database is selected */}
+        {selectedDatabase && !loadingActivities && (
           <div className="rounded-lg border border-border bg-card p-4">
-            <ActivityFilterForm
-              onFilterChange={handleFilterChange}
-              availableLocations={availableLocations}
-              availableUnits={availableUnits}
+            <ActivitySearchInput
+              value={searchQuery}
+              onChange={setSearchQuery}
+              filteredCount={filteredActivities.length}
+              totalCount={totalActivities}
+              isSearching={isSearching}
+              placeholder="Search activities..."
+              testId="browser-activities-search"
             />
           </div>
         )}
@@ -179,18 +190,19 @@ export function BrowserV1() {
         <ActivitiesPanel
           activities={allActivities}
           selectedDatabase={selectedDatabase}
-          searchQuery={filterOptions.searchQuery}
+          searchQuery={searchQuery}
           isLoading={loadingActivities}
           onActivityClick={handleActivityClick}
           onActivityAdded={handleActivityAdded}
-          filterOptions={filterOptions}
+          filters={filters}
+          onFiltersChange={setFilters}
         />
       </div>
 
       {/* Activity Detail Sheet (Side Panel) */}
       <ActivityDetailSheet
         activity={selectedActivity}
-        isOpen={!!selectedActivity}
+        isOpen={isSheetOpen}
         onClose={closeModal}
         onActivityUpdate={setSelectedActivity}
       />

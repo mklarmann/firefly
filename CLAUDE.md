@@ -209,32 +209,37 @@ npm run dev
 
 ## Pre-Commit Checklist
 
-**IMPORTANT: Always run these checks before committing code:**
+**CRITICAL: ALWAYS format code DURING development, not just before commit!**
 
 ### Backend Pre-Commit Checks
+
+**Run black FREQUENTLY while coding (not just before commit!):**
 
 ```bash
 cd backend
 
-# 1. Format code with black
+# 1. ⚠️ MOST IMPORTANT - Format code with black
+# Run this after writing/modifying any Python file!
 uv run black app/
 
-# 2. Run linter
+# 2. Check for lint errors
 uv run flake8 app/
 
-# 3. Type check with mypy
+# 3. Type check with mypy (optional but recommended)
 uv run mypy app/
 
-# 4. Run tests
+# 4. Run tests (before final commit)
 uv run pytest tests/integration/ -v
 ```
+
+**Pro tip:** Run `uv run black app/` every time you finish editing a file. This prevents the "100 lint errors at commit time" problem.
 
 ### Frontend Pre-Commit Checks
 
 ```bash
 cd frontend
 
-# 1. Run ESLint
+# 1. Run ESLint (auto-fixes many issues)
 npm run lint
 
 # 2. Type check
@@ -245,20 +250,89 @@ npm run build
 ```
 
 **Why This Matters:**
-- The GitLab CI pipeline runs these same checks automatically
+- **GitLab CI will fail if formatting is wrong** - The CI pipeline runs black/flake8/eslint automatically
+- **Line length = 100 chars** for Python (configured in `.flake8`)
 - Catching errors locally saves time and avoids failed CI runs
-- Ensures code quality and consistency across the team
-- Frontend linting errors (`@typescript-eslint/no-explicit-any`, `react-hooks/exhaustive-deps`) must be fixed before commit
-- Backend formatting/linting issues should be resolved before pushing
+- Formatting DURING development is easier than fixing 100 errors before commit
+- React hooks dependencies must be complete (see Code Standards section)
 
-**Workflow:**
-1. Make your code changes
-2. Run the pre-commit checks above for the area you modified (backend or frontend)
-3. Fix any errors or warnings
-4. Commit your changes
-5. Push to GitLab (CI will verify everything passes)
+**Recommended Workflow:**
+1. Write code
+2. **Run `black app/` or `npm run lint` immediately** (not at the end!)
+3. Continue coding
+4. Before commit: Run all checks one final time
+5. Fix any remaining errors
+6. Commit and push
 
 ## Code Standards
+
+### Code Formatting (CRITICAL - Read First!)
+
+**ALWAYS format code WHILE writing, not after!** This prevents lint errors from appearing in GitLab CI.
+
+#### Backend Formatting Rules
+
+1. **Line length: 100 characters maximum**
+   - Configured in `backend/.flake8` and `backend/pyproject.toml`
+   - Black will automatically format to this limit
+
+2. **Format immediately after writing code:**
+   ```bash
+   cd backend
+   uv run black app/  # Run this frequently, not just before commit!
+   ```
+
+3. **Common formatting patterns:**
+   - Break long strings across multiple lines using f-strings:
+     ```python
+     # ❌ BAD - Line too long
+     logger.info(f"Copied activity from ({source_db}, {source_code}) to ({target_db}, {new_code})")
+
+     # ✅ GOOD - Split across lines
+     logger.info(
+         f"Copied activity from ({source_db}, {source_code}) "
+         f"to ({target_db}, {new_code})"
+     )
+     ```
+
+   - Break long function calls:
+     ```python
+     # ❌ BAD
+     raise ValueError(f"Exchange from ({input_db}, {input_code}) not found in ({target_db}, {target_code})")
+
+     # ✅ GOOD
+     raise ValueError(
+         f"Exchange from ({input_db}, {input_code}) "
+         f"not found in ({target_db}, {target_code})"
+     )
+     ```
+
+4. **Other Python linting rules:**
+   - No unused imports - remove them immediately
+   - Never use bare `except:` - always use `except Exception:` or specific exception types
+   - Imports after environment setup need `# noqa: E402` comment
+
+#### Frontend Formatting Rules
+
+1. **ESLint will catch most issues automatically**
+
+2. **React Hooks dependencies (exhaustive-deps):**
+   - When using `useCallback` or `useMemo`, include ALL dependencies
+   - If a function is used in a hook dependency, wrap it in `useCallback`:
+     ```typescript
+     // ❌ BAD - Function not memoized
+     const myFunction = () => { /* ... */ }
+     useMemo(() => { myFunction() }, [myFunction])  // Warning!
+
+     // ✅ GOOD - Function memoized
+     const myFunction = useCallback(() => { /* ... */ }, [deps])
+     useMemo(() => { myFunction() }, [myFunction])  // No warning
+     ```
+
+3. **Exporting constants with components:**
+   - It's OK to export utility functions/constants alongside components
+   - The ESLint config allows this with `allowConstantExport: true`
+   - Example: `export { Button, buttonVariants }` is allowed
 
 ### Backend (Python/FastAPI)
 
@@ -401,15 +475,17 @@ except Exception as e:
 
 ## Common Pitfalls
 
-1. **Don't switch projects in worker processes** - Each worker is locked to one project
-2. **Always update `last_access` time** when executing operations
-3. **Check process `.is_alive()` before operations**
-4. **Frontend: Always provide `data-testid` for interactive elements**
-5. **Never use `project.switch()` in single-user mode** - it affects global state
-6. **Pagination required for activities** - Databases can have 10,000+ activities
-7. **Frontend port**: Development server runs on **5174** (not 5173) due to Vite configuration
-8. **Backend startup**: Always use `python app/main.py` (not `uvicorn` directly) when virtual env is activated
-9. **Node.js version**: Must use Node.js 22.12+ (specified in engines) - use `nvm use` if available
+1. **⚠️ FORMATTING: Run `black app/` immediately after writing code** - Don't wait until commit! Line length is 100 chars (see `.flake8` config). Format frequently to avoid "100 lint errors before commit" syndrome.
+2. **Don't switch projects in worker processes** - Each worker is locked to one project
+3. **Always update `last_access` time** when executing operations
+4. **Check process `.is_alive()` before operations**
+5. **Frontend: Always provide `data-testid` for interactive elements**
+6. **Never use `project.switch()` in single-user mode** - it affects global state
+7. **Pagination required for activities** - Databases can have 10,000+ activities
+8. **Frontend port**: Development server runs on **5174** (not 5173) due to Vite configuration
+9. **Backend startup**: Always use `python app/main.py` (not `uvicorn` directly) when virtual env is activated
+10. **Node.js version**: Must use Node.js 22.12+ (specified in engines) - use `nvm use` if available
+11. **React Hooks: Use `useCallback` for functions in dependency arrays** - Prevents exhaustive-deps warnings (see Code Standards section)
 
 ## API Endpoints
 
@@ -549,7 +625,7 @@ cd frontend && npm run dev
 - **Implementation Status**: `IMPLEMENTATION_STATUS.md` - Current project status and completed phases
 - **Full Implementation Plan**: `IMPROVED-IMPLEMENTATION-PLAN.md` - Detailed architecture and roadmap
 - **Development Rules**: `rules.md` - Coding standards and testing guidelines
-- **Multi-user Architecture**: `multi-user-architecture.md` - Phase 2 architecture details
+- **Multi-user Implementation**: `MULTI_USER_IMPLEMENTATION.md` - Comprehensive multi-user architecture with single BRIGHTWAY2_DIR and SQLite permissions
 - **Backend Documentation**: `backend/README.md` - API details and backend setup
 - **Frontend Documentation**: `frontend/README.md` - Component structure and state management
 - **E2E Testing Guide**: `frontend/e2e/README.md` - Playwright test documentation

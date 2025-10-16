@@ -7,7 +7,7 @@
  */
 
 import type { LucideIcon } from 'lucide-react'
-import { Database, Beaker, Layers, FileText } from 'lucide-react'
+import { Database, Beaker, Layers, FileText, Network } from 'lucide-react'
 
 export interface NavItem {
   title: string
@@ -70,6 +70,16 @@ export const navItems: NavItem[] = [
           variant: 'beta',
           className: 'bg-purple-500 text-white hover:bg-purple-600'
         }
+      },
+      {
+        title: 'Browser v4: Designer',
+        url: '/browser/v4',
+        icon: 'network',
+        badge: {
+          text: 'New',
+          variant: 'success',
+          className: 'bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600'
+        }
       }
     ]
   },
@@ -107,4 +117,5 @@ export const iconMap: Record<string, LucideIcon> = {
   layers: Layers,
   fileText: FileText,
   layoutGrid: Layers,
+  network: Network,
 }

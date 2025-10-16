@@ -7,12 +7,10 @@
  * - shadcn/ui sidebar navigation
  * - Modern responsive design
  */
-
-import { useEffect, useState, useMemo, useCallback } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useAppStore } from './stores/appStore'
 import { api } from './services/api'
 import type { Activity, ActivityDetail, LCAResponse } from './types/api'
-import { AppLayout } from './components/AppLayout'
 import { DatabasesPanel } from './components/DatabasesPanel'
 import { ActivitiesPanel } from './components/ActivitiesPanel'
 import { LCACalculationDialog } from './components/LCACalculationDialog'
@@ -20,7 +18,7 @@ import { LCAResultsDialog } from './components/LCAResultsDialog'
 import './index.css'
 
 function App() {
-  const { projects, currentProject, databases, fetchProjects, switchProject, isLoading, error } = useAppStore()
+  const { currentProject, databases, fetchProjects, isLoading, error } = useAppStore()
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
   const [allActivities, setAllActivities] = useState<Activity[]>([])
   const [search, setSearch] = useState('')
@@ -42,7 +40,7 @@ function App() {
   }, [fetchProjects])
 
   const loadAllActivities = useCallback(async () => {
-    if (!selectedDatabase) return
+    if (!selectedDatabase || !currentProject) return
 
     setLoadingActivities(true)
     try {
@@ -54,7 +52,7 @@ function App() {
     } finally {
       setLoadingActivities(false)
     }
-  }, [selectedDatabase])
+  }, [selectedDatabase, currentProject])
 
   useEffect(() => {
     if (selectedDatabase) {
@@ -62,15 +60,8 @@ function App() {
     }
   }, [selectedDatabase, loadAllActivities])
 
-  const handleProjectSwitch = async (projectName: string) => {
-    if (projectName === currentProject?.name) return
-    await switchProject(projectName)
-    setSelectedDatabase('')
-    setAllActivities([])
-    setSearch('')
-  }
-
   const handleActivityClick = async (activity: Activity) => {
+    if (!currentProject) return
     setLoadingDetail(true)
     try {
       const detail = await api.getActivity(activity.database, activity.code)
@@ -116,35 +107,26 @@ function App() {
   }
 
   return (
-    <AppLayout
-      projects={projects}
-      currentProject={currentProject?.name || null}
-      onProjectSwitch={handleProjectSwitch}
-      searchQuery={search}
-      onSearchChange={setSearch}
-    >
-      <div className="space-y-6">
-        {/* Databases Panel */}
-        {currentProject && (
-          <DatabasesPanel
-            databases={databases}
-            selectedDatabase={selectedDatabase}
-            onSelectDatabase={setSelectedDatabase}
-          />
-        )}
+    <div className="space-y-6">
+      {/* Databases Panel */}
+      {currentProject && (
+        <DatabasesPanel
+          databases={databases}
+          selectedDatabase={selectedDatabase}
+          onSelectDatabase={setSelectedDatabase}
+        />
+      )}
 
-        {/* Activities Panel */}
-        {selectedDatabase && (
-          <ActivitiesPanel
-            activities={allActivities}
-            selectedDatabase={selectedDatabase}
-            searchQuery={search}
-            isLoading={loadingActivities}
-            onActivityClick={handleActivityClick}
-          />
-        )}
-      </div>
-
+      {/* Activities Panel */}
+      {selectedDatabase && (
+        <ActivitiesPanel
+          activities={allActivities}
+          selectedDatabase={selectedDatabase}
+          searchQuery={search}
+          isLoading={loadingActivities}
+          onActivityClick={handleActivityClick}
+        />
+      )}
       {/* Activity Detail Modal */}
       {selectedActivity && (
         <div
@@ -299,7 +281,7 @@ function App() {
         isOpen={showLCAResults}
         onClose={() => setShowLCAResults(false)}
       />
-    </AppLayout>
+    </div>
   )
 }
 

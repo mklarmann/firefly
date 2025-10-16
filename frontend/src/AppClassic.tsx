@@ -1,19 +1,49 @@
-import { useEffect, useState, useMemo, useRef } from 'react'
+import { useEffect, useState, useMemo, useRef, useCallback } from 'react'
 import { useAppStore } from './stores/appStore'
+import { useAuthStore } from './stores/authStore'
+import { useUI } from './contexts/UIContext'
 import { api } from './services/api'
 import type { Activity, ActivityDetail, Method, LCAResponse } from './types/api'
-import Fuse from 'fuse.js'
+import { LogOut, User, Sparkles } from 'lucide-react'
+import { Button } from './components/ui/button'
+import { useActivitySearch } from './hooks/useActivitySearch'
+import { ActivitySearchInput } from './components/ActivitySearchInput'
 import './index.css'
 
 type TabType = 'projects' | 'databases' | 'lca-setup' | 'parameters'
 
+// API Error type
+interface APIError {
+  response?: {
+    data?: {
+      detail?: string
+    }
+  }
+  message?: string
+}
+
 function App() {
   const { projects, currentProject, databases, fetchProjects, switchProject, isLoading, error } = useAppStore()
+  const { user, logout } = useAuthStore()
+  const { toggleUI } = useUI()
   const [activeTab, setActiveTab] = useState<TabType>('projects')
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
   const [allActivities, setAllActivities] = useState<Activity[]>([])
-  const [search, setSearch] = useState('')
   const [loadingActivities, setLoadingActivities] = useState(false)
+
+  // Activity search with Fuse.js
+  const {
+    searchQuery,
+    setSearchQuery,
+    filteredActivities,
+    totalActivities: totalActivitiesCount,
+    isSearching,
+  } = useActivitySearch({
+    activities: allActivities,
+    threshold: 0.4,
+    distance: 100,
+    minMatchCharLength: 2,
+  })
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
@@ -70,7 +100,7 @@ function App() {
     setSelectedDatabase('')
     setAllActivities([])
     setCurrentPage(1)
-    setSearch('')
+    setSearchQuery('')
     setSelectedActivity(null)
   }
 
@@ -78,58 +108,32 @@ function App() {
     fetchProjects()
   }, [fetchProjects])
 
-  useEffect(() => {
-    if (selectedDatabase) {
-      loadAllActivities()
-    } else {
-      setSelectedActivity(null)
-    }
-  }, [selectedDatabase])
-
-  const loadAllActivities = async () => {
-    if (!selectedDatabase) return
+  const loadAllActivities = useCallback(async () => {
+    if (!selectedDatabase || !currentProject) return
 
     setLoadingActivities(true)
     try {
       const result = await api.getActivities(selectedDatabase, 0, 10000)
       setAllActivities(result.activities)
       setCurrentPage(1)
-      setSearch('')
+      setSearchQuery('')
     } catch (err) {
       console.error('Failed to load activities:', err)
     } finally {
       setLoadingActivities(false)
     }
-  }
+  }, [selectedDatabase, currentProject, setSearchQuery])
 
-  // Configure Fuse.js for fuzzy search
-  const fuse = useMemo(() => {
-    if (allActivities.length === 0) return null
-
-    return new Fuse(allActivities, {
-      keys: ['name', 'code', 'location'],
-      threshold: 0.4,
-      distance: 100,
-      minMatchCharLength: 2,
-      includeScore: true,
-      ignoreLocation: true,
-    })
-  }, [allActivities])
-
-  // Apply fuzzy search and pagination
-  const filteredActivities = useMemo(() => {
-    if (!search.trim()) {
-      return allActivities
+  useEffect(() => {
+    if (selectedDatabase) {
+      loadAllActivities()
+    } else {
+      setSelectedActivity(null)
     }
+  }, [selectedDatabase, loadAllActivities])
 
-    if (!fuse) return []
-
-    const results = fuse.search(search)
-    return results.map(result => result.item)
-  }, [allActivities, search, fuse])
-
-  const totalActivities = filteredActivities.length
-  const totalPages = Math.ceil(totalActivities / itemsPerPage)
+  // Pagination based on filtered activities
+  const totalPages = Math.ceil(filteredActivities.length / itemsPerPage)
 
   // Get current page of activities
   const paginatedActivities = useMemo(() => {
@@ -147,9 +151,10 @@ function App() {
   // Reset to page 1 when search changes
   useEffect(() => {
     setCurrentPage(1)
-  }, [search])
+  }, [searchQuery])
 
   const handleActivityClick = async (activity: Activity) => {
+    if (!currentProject) return
     setLoadingDetail(true)
     try {
       const detail = await api.getActivity(activity.database, activity.code)
@@ -167,6 +172,11 @@ function App() {
       return
     }
 
+    if (!currentProject) {
+      alert('No project selected')
+      return
+    }
+
     setIsCreatingDatabase(true)
     try {
       await api.createDatabase(newDatabaseName)
@@ -175,8 +185,9 @@ function App() {
       setShowCreateDatabaseModal(false)
       // Refresh databases
       await fetchProjects()
-    } catch (err: any) {
-      alert(`Failed to create database: ${err.response?.data?.detail || err.message}`)
+    } catch (err) {
+      const error = err as APIError
+      alert(`Failed to create database: ${error.response?.data?.detail || error.message}`)
     } finally {
       setIsCreatingDatabase(false)
     }
@@ -186,6 +197,11 @@ function App() {
     if (!selectedActivity) return
     if (!copyTargetDatabase) {
       alert('Please select a target database')
+      return
+    }
+
+    if (!currentProject) {
+      alert('No project selected')
       return
     }
 
@@ -203,8 +219,9 @@ function App() {
       setCopyNewCode('')
       setCopyNewName('')
       setShowCopyActivityModal(false)
-    } catch (err: any) {
-      alert(`Failed to copy activity: ${err.response?.data?.detail || err.message}`)
+    } catch (err) {
+      const error = err as APIError
+      alert(`Failed to copy activity: ${error.response?.data?.detail || error.message}`)
     } finally {
       setIsCopyingActivity(false)
     }
@@ -245,6 +262,11 @@ function App() {
       return
     }
 
+    if (!currentProject) {
+      alert('No project selected')
+      return
+    }
+
     try {
       await api.copyActivity(
         draggedActivity.database,
@@ -256,8 +278,9 @@ function App() {
       if (selectedDatabase === targetDbName) {
         await loadAllActivities()
       }
-    } catch (err: any) {
-      alert(`Failed to copy activity: ${err.response?.data?.detail || err.message}`)
+    } catch (err) {
+      const error = err as APIError
+      alert(`Failed to copy activity: ${error.response?.data?.detail || error.message}`)
     } finally {
       setDraggedActivity(null)
     }
@@ -295,7 +318,7 @@ function App() {
         draggedActivity.database,
         draggedActivity.code,
         1.0,
-        exchangeType
+        exchangeType as 'technosphere' | 'biosphere' | 'production'
       )
       alert(`Added "${draggedActivity.name}" as ${flowType} to "${targetActivity.name}"`)
 
@@ -310,8 +333,9 @@ function App() {
         const detail = await api.getActivity(targetActivity.database, targetActivity.code)
         setPinnedActivity(detail)
       }
-    } catch (err: any) {
-      alert(`Failed to add exchange: ${err.response?.data?.detail || err.message}`)
+    } catch (err) {
+      const error = err as APIError
+      alert(`Failed to add exchange: ${error.response?.data?.detail || error.message}`)
     } finally {
       setDraggedActivity(null)
     }
@@ -365,8 +389,9 @@ function App() {
       if (selectedDatabase === newActivityDatabase) {
         await loadAllActivities()
       }
-    } catch (err: any) {
-      alert(`Failed to create activity: ${err.response?.data?.detail || err.message}`)
+    } catch (err) {
+      const error = err as APIError
+      alert(`Failed to create activity: ${error.response?.data?.detail || error.message}`)
     } finally {
       setIsCreatingActivity(false)
     }
@@ -388,6 +413,8 @@ function App() {
   }
 
   const loadLCAMethods = async () => {
+    if (!currentProject) return
+
     setIsLoadingMethods(true)
     setLcaError(null)
     try {
@@ -407,7 +434,7 @@ function App() {
   }
 
   const handleCalculateLCA = async () => {
-    if (!lcaActivity || !selectedMethod) return
+    if (!lcaActivity || !selectedMethod || !currentProject) return
 
     setIsCalculating(true)
     setLcaError(null)
@@ -469,13 +496,51 @@ function App() {
     <div className="h-screen flex flex-col bg-gray-50">
       {/* Header */}
       <header className="bg-white shadow-sm border-b flex-shrink-0">
-        <div className="px-6 py-4">
-          <h1 className="text-2xl font-bold text-gray-900">Web Activity Browser</h1>
-          {currentProject && (
-            <p className="text-sm text-gray-600 mt-1">
-              Current Project: <span className="font-medium">{currentProject.name}</span>
-            </p>
-          )}
+        <div className="px-6 py-4 flex items-start justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Web Activity Browser</h1>
+            {currentProject && (
+              <p className="text-sm text-gray-600 mt-1">
+                Current Project: <span className="font-medium">{currentProject.name}</span>
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            {/* UI Switcher Button */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={toggleUI}
+              data-testid="ui-switcher-button"
+              title="Switch to Modern UI"
+              className="border-purple-200 hover:bg-purple-50 hover:border-purple-300"
+            >
+              <Sparkles className="h-4 w-4 text-purple-600" />
+              <span className="ml-2 text-purple-700">Modern UI</span>
+            </Button>
+
+            {user && (
+              <>
+                <div className="h-6 w-px bg-gray-300" />
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                    <User className="h-4 w-4" />
+                    <span>{user.username}</span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={logout}
+                    data-testid="logout-button"
+                    title="Logout"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span className="ml-2">Logout</span>
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
@@ -713,21 +778,13 @@ function App() {
                       + New Activity
                     </button>
                   </div>
-                  <input
-                    type="text"
-                    placeholder="Search activities..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    data-testid="activities-search-input"
+                  <ActivitySearchInput
+                    value={searchQuery}
+                    onChange={setSearchQuery}
+                    filteredCount={filteredActivities.length}
+                    totalCount={totalActivitiesCount}
+                    isSearching={isSearching}
                   />
-                  <div className="text-xs text-gray-500 mt-2">
-                    {search ? (
-                      <>Found {filteredActivities.length} of {allActivities.length} activities</>
-                    ) : (
-                      <>{allActivities.length} activities total</>
-                    )}
-                  </div>
                 </div>
 
                 {/* Activities List */}
@@ -742,7 +799,7 @@ function App() {
                   ) : paginatedActivities.length === 0 ? (
                     <div className="flex items-center justify-center h-full text-gray-500">
                       <div className="text-center">
-                        <p>{search ? 'No activities match your search' : 'No activities found'}</p>
+                        <p>{isSearching ? 'No activities match your search' : 'No activities found'}</p>
                       </div>
                     </div>
                   ) : (
@@ -795,7 +852,7 @@ function App() {
                 </div>
 
                 {/* Pagination */}
-                {totalActivities > itemsPerPage && !loadingActivities && (
+                {filteredActivities.length > itemsPerPage && !loadingActivities && (
                   <div className="border-t p-3 flex items-center justify-between bg-gray-50 flex-shrink-0">
                     <div className="text-xs text-gray-600">
                       Page {currentPage} of {totalPages}
@@ -929,8 +986,9 @@ function App() {
                                           // Refresh the activity to show updated amounts
                                           const detail = await api.getActivity(pinnedActivity.database, pinnedActivity.code)
                                           setSelectedActivity(detail)
-                                        } catch (err: any) {
-                                          alert(`Failed to save exchange amounts: ${err.response?.data?.detail || err.message}`)
+                                        } catch (err) {
+                                          const error = err as APIError
+                                          alert(`Failed to save exchange amounts: ${error.response?.data?.detail || error.message}`)
                                           return // Don't unpin if save failed
                                         }
                                       }
