@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
-import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield, Plus, Download } from 'lucide-react'
+import { ChevronRight, Database, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield, Plus, Download } from 'lucide-react'
 import { NewProjectDialog } from '@/components/NewProjectDialog'
 import {
   Sidebar,
@@ -281,65 +281,11 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                           <SidebarMenuSubItem>
                             <SidebarMenuSubButton
                               asChild
-                              isActive={location.pathname === '/browser/v3'}
-                            >
-                              <Link to="/browser/v3">
-                                <LayoutGrid className="h-4 w-4" />
-                                <span>Browser v3</span>
-                              </Link>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                          <SidebarMenuSubItem>
-                            <SidebarMenuSubButton
-                              asChild
                               isActive={location.pathname === '/browser/v4'}
                             >
                               <Link to="/browser/v4">
                                 <Network className="h-4 w-4" />
                                 <span>Browser v4: Designer</span>
-                              </Link>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                        </SidebarMenuSub>
-                      </CollapsibleContent>
-                    </SidebarMenuItem>
-                  </Collapsible>
-
-                  {/* LCA Calculator Section */}
-                  <Collapsible
-                    asChild
-                    defaultOpen={false}
-                    className="group/collapsible"
-                  >
-                    <SidebarMenuItem>
-                      <CollapsibleTrigger asChild>
-                        <SidebarMenuButton tooltip="LCA Calculator">
-                          <Calculator className="h-4 w-4" />
-                          <span>LCA Calculator</span>
-                          <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                        </SidebarMenuButton>
-                      </CollapsibleTrigger>
-                      <CollapsibleContent>
-                        <SidebarMenuSub>
-                          <SidebarMenuSubItem>
-                            <SidebarMenuSubButton
-                              asChild
-                              isActive={location.pathname === '/calculator/simple'}
-                            >
-                              <Link to="/calculator/simple">
-                                <Calculator className="h-4 w-4" />
-                                <span>Simple Calculator</span>
-                              </Link>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                          <SidebarMenuSubItem>
-                            <SidebarMenuSubButton
-                              asChild
-                              isActive={location.pathname === '/calculator/batch'}
-                            >
-                              <Link to="/calculator/batch">
-                                <Calculator className="h-4 w-4" />
-                                <span>Batch Calculator</span>
                               </Link>
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
