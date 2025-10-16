@@ -148,8 +148,8 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                     <Database className="size-4" />
                   </div>
                   <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-semibold">Activity Browser</span>
-                    <span className="truncate text-xs">Brightway</span>
+                    <span className="truncate font-semibold">Brightway Firefly</span>
+                    <span className="truncate text-xs">LCA Navigator</span>
                   </div>
                 </Link>
               </SidebarMenuButton>
@@ -329,7 +329,7 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
 
         <SidebarFooter>
           <div className="px-4 py-2 text-xs text-muted-foreground space-y-1 group-data-[collapsible=icon]:hidden">
-            <div>Brightway Activity Browser</div>
+            <div>Brightway Firefly</div>
             <div>{projects.length} project{projects.length !== 1 ? 's' : ''}</div>
             {currentProject && <div className="font-medium text-foreground">Current: {currentProject.name}</div>}
           </div>
