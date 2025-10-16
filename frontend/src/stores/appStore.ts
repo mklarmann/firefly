@@ -52,7 +52,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   createProject: async (name: string) => {
     set({ isLoading: true, error: null })
     try {
-      await api.createProject(name)
+      await api.createProject({ name })
       // Refetch projects to include new one
       await get().fetchProjects()
       // Switch to the newly created project

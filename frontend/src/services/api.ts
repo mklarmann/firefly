@@ -140,13 +140,6 @@ export const api = {
     return response.data
   },
 
-  async createProject(projectName: string): Promise<Project> {
-    const response = await apiClient.post<Project>('/projects/', {
-      name: projectName
-    })
-    return response.data
-  },
-
   async switchProject(projectName: string): Promise<ProjectSwitchResponse> {
     const response = await apiClient.post<ProjectSwitchResponse>(
       `/projects/${projectName}/switch`

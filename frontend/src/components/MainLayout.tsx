@@ -5,7 +5,7 @@
  * Proper hierarchy: SidebarProvider > Header + (Sidebar + Content)
  */
 
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
 import { ChevronRight, Database, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield, Plus, Download } from 'lucide-react'
 import { NewProjectDialog } from '@/components/NewProjectDialog'

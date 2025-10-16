@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -44,7 +44,7 @@ export function AddActivityDialog({
   const [newCode, setNewCode] = useState('');
   const [newName, setNewName] = useState('');
 
-  const fetchDatabases = async () => {
+  const fetchDatabases = useCallback(async () => {
     try {
       console.log('Fetching databases...');
       const data = await api.getDatabases();
@@ -57,11 +57,11 @@ export function AddActivityDialog({
       console.error('Failed to fetch databases:', error);
       toast.error('Failed to load databases');
     }
-  };
+  }, [targetDatabase]);
 
-  const loadActivitiesFromDatabase = async () => {
+  const loadActivitiesFromDatabase = useCallback(async () => {
     if (!sourceDatabase) return;
-    
+
     console.log('Loading activities from database:', sourceDatabase);
     setIsLoading(true);
     try {
@@ -75,7 +75,7 @@ export function AddActivityDialog({
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [sourceDatabase]);
 
   // Fetch databases when dialog opens
   useEffect(() => {
@@ -83,7 +83,7 @@ export function AddActivityDialog({
       console.log('Dialog opened, target database:', targetDatabase);
       fetchDatabases();
     }
-  }, [open, targetDatabase]);
+  }, [open, targetDatabase, fetchDatabases]);
 
   // Load activities when source database changes
   useEffect(() => {
@@ -93,7 +93,7 @@ export function AddActivityDialog({
     } else {
       setActivities([]);
     }
-  }, [sourceDatabase]);
+  }, [sourceDatabase, loadActivitiesFromDatabase]);
 
   // Reset form when dialog closes
   useEffect(() => {

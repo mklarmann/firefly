@@ -70,29 +70,6 @@ class BrightwayService:
 
         return projects
 
-    def create_project(self, project_name: str) -> Dict:
-        """Create a new Brightway project."""
-        try:
-            # Check if project already exists
-            if project_name in [p.name for p in bd.projects]:
-                raise ValueError(f"Project {project_name} already exists")
-                
-            # Create the project
-            bd.projects.create_project(project_name)
-            bd.projects.set_current(project_name)
-            self._current_project = project_name
-            logger.info(f"Created new project: {project_name}")
-            
-            return {
-                "name": project_name,
-                "current": True,
-                "num_databases": 0,
-                "databases": []
-            }
-        except Exception as e:
-            logger.error(f"Failed to create project {project_name}: {e}")
-            raise
-            
     def switch_project(self, project_name: str) -> Dict:
         """Switch to a different project."""
         try:
