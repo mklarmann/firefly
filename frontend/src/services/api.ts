@@ -32,9 +32,10 @@ const isTauri = '__TAURI_INTERNALS__' in window
 // Tauri HTTP adapter for axios
 const tauriHttpAdapter = async (config: InternalAxiosRequestConfig) => {
   // Build full URL from baseURL + url
-  let fullUrl = config.url
-  if (config.baseURL && !config.url.startsWith('http')) {
-    fullUrl = config.baseURL + config.url
+  const url = config.url || ''
+  let fullUrl = url
+  if (config.baseURL && url && !url.startsWith('http')) {
+    fullUrl = config.baseURL + url
   }
 
   console.log('[Tauri HTTP] Making request:', config.method, fullUrl)
