@@ -1,4 +1,5 @@
 """Unit tests for permissions database."""
+
 import pytest
 import tempfile
 import os
@@ -26,31 +27,26 @@ class TestUserManagement:
     def test_create_user(self, permissions_db):
         """Test creating a new user."""
         user_id = permissions_db.create_user(
-            username="testuser",
-            email="test@example.com",
-            password="password123"
+            username="testuser", email="test@example.com", password="password123"
         )
         assert user_id > 0
 
         # Verify user exists
         user = permissions_db.get_user(user_id)
         assert user is not None
-        assert user['username'] == "testuser"
-        assert user['email'] == "test@example.com"
-        assert user['is_active'] == 1
-        assert user['is_admin'] == 0
+        assert user["username"] == "testuser"
+        assert user["email"] == "test@example.com"
+        assert user["is_active"] == 1
+        assert user["is_admin"] == 0
 
     def test_create_admin_user(self, permissions_db):
         """Test creating an admin user."""
         user_id = permissions_db.create_user(
-            username="admin",
-            email="admin@example.com",
-            password="admin123",
-            is_admin=True
+            username="admin", email="admin@example.com", password="admin123", is_admin=True
         )
 
         user = permissions_db.get_user(user_id)
-        assert user['is_admin'] == 1
+        assert user["is_admin"] == 1
 
     def test_duplicate_username(self, permissions_db):
         """Test that duplicate usernames are rejected."""
@@ -65,7 +61,7 @@ class TestUserManagement:
 
         user = permissions_db.authenticate_user("testuser", "password123")
         assert user is not None
-        assert user['username'] == "testuser"
+        assert user["username"] == "testuser"
 
     def test_authenticate_user_wrong_password(self, permissions_db):
         """Test authentication with wrong password."""
@@ -85,8 +81,8 @@ class TestUserManagement:
 
         user = permissions_db.get_user_by_username("testuser")
         assert user is not None
-        assert user['id'] == user_id
-        assert user['username'] == "testuser"
+        assert user["id"] == user_id
+        assert user["username"] == "testuser"
 
 
 class TestPermissionManagement:
@@ -165,7 +161,7 @@ class TestPermissionManagement:
         assert len(projects) == 3
 
         # Check that all projects are present
-        project_names = {p['project_name'] for p in projects}
+        project_names = {p["project_name"] for p in projects}
         assert project_names == {"eco39", "test_project", "readonly_project"}
 
     def test_get_project_users(self, permissions_db):
@@ -183,7 +179,7 @@ class TestPermissionManagement:
         assert len(users) == 3
 
         # Verify user info and permissions
-        usernames = {u['username'] for u in users}
+        usernames = {u["username"] for u in users}
         assert usernames == {"user1", "user2", "user3"}
 
 
@@ -201,15 +197,15 @@ class TestAuditLogging:
             project_name="eco39",
             database_name="test_db",
             activity_code="act_001",
-            details='{"name": "Test Activity"}'
+            details='{"name": "Test Activity"}',
         )
 
         # Retrieve audit log
         logs = permissions_db.get_audit_log(user_id=user_id)
         assert len(logs) == 1
-        assert logs[0]['action'] == "create_activity"
-        assert logs[0]['project_name'] == "eco39"
-        assert logs[0]['database_name'] == "test_db"
+        assert logs[0]["action"] == "create_activity"
+        assert logs[0]["project_name"] == "eco39"
+        assert logs[0]["database_name"] == "test_db"
 
     def test_get_audit_log_by_project(self, permissions_db):
         """Test filtering audit log by project."""
@@ -223,7 +219,7 @@ class TestAuditLogging:
         # Get logs for project1 only
         logs = permissions_db.get_audit_log(project_name="project1")
         assert len(logs) == 2
-        assert all(log['project_name'] == "project1" for log in logs)
+        assert all(log["project_name"] == "project1" for log in logs)
 
     def test_audit_log_limit(self, permissions_db):
         """Test audit log limit parameter."""
@@ -275,4 +271,4 @@ class TestDatabaseSchema:
         # Should still have only one permission entry
         projects = permissions_db.get_user_projects(user_id)
         assert len(projects) == 1
-        assert projects[0]['permission'] == "write"
+        assert projects[0]["permission"] == "write"

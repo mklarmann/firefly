@@ -1,4 +1,5 @@
 """Create LCA-ready test project with remote biosphere for calculation testing."""
+
 import bw2data as bd
 import bw2io
 from bw2io.remote import install_project
@@ -181,9 +182,7 @@ def verify_lca_test_project() -> bool:
             return False
 
         # Check we have a biosphere database
-        bio_databases = [
-            db for db in bd.databases if "biosphere" in db.lower()
-        ]
+        bio_databases = [db for db in bd.databases if "biosphere" in db.lower()]
         if not bio_databases:
             print(f"❌ No biosphere database found")
             return False

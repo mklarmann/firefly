@@ -119,7 +119,7 @@ export function ActivityDetailSheet({
     if (!activity) return
 
     try {
-      const response = await api.addExchange(
+      await api.addExchange(
         activity.database,
         activity.code,
         exchange.input_database,
@@ -127,8 +127,11 @@ export function ActivityDetailSheet({
         exchange.amount,
         exchange.type
       )
+
+      // Reload the activity to get the updated exchanges
+      const updated = await api.getActivity(activity.database, activity.code)
       if (onActivityUpdate) {
-        onActivityUpdate(response.activity)
+        onActivityUpdate(updated)
       }
     } catch (error) {
       console.error('Failed to add exchange:', error)

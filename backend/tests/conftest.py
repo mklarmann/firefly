@@ -1,4 +1,5 @@
 """Pytest configuration and fixtures."""
+
 import pytest
 import bw2data as bd
 from tests.fixtures.create_test_project import create_minimal_test_project, TEST_PROJECT_NAME
