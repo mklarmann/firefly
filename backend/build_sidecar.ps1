@@ -27,6 +27,10 @@ if ($IsWindows -or $env:OS -eq "Windows_NT") {
 
 Write-Host "Target platform: $TARGET_TRIPLE"
 
+# Install dependencies
+Write-Host "Installing dependencies with uv..."
+uv sync
+
 # Clean previous builds
 Write-Host "Cleaning previous builds..."
 if (Test-Path "build") { Remove-Item -Recurse -Force "build" }
