@@ -1,4 +1,4 @@
-# Web Activity Browser - Project Structure Plan
+# Brightway Firefly - Project Structure Plan
 
 ## Repository Structure
 ```

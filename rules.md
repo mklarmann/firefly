@@ -1,7 +1,7 @@
-# Web Activity Browser - Development Rules & Testing Guidelines
+# Brightway Firefly - Development Rules & Testing Guidelines
 
 ## Overview
-This document defines coding standards, development practices, and testing guidelines for the Web Activity Browser project. All developers must follow these rules to ensure code quality, maintainability, and proper functionality validation.
+This document defines coding standards, development practices, and testing guidelines for the Brightway Firefly project. All developers must follow these rules to ensure code quality, maintainability, and proper functionality validation.
 
 ## Development Rules
 

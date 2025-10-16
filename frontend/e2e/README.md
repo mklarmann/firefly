@@ -1,6 +1,6 @@
 # E2E Tests
 
-This directory contains end-to-end tests for the Web Activity Browser using Playwright.
+This directory contains end-to-end tests for the Brightway Firefly using Playwright.
 
 ## Test Coverage
 

@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-This document provides a **comprehensive, production-ready plan** for implementing multi-user support in the Web Activity Browser. The architecture uses a **single shared BRIGHTWAY2_DIR** with a dedicated SQLite database for user permissions and session management.
+This document provides a **comprehensive, production-ready plan** for implementing multi-user support in the Brightway Firefly. The architecture uses a **single shared BRIGHTWAY2_DIR** with a dedicated SQLite database for user permissions and session management.
 
 **Key Design Decisions:**
 - ✅ **Single BRIGHTWAY2_DIR** - All users share one Brightway data directory
@@ -506,7 +506,7 @@ class Settings(BaseSettings):
 
     # API Settings
     API_V1_STR: str = "/api/v1"
-    PROJECT_NAME: str = "Web Activity Browser"
+    PROJECT_NAME: str = "Brightway Firefly"
     VERSION: str = "2.0.0"
 
     # CORS

@@ -160,7 +160,7 @@ function App() {
       {/* Header */}
       <header className="bg-white shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8">
-          <h1 className="text-2xl font-bold text-gray-900">Web Activity Browser</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Brightway Firefly</h1>
           {currentProject && (
             <p className="text-sm text-gray-600 mt-1">
               Current Project: <span className="font-medium">{currentProject.name}</span>

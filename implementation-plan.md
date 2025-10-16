@@ -1,4 +1,4 @@
-# Web Activity Browser - Implementation Plan
+# Brightway Firefly - Implementation Plan
 
 ## Phase 1: Core Foundation (MVP)
 

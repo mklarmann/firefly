@@ -1,11 +1,11 @@
-# Web Activity Browser - Comprehensive Architecture & Core Building Blocks
+# Brightway Firefly - Comprehensive Architecture & Core Building Blocks
 
 **Last Updated**: October 2025
 **Based on**: Desktop Activity Browser analysis + Modern web technologies
 
 ## Executive Summary
 
-This document defines the **ideal architecture** for the Web Activity Browser, designed as a comprehensive LCA (Life Cycle Assessment) application built from **reusable, composable building blocks**. The architecture emphasizes **modularity, performance, and professional UX** comparable to tools like VS Code, Jupyter Lab, and desktop IDE applications.
+This document defines the **ideal architecture** for the Brightway Firefly, designed as a comprehensive LCA (Life Cycle Assessment) application built from **reusable, composable building blocks**. The architecture emphasizes **modularity, performance, and professional UX** comparable to tools like VS Code, Jupyter Lab, and desktop IDE applications.
 
 ---
 
@@ -1440,7 +1440,9 @@ npm install @types/jspdf           # TypeScript types
 
 ---
 
-### Phase 7: Multi-User & Collaboration (Future)
+### Phase 7: Real-Time Collaboration Features (Future)
+
+**Note**: Basic multi-user architecture is already implemented (Phase 2). This phase focuses on advanced collaboration features.
 
 1. **Real-time Collaboration**
    - WebSocket integration
@@ -1527,4 +1529,4 @@ This architecture provides a **complete, production-ready foundation** for build
 4. Install **react-hotkeys-hook** for keyboard shortcuts
 5. Build command palette with **cmdk** (already installed)
 
-This will transform the Web Activity Browser into a **professional, flexible, and powerful** tool that matches or exceeds the desktop Activity Browser while leveraging modern web technologies.
+This will transform the Brightway Firefly into a **professional, flexible, and powerful** tool that matches or exceeds the desktop Activity Browser while leveraging modern web technologies.

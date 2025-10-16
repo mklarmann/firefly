@@ -31,7 +31,7 @@ class Settings(BaseSettings):
 
     # API Settings
     API_V1_STR: str = "/api/v1"
-    PROJECT_NAME: str = "Web Activity Browser"
+    PROJECT_NAME: str = "Brightway Firefly"
     VERSION: str = "0.1.0"
 
     # CORS

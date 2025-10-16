@@ -5,7 +5,7 @@
 
 ## Overview
 
-Complete implementation of exchange management functionality allowing users to add and delete exchanges (flows) to/from activities in the Web Activity Browser.
+Complete implementation of exchange management functionality allowing users to add and delete exchanges (flows) to/from activities in the Brightway Firefly.
 
 ## Implementation Status: ✅ COMPLETE
 

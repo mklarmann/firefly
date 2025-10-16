@@ -2,7 +2,7 @@
 
 ## Overview
 
-This guide documents the new remote project seeding capabilities and LCA calculation testing infrastructure added to the Web Activity Browser.
+This guide documents the new remote project seeding capabilities and LCA calculation testing infrastructure added to the Brightway Firefly.
 
 ## What's New
 

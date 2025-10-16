@@ -210,7 +210,7 @@ function IntroductionSection() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-lg leading-relaxed">
-            <strong>Brightway Firefly</strong> (formerly Web Activity Browser) is a powerful web application
+            <strong>Brightway Firefly</strong> is a powerful web application
             that brings the capabilities of the Brightway2 LCA framework to your browser. Browse activities,
             perform calculations, and manage your LCA data with a beautiful, modern interface.
           </p>
@@ -267,13 +267,13 @@ function IntroductionSection() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Users className="h-5 w-5 text-purple-500" />
-              Multi-User Ready
+              Multi-User Architecture
             </CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-sm text-muted-foreground">
-              Architecture designed from the ground up to support
-              multiple concurrent users (Phase 2).
+              Fully implemented multi-user support with dedicated worker processes,
+              JWT authentication, and Redis session management.
             </p>
           </CardContent>
         </Card>
@@ -479,9 +479,17 @@ function HistorySection() {
             achievements: ['Project switching', 'Fuzzy search (Fuse.js)', '18 E2E tests', 'shadcn/ui integration'],
           },
           {
+            phase: 'Phase 2',
+            title: 'Multi-User Architecture',
+            period: 'Weeks 6-7',
+            status: 'complete',
+            description: 'Multi-user architecture with process manager',
+            achievements: ['Process Manager', 'JWT authentication', 'Worker processes', 'Redis sessions'],
+          },
+          {
             phase: 'Phase 3.1',
             title: 'LCA Calculations',
-            period: 'Week 7',
+            period: 'Week 8',
             status: 'complete',
             description: 'Full LCA calculation capabilities',
             achievements: ['LCIA methods', 'bw2calc integration', 'Contribution analysis', 'Results display'],
@@ -489,7 +497,7 @@ function HistorySection() {
           {
             phase: 'Phase 3.3',
             title: 'Exchange Management',
-            period: 'Week 8',
+            period: 'Week 9',
             status: 'complete',
             description: 'Activity editing capabilities',
             achievements: ['Add/delete exchanges', 'Cross-database search', 'Real-time search', 'Edit mode'],
@@ -501,14 +509,6 @@ function HistorySection() {
             status: 'next',
             description: 'Advanced results visualization and export',
             achievements: ['Charts & graphs', 'CSV/Excel export', 'Comparison views', 'Saved configurations'],
-          },
-          {
-            phase: 'Phase 2',
-            title: 'Multi-User Support',
-            period: 'Future',
-            status: 'planned',
-            description: 'True multi-user architecture',
-            achievements: ['Process Manager', 'JWT authentication', 'Worker processes', 'Redis sessions'],
           },
         ].map((item, i) => {
           const Icon =
@@ -586,10 +586,9 @@ function ArchitectureSection() {
       </div>
 
       <Tabs defaultValue="stack">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="stack">Technology Stack</TabsTrigger>
-          <TabsTrigger value="current">Current Architecture</TabsTrigger>
-          <TabsTrigger value="future">Future (Multi-User)</TabsTrigger>
+          <TabsTrigger value="architecture">Architecture</TabsTrigger>
         </TabsList>
 
         <TabsContent value="stack" className="space-y-4 mt-6">
@@ -651,91 +650,58 @@ function ArchitectureSection() {
           </div>
         </TabsContent>
 
-        <TabsContent value="current" className="space-y-4 mt-6">
-          <Card>
+        <TabsContent value="architecture" className="space-y-4 mt-6">
+          <Card className="border-green-500/30">
             <CardHeader>
-              <CardTitle>Single-User Architecture (Current)</CardTitle>
-              <CardDescription>Simple, fast, and reliable for single-user deployments</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="bg-muted/30 p-6 rounded-lg font-mono text-sm">
-                <div className="text-center space-y-2">
-                  <div className="bg-blue-500/10 border border-blue-500/30 p-3 rounded inline-block">
-                    React Frontend (Port 5173)
-                  </div>
-                  <div className="text-muted-foreground">↕</div>
-                  <div className="bg-green-500/10 border border-green-500/30 p-3 rounded inline-block">
-                    FastAPI Backend (Port 8000)
-                  </div>
-                  <div className="text-muted-foreground">↕</div>
-                  <div className="bg-purple-500/10 border border-purple-500/30 p-3 rounded inline-block">
-                    Brightway2 (In-Process)
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 p-3 bg-blue-500/10 border border-blue-500/30 rounded-lg">
-                <div className="flex items-start gap-2">
-                  <Download className="h-5 w-5 text-blue-500 mt-0.5" />
-                  <div>
-                    <div className="font-medium text-sm">Desktop Application Available</div>
-                    <div className="text-xs text-muted-foreground">
-                      Tauri 2.1 provides cross-platform desktop builds with bundled backend sidecar
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid md:grid-cols-2 gap-4">
-                {[
-                  { icon: Zap, title: 'Fast Response', desc: 'Under 100ms for most operations' },
-                  { icon: Package, title: 'Simple Deployment', desc: 'Single process, easy to manage' },
-                  { icon: Shield, title: 'No Auth Needed', desc: 'Development/single-user mode' },
-                  { icon: CheckCircle2, title: 'Production Ready', desc: 'Stable and well-tested' },
-                ].map((item, i) => (
-                  <div key={i} className="flex gap-3 items-start p-3 bg-muted/30 rounded-lg">
-                    <item.icon className="h-5 w-5 text-primary mt-0.5" />
-                    <div>
-                      <div className="font-medium text-sm">{item.title}</div>
-                      <div className="text-xs text-muted-foreground">{item.desc}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="future" className="space-y-4 mt-6">
-          <Card className="border-yellow-500/30">
-            <CardHeader>
-              <CardTitle>Multi-User Architecture (Planned - Phase 2)</CardTitle>
-              <CardDescription>True concurrent access with dedicated worker processes</CardDescription>
+              <CardTitle>Multi-User Architecture (✅ Implemented)</CardTitle>
+              <CardDescription>One worker per project - multiple users can collaborate on the same project</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="bg-muted/30 p-6 rounded-lg font-mono text-xs">
                 <div className="text-center space-y-2">
-                  <div className="bg-blue-500/10 border border-blue-500/30 p-2 rounded inline-block">
-                    React Frontend
+                  <div className="flex gap-2 justify-center flex-wrap mb-2">
+                    <div className="bg-blue-500/10 border border-blue-500/30 p-2 rounded">
+                      User A
+                    </div>
+                    <div className="bg-blue-500/10 border border-blue-500/30 p-2 rounded">
+                      User B
+                    </div>
+                    <div className="bg-blue-500/10 border border-blue-500/30 p-2 rounded">
+                      User C
+                    </div>
                   </div>
-                  <div className="text-muted-foreground">↕</div>
+                  <div className="text-muted-foreground">↓ React Frontend ↓</div>
                   <div className="bg-green-500/10 border border-green-500/30 p-2 rounded inline-block">
                     FastAPI Coordinator + JWT Auth
                   </div>
-                  <div className="text-muted-foreground">↕</div>
+                  <div className="text-muted-foreground">↓</div>
                   <div className="bg-purple-500/10 border border-purple-500/30 p-2 rounded inline-block">
                     Process Manager
                   </div>
-                  <div className="text-muted-foreground">↕</div>
+                  <div className="text-muted-foreground text-[10px]">
+                    ↓ request_queue / response_queue ↓
+                  </div>
                   <div className="flex gap-2 justify-center flex-wrap">
                     <div className="bg-orange-500/10 border border-orange-500/30 p-2 rounded">
-                      Worker 1<br/>(User A)
+                      Worker 1<br/>(Project: ecoinvent)<br/>
+                      <span className="text-[9px] opacity-70">Users A & B</span>
                     </div>
                     <div className="bg-orange-500/10 border border-orange-500/30 p-2 rounded">
-                      Worker 2<br/>(User B)
+                      Worker 2<br/>(Project: test)<br/>
+                      <span className="text-[9px] opacity-70">User C</span>
                     </div>
-                    <div className="bg-orange-500/10 border border-orange-500/30 p-2 rounded">
-                      Worker 3<br/>(User C)
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 bg-blue-500/10 border border-blue-500/30 rounded-lg">
+                <div className="flex items-start gap-2">
+                  <Layers className="h-5 w-5 text-blue-500 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <div className="font-medium text-sm mb-1">Key Architecture Detail</div>
+                    <div className="text-xs text-muted-foreground space-y-1">
+                      <p><strong>Workers are per PROJECT, not per user!</strong> When multiple users work on the same project (e.g., "ecoinvent"), they share the same worker process.</p>
+                      <p>Each worker has two multiprocessing Queues (request_queue and response_queue) that serialize concurrent access, ensuring data consistency even when multiple users edit simultaneously.</p>
                     </div>
                   </div>
                 </div>
@@ -743,13 +709,13 @@ function ArchitectureSection() {
 
               <div className="grid md:grid-cols-2 gap-4">
                 {[
-                  { icon: Users, title: 'Multi-User', desc: 'Support multiple concurrent users' },
+                  { icon: Users, title: 'Multi-User Collaboration', desc: 'Multiple users work on same project' },
                   { icon: Shield, title: 'JWT Auth', desc: 'Secure token-based authentication' },
-                  { icon: Database, title: 'Redis Sessions', desc: 'Fast session management' },
-                  { icon: Layers, title: 'Worker Isolation', desc: 'Dedicated process per user' },
+                  { icon: Database, title: 'Queue-based Coordination', desc: 'Request/response queues serialize access' },
+                  { icon: Layers, title: 'One Worker Per Project', desc: 'Workers indexed by project name' },
                 ].map((item, i) => (
                   <div key={i} className="flex gap-3 items-start p-3 bg-muted/30 rounded-lg">
-                    <item.icon className="h-5 w-5 text-yellow-500 mt-0.5" />
+                    <item.icon className="h-5 w-5 text-green-500 mt-0.5" />
                     <div>
                       <div className="font-medium text-sm">{item.title}</div>
                       <div className="text-xs text-muted-foreground">{item.desc}</div>
@@ -886,7 +852,7 @@ function FeaturesSection() {
               'Edit exchange amounts inline',
               'Formula and uncertainty support',
               'Bulk operations',
-              'Create and duplicate activities',
+              'Duplicate activities',
             ].map((feature, i) => (
               <div key={i} className="flex items-start gap-2 text-sm">
                 <Clock className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />

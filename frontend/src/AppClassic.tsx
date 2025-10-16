@@ -498,7 +498,7 @@ function App() {
       <header className="bg-white shadow-sm border-b flex-shrink-0">
         <div className="px-6 py-4 flex items-start justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Web Activity Browser</h1>
+            <h1 className="text-2xl font-bold text-gray-900">Brightway Firefly</h1>
             {currentProject && (
               <p className="text-sm text-gray-600 mt-1">
                 Current Project: <span className="font-medium">{currentProject.name}</span>
