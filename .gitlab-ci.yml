@@ -422,7 +422,46 @@ release:macos:
     # Step 1: Build backend sidecar with PyInstaller
     - echo "Building backend sidecar for macOS..."
     - cd backend
+
+    # Debug: Check if build script exists
+    - |
+      if [ -f build_sidecar.sh ]; then
+        echo "✓ build_sidecar.sh found"
+      else
+        echo "✗ build_sidecar.sh NOT found!"
+        exit 1
+      fi
+
+    # Run the build script
     - bash build_sidecar.sh
+
+    # Debug: Check if PyInstaller created the binary
+    - echo ""
+    - echo "Checking PyInstaller output..."
+    - |
+      if [ -f "dist/activity_browser_backend" ]; then
+        echo "✓ PyInstaller binary created: dist/activity_browser_backend"
+        ls -lh dist/activity_browser_backend
+      else
+        echo "✗ PyInstaller binary NOT created!"
+        echo "Contents of dist/:"
+        ls -la dist/ || echo "dist/ directory doesn't exist"
+        exit 1
+      fi
+
+    # Debug: Check if binary was copied to Tauri binaries directory
+    - echo ""
+    - echo "Checking Tauri binaries directory..."
+    - |
+      if [ -d "../frontend/src-tauri/binaries/" ]; then
+        echo "✓ Binaries directory exists"
+        echo "Contents:"
+        ls -lah ../frontend/src-tauri/binaries/
+      else
+        echo "✗ Binaries directory NOT found!"
+        exit 1
+      fi
+
     - cd ..
 
     # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
@@ -592,7 +631,46 @@ release:linux:
     # Step 1: Build backend sidecar with PyInstaller
     - echo "Building backend sidecar for Linux..."
     - cd backend
+
+    # Debug: Check if build script exists
+    - |
+      if [ -f build_sidecar.sh ]; then
+        echo "✓ build_sidecar.sh found"
+      else
+        echo "✗ build_sidecar.sh NOT found!"
+        exit 1
+      fi
+
+    # Run the build script
     - bash build_sidecar.sh
+
+    # Debug: Check if PyInstaller created the binary
+    - echo ""
+    - echo "Checking PyInstaller output..."
+    - |
+      if [ -f "dist/activity_browser_backend" ]; then
+        echo "✓ PyInstaller binary created: dist/activity_browser_backend"
+        ls -lh dist/activity_browser_backend
+      else
+        echo "✗ PyInstaller binary NOT created!"
+        echo "Contents of dist/:"
+        ls -la dist/ || echo "dist/ directory doesn't exist"
+        exit 1
+      fi
+
+    # Debug: Check if binary was copied to Tauri binaries directory
+    - echo ""
+    - echo "Checking Tauri binaries directory..."
+    - |
+      if [ -d "../frontend/src-tauri/binaries/" ]; then
+        echo "✓ Binaries directory exists"
+        echo "Contents:"
+        ls -lah ../frontend/src-tauri/binaries/
+      else
+        echo "✗ Binaries directory NOT found!"
+        exit 1
+      fi
+
     - cd ..
 
     # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
