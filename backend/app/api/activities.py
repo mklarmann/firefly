@@ -408,7 +408,10 @@ async def search_activities(
             result = await process_manager.execute_operation(
                 project_name=project_name,
                 user_id=user["user_id"],
-                operation={"type": "search_activities", "params": {"q": q, "limit": limit}},
+                operation={
+                    "type": "search_activities",
+                    "params": {"search_term": q, "limit": limit},
+                },
             )
             return result
         else:
