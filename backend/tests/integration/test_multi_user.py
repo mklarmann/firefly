@@ -1,4 +1,5 @@
 """Integration tests for multi-user process manager functionality."""
+
 import pytest
 import asyncio
 import tempfile
@@ -12,7 +13,9 @@ from app.core.permissions_db import PermissionsDB
 from app.core.config import get_settings
 
 # Skip all tests in this module - ProcessManager initialization with background tasks causes hangs
-pytestmark = pytest.mark.skip(reason="ProcessManager tests require complex async setup and cause timeouts")
+pytestmark = pytest.mark.skip(
+    reason="ProcessManager tests require complex async setup and cause timeouts"
+)
 
 
 @pytest.fixture
@@ -90,11 +93,13 @@ class TestPermissionEnforcement:
         process_manager._spawn_worker = mock_spawn
 
         # Should succeed with read permission
-        worker_key = await process_manager.get_or_create_worker("test_project", user['id'])
+        worker_key = await process_manager.get_or_create_worker("test_project", user["id"])
         assert worker_key == "test_project"
 
     @pytest.mark.asyncio
-    async def test_write_permission_required_for_create_operation(self, process_manager, permissions_db):
+    async def test_write_permission_required_for_create_operation(
+        self, process_manager, permissions_db
+    ):
         """Test that write permission is required for write operations."""
         readonly_user = permissions_db.get_user_by_username("readonly")
 
@@ -113,8 +118,8 @@ class TestPermissionEnforcement:
             with pytest.raises(HTTPException) as exc_info:
                 await process_manager.execute_operation(
                     project_name="test_project",
-                    user_id=readonly_user['id'],
-                    operation={"type": "create_activity", "params": {}}
+                    user_id=readonly_user["id"],
+                    operation={"type": "create_activity", "params": {}},
                 )
 
             assert exc_info.value.status_code == 403
@@ -129,15 +134,15 @@ class TestPermissionEnforcement:
 
         # Test read operations
         assert process_manager._get_required_permission("get_activities") == "read"
-        assert permissions_db.check_permission(admin['id'], "test_project", "read")
+        assert permissions_db.check_permission(admin["id"], "test_project", "read")
 
         # Test write operations
         assert process_manager._get_required_permission("create_activity") == "write"
-        assert permissions_db.check_permission(admin['id'], "test_project", "write")
+        assert permissions_db.check_permission(admin["id"], "test_project", "write")
 
         # Test owner operations
         assert process_manager._get_required_permission("delete_project") == "owner"
-        assert permissions_db.check_permission(admin['id'], "test_project", "owner")
+        assert permissions_db.check_permission(admin["id"], "test_project", "owner")
 
     def test_permission_hierarchy(self, process_manager):
         """Test that permission levels are correctly mapped."""
@@ -179,7 +184,7 @@ class TestWorkerLifecycle:
         process_manager._spawn_worker = mock_spawn
 
         # Create worker
-        worker_key = await process_manager.get_or_create_worker("test_project", user['id'])
+        worker_key = await process_manager.get_or_create_worker("test_project", user["id"])
 
         assert spawn_called
         assert worker_key == "test_project"
@@ -203,8 +208,8 @@ class TestWorkerLifecycle:
         process_manager._spawn_worker = mock_spawn
 
         # Call twice - should only spawn once
-        await process_manager.get_or_create_worker("test_project", user['id'])
-        await process_manager.get_or_create_worker("test_project", user['id'])
+        await process_manager.get_or_create_worker("test_project", user["id"])
+        await process_manager.get_or_create_worker("test_project", user["id"])
 
         assert spawn_count == 0  # Should reuse existing worker
 
@@ -249,8 +254,8 @@ class TestMultipleUsers:
         process_manager._spawn_worker = mock_spawn
 
         # Both users access same project
-        worker1 = await process_manager.get_or_create_worker("test_project", user1['id'])
-        worker2 = await process_manager.get_or_create_worker("test_project", user2['id'])
+        worker1 = await process_manager.get_or_create_worker("test_project", user1["id"])
+        worker2 = await process_manager.get_or_create_worker("test_project", user2["id"])
 
         # Should return same worker
         assert worker1 == worker2 == "test_project"
@@ -269,12 +274,12 @@ class TestMultipleUsers:
         ws2 = Mock()
 
         # Subscribe both users
-        await process_manager.subscribe_to_project_events("test_project", str(user1['id']), ws1)
-        await process_manager.subscribe_to_project_events("test_project", str(user2['id']), ws2)
+        await process_manager.subscribe_to_project_events("test_project", str(user1["id"]), ws1)
+        await process_manager.subscribe_to_project_events("test_project", str(user2["id"]), ws2)
 
         # Verify subscriptions
-        assert str(user1['id']) in process_manager.project_subscribers["test_project"]
-        assert str(user2['id']) in process_manager.project_subscribers["test_project"]
+        assert str(user1["id"]) in process_manager.project_subscribers["test_project"]
+        assert str(user2["id"]) in process_manager.project_subscribers["test_project"]
         assert len(process_manager.project_subscribers["test_project"]) == 2
 
     @pytest.mark.asyncio
@@ -284,16 +289,18 @@ class TestMultipleUsers:
 
         # Subscribe
         ws = Mock()
-        await process_manager.subscribe_to_project_events("test_project", str(user1['id']), ws)
+        await process_manager.subscribe_to_project_events("test_project", str(user1["id"]), ws)
 
         # Verify subscription
-        assert str(user1['id']) in process_manager.project_subscribers["test_project"]
+        assert str(user1["id"]) in process_manager.project_subscribers["test_project"]
 
         # Unsubscribe
-        await process_manager.unsubscribe_from_project_events("test_project", str(user1['id']))
+        await process_manager.unsubscribe_from_project_events("test_project", str(user1["id"]))
 
         # Verify unsubscription
-        assert str(user1['id']) not in process_manager.project_subscribers.get("test_project", set())
+        assert str(user1["id"]) not in process_manager.project_subscribers.get(
+            "test_project", set()
+        )
 
 
 class TestOperationExecution:
@@ -322,7 +329,7 @@ class TestOperationExecution:
             return {
                 "id": captured_request_id,
                 "status": "success",
-                "data": {"activities": [], "pagination": {}}
+                "data": {"activities": [], "pagination": {}},
             }
 
         request_queue.put = capture_request
@@ -335,8 +342,8 @@ class TestOperationExecution:
         # Execute operation
         result = await process_manager.execute_operation(
             project_name="test_project",
-            user_id=user['id'],
-            operation={"type": "get_activities", "params": {"database_name": "test_db"}}
+            user_id=user["id"],
+            operation={"type": "get_activities", "params": {"database_name": "test_db"}},
         )
 
         # Verify result
@@ -362,11 +369,7 @@ class TestOperationExecution:
             captured_request_id = request["id"]
 
         def get_response(timeout=30):
-            return {
-                "id": captured_request_id,
-                "status": "success",
-                "data": {"success": True}
-            }
+            return {"id": captured_request_id, "status": "success", "data": {"success": True}}
 
         request_queue.put = capture_request
         response_queue.get = get_response
@@ -383,19 +386,19 @@ class TestOperationExecution:
             # Execute write operation
             await process_manager.execute_operation(
                 project_name="test_project",
-                user_id=user['id'],
+                user_id=user["id"],
                 operation={
                     "type": "create_activity",
-                    "params": {"database_name": "test_db", "code": "act123"}
-                }
+                    "params": {"database_name": "test_db", "code": "act123"},
+                },
             )
 
             # Check audit log
-            logs = permissions_db.get_audit_log(user_id=user['id'], limit=10)
+            logs = permissions_db.get_audit_log(user_id=user["id"], limit=10)
 
             # Should have logged the action
             assert len(logs) > 0
-            assert any(log['action'] == "create_activity" for log in logs)
+            assert any(log["action"] == "create_activity" for log in logs)
         finally:
             get_settings().MULTI_USER = original_multi_user
 
@@ -425,8 +428,8 @@ class TestOperationExecution:
         with pytest.raises(Exception):
             await process_manager.execute_operation(
                 project_name="test_project",
-                user_id=user['id'],
-                operation={"type": "get_activities", "params": {}}
+                user_id=user["id"],
+                operation={"type": "get_activities", "params": {}},
             )
 
         # Should have called restart
@@ -456,6 +459,7 @@ class TestWorkerHealthChecks:
 
         # Enable multi-user mode
         from app.core.config import Settings
+
         original_multi_user = get_settings().MULTI_USER
         get_settings().MULTI_USER = True
 
@@ -547,14 +551,14 @@ class TestRealTimeNotifications:
         ws2 = AsyncMock()
 
         # Subscribe users
-        await process_manager.subscribe_to_project_events("test_project", str(user1['id']), ws1)
-        await process_manager.subscribe_to_project_events("test_project", str(user2['id']), ws2)
+        await process_manager.subscribe_to_project_events("test_project", str(user1["id"]), ws1)
+        await process_manager.subscribe_to_project_events("test_project", str(user2["id"]), ws2)
 
         # Simulate data change
         await process_manager._handle_data_change(
             project_name="test_project",
             operation={"type": "create_activity"},
-            response={"data": {"success": True}}
+            response={"data": {"success": True}},
         )
 
         # Both users should receive notification
@@ -574,7 +578,7 @@ class TestRealTimeNotifications:
         await process_manager._handle_data_change(
             project_name="test_project",
             operation={"type": "get_activities"},
-            response={"data": {"activities": []}}
+            response={"data": {"activities": []}},
         )
 
         # Should not trigger notification
@@ -600,7 +604,7 @@ class TestConcurrentOperations:
         # Different responses for each request
         responses = [
             {"id": "req1", "status": "success", "data": {"user": "user1"}},
-            {"id": "req2", "status": "success", "data": {"user": "user2"}}
+            {"id": "req2", "status": "success", "data": {"user": "user2"}},
         ]
         response_queue.get.side_effect = responses
 
@@ -611,15 +615,11 @@ class TestConcurrentOperations:
         # Execute operations concurrently
         tasks = [
             process_manager.execute_operation(
-                "test_project",
-                user1['id'],
-                {"type": "get_activities", "params": {}}
+                "test_project", user1["id"], {"type": "get_activities", "params": {}}
             ),
             process_manager.execute_operation(
-                "test_project",
-                user2['id'],
-                {"type": "get_activities", "params": {}}
-            )
+                "test_project", user2["id"], {"type": "get_activities", "params": {}}
+            ),
         ]
 
         # Both should complete (though mocked)

@@ -151,18 +151,12 @@ class LCACalculationService:
         contributions = []
 
         try:
-            # Use Brightway's built-in reverse_dict to map indices to activity keys
-            reverse_activity_dict = lca.reverse_dict()
-
             # Get characterized inventory
             characterized_inventory = lca.characterized_inventory
 
-            # Iterate through activities and calculate contributions
-            for activity_index in lca.activity_dict.values():
+            # Brightway 2.4.7: Iterate through activity_dict items to get key-index pairs
+            for activity_key, activity_index in lca.activity_dict.items():
                 try:
-                    # Get activity key from index using reverse dict
-                    activity_key = reverse_activity_dict[activity_index]
-
                     # Get contribution for this activity (sum of all flows)
                     # characterized_inventory is a sparse matrix with flows x activities
                     contribution = characterized_inventory[:, activity_index].sum()

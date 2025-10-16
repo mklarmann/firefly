@@ -2,6 +2,7 @@
 
 Tests both single-user and multi-user modes for all API endpoints.
 """
+
 import pytest
 import tempfile
 import shutil
@@ -30,18 +31,20 @@ def temp_brightway_dir():
 
     # Create test database
     test_db = bd.Database("test_db")
-    test_db.write({
-        ("test_db", "activity1"): {
-            "name": "Test Activity 1",
-            "unit": "kilogram",
-            "location": "GLO",
-        },
-        ("test_db", "activity2"): {
-            "name": "Test Activity 2",
-            "unit": "kilogram",
-            "location": "US",
+    test_db.write(
+        {
+            ("test_db", "activity1"): {
+                "name": "Test Activity 1",
+                "unit": "kilogram",
+                "location": "GLO",
+            },
+            ("test_db", "activity2"): {
+                "name": "Test Activity 2",
+                "unit": "kilogram",
+                "location": "US",
+            },
         }
-    })
+    )
 
     yield temp_dir
 
@@ -76,7 +79,7 @@ def permissions_db(temp_brightway_dir):
 def client(temp_brightway_dir, permissions_db):
     """Create test client with mocked permissions database."""
     # Patch the get_permissions_db function to return our test permissions_db
-    with patch('app.api.auth.get_permissions_db', return_value=permissions_db):
+    with patch("app.api.auth.get_permissions_db", return_value=permissions_db):
         yield TestClient(app)
 
 
@@ -86,26 +89,19 @@ def auth_tokens(client, permissions_db):
     tokens = {}
 
     # Admin token
-    response = client.post("/api/v1/auth/login", json={
-        "username": "admin",
-        "password": "admin123"
-    })
+    response = client.post("/api/v1/auth/login", json={"username": "admin", "password": "admin123"})
     assert response.status_code == 200
     tokens["admin"] = response.json()["access_token"]
 
     # Writer token
-    response = client.post("/api/v1/auth/login", json={
-        "username": "writer",
-        "password": "write123"
-    })
+    response = client.post(
+        "/api/v1/auth/login", json={"username": "writer", "password": "write123"}
+    )
     assert response.status_code == 200
     tokens["writer"] = response.json()["access_token"]
 
     # Reader token
-    response = client.post("/api/v1/auth/login", json={
-        "username": "reader",
-        "password": "read123"
-    })
+    response = client.post("/api/v1/auth/login", json={"username": "reader", "password": "read123"})
     assert response.status_code == 200
     tokens["reader"] = response.json()["access_token"]
 
@@ -162,7 +158,7 @@ class TestSingleUserMode:
 
             response = client.get(
                 "/api/v1/activities/database/test_db",
-                params={"project_name": "test_project", "offset": 0, "limit": 100}
+                params={"project_name": "test_project", "offset": 0, "limit": 100},
             )
             assert response.status_code == 200
             data = response.json()
@@ -199,8 +195,7 @@ class TestMultiUserModeAuthentication:
             settings.MULTI_USER = True
 
             response = client.get(
-                "/api/v1/projects/",
-                headers={"Authorization": f"Bearer {auth_tokens['admin']}"}
+                "/api/v1/projects/", headers={"Authorization": f"Bearer {auth_tokens['admin']}"}
             )
             assert response.status_code == 200
             projects = response.json()
@@ -234,8 +229,7 @@ class TestMultiUserModeAuthentication:
             settings.MULTI_USER = True
 
             response = client.get(
-                "/api/v1/activities/database/test_db",
-                params={"project_name": "test_project"}
+                "/api/v1/activities/database/test_db", params={"project_name": "test_project"}
             )
             assert response.status_code == 401
 
@@ -257,7 +251,7 @@ class TestPermissionEnforcement:
             response = client.get(
                 "/api/v1/databases/",
                 params={"project_name": "test_project"},
-                headers={"Authorization": f"Bearer {auth_tokens['reader']}"}
+                headers={"Authorization": f"Bearer {auth_tokens['reader']}"},
             )
             assert response.status_code == 200
 
@@ -276,7 +270,7 @@ class TestPermissionEnforcement:
                 "/api/v1/databases/",
                 json={"name": "new_db"},
                 params={"project_name": "test_project"},
-                headers={"Authorization": f"Bearer {auth_tokens['reader']}"}
+                headers={"Authorization": f"Bearer {auth_tokens['reader']}"},
             )
             assert response.status_code == 403
 
@@ -295,7 +289,7 @@ class TestPermissionEnforcement:
                 "/api/v1/databases/",
                 json={"name": "writer_db"},
                 params={"project_name": "test_project"},
-                headers={"Authorization": f"Bearer {auth_tokens['writer']}"}
+                headers={"Authorization": f"Bearer {auth_tokens['writer']}"},
             )
             assert response.status_code in [200, 201]
 
@@ -317,10 +311,10 @@ class TestPermissionEnforcement:
                     "code": "new_activity",
                     "name": "New Activity",
                     "unit": "kilogram",
-                    "location": "GLO"
+                    "location": "GLO",
                 },
                 params={"project_name": "test_project"},
-                headers={"Authorization": f"Bearer {auth_tokens['reader']}"}
+                headers={"Authorization": f"Bearer {auth_tokens['reader']}"},
             )
             assert response.status_code == 403
 
@@ -341,7 +335,7 @@ class TestProjectSwitching:
 
             response = client.post(
                 "/api/v1/projects/test_project/switch",
-                headers={"Authorization": f"Bearer {auth_tokens['admin']}"}
+                headers={"Authorization": f"Bearer {auth_tokens['admin']}"},
             )
             assert response.status_code == 200
             data = response.json()
@@ -364,7 +358,7 @@ class TestProjectSwitching:
 
             response = client.post(
                 "/api/v1/projects/restricted_project/switch",
-                headers={"Authorization": f"Bearer {auth_tokens['reader']}"}
+                headers={"Authorization": f"Bearer {auth_tokens['reader']}"},
             )
             assert response.status_code == 403
 
@@ -383,8 +377,7 @@ class TestActivityEndpoints:
             settings.MULTI_USER = False
 
             response = client.get(
-                "/api/v1/activities/test_db/activity1",
-                params={"project_name": "test_project"}
+                "/api/v1/activities/test_db/activity1", params={"project_name": "test_project"}
             )
             assert response.status_code == 200
             data = response.json()
@@ -403,11 +396,7 @@ class TestActivityEndpoints:
 
             response = client.get(
                 "/api/v1/activities/search",
-                params={
-                    "q": "Test",
-                    "project_name": "test_project",
-                    "limit": 50
-                }
+                params={"q": "Test", "project_name": "test_project", "limit": 50},
             )
             assert response.status_code == 200
             activities = response.json()
@@ -422,11 +411,10 @@ class TestAuthenticationEndpoints:
 
     def test_register_new_user(self, client, permissions_db):
         """Register a new user."""
-        response = client.post("/api/v1/auth/register", json={
-            "username": "newuser",
-            "email": "newuser@test.com",
-            "password": "newpass123"
-        })
+        response = client.post(
+            "/api/v1/auth/register",
+            json={"username": "newuser", "email": "newuser@test.com", "password": "newpass123"},
+        )
         assert response.status_code == 200
         data = response.json()
         assert "access_token" in data
@@ -435,19 +423,21 @@ class TestAuthenticationEndpoints:
 
     def test_register_duplicate_username(self, client, permissions_db):
         """Cannot register with duplicate username."""
-        response = client.post("/api/v1/auth/register", json={
-            "username": "admin",  # Already exists
-            "email": "admin2@test.com",
-            "password": "admin456"
-        })
+        response = client.post(
+            "/api/v1/auth/register",
+            json={
+                "username": "admin",  # Already exists
+                "email": "admin2@test.com",
+                "password": "admin456",
+            },
+        )
         assert response.status_code == 400
 
     def test_login_success(self, client, permissions_db):
         """Login with valid credentials."""
-        response = client.post("/api/v1/auth/login", json={
-            "username": "admin",
-            "password": "admin123"
-        })
+        response = client.post(
+            "/api/v1/auth/login", json={"username": "admin", "password": "admin123"}
+        )
         assert response.status_code == 200
         data = response.json()
         assert "access_token" in data
@@ -455,18 +445,16 @@ class TestAuthenticationEndpoints:
 
     def test_login_wrong_password(self, client, permissions_db):
         """Login fails with wrong password."""
-        response = client.post("/api/v1/auth/login", json={
-            "username": "admin",
-            "password": "wrongpassword"
-        })
+        response = client.post(
+            "/api/v1/auth/login", json={"username": "admin", "password": "wrongpassword"}
+        )
         assert response.status_code == 401
 
     def test_login_nonexistent_user(self, client, permissions_db):
         """Login fails with nonexistent user."""
-        response = client.post("/api/v1/auth/login", json={
-            "username": "nonexistent",
-            "password": "password"
-        })
+        response = client.post(
+            "/api/v1/auth/login", json={"username": "nonexistent", "password": "password"}
+        )
         assert response.status_code == 401
 
 
@@ -482,10 +470,9 @@ class TestProjectCurrentTracking:
             settings.MULTI_USER = True
 
             # Step 1: Login as admin
-            login_response = client.post("/api/v1/auth/login", json={
-                "username": "admin",
-                "password": "admin123"
-            })
+            login_response = client.post(
+                "/api/v1/auth/login", json={"username": "admin", "password": "admin123"}
+            )
             assert login_response.status_code == 200
             token = login_response.json()["access_token"]
             headers = {"Authorization": f"Bearer {token}"}
@@ -506,10 +493,7 @@ class TestProjectCurrentTracking:
             assert current_data.get("project") is None
 
             # Step 4: Switch to test_project
-            switch_response = client.post(
-                "/api/v1/projects/test_project/switch",
-                headers=headers
-            )
+            switch_response = client.post("/api/v1/projects/test_project/switch", headers=headers)
             assert switch_response.status_code == 200
             switch_data = switch_response.json()
             assert switch_data["success"] is True
@@ -534,7 +518,7 @@ class TestProjectCurrentTracking:
             activities_response = client.get(
                 "/api/v1/activities/database/test_db",
                 params={"project_name": "test_project", "offset": 0, "limit": 100},
-                headers=headers
+                headers=headers,
             )
             assert activities_response.status_code == 200
             activities_data = activities_response.json()
@@ -554,19 +538,15 @@ class TestProjectCurrentTracking:
             settings.MULTI_USER = True
 
             # Login
-            login_response = client.post("/api/v1/auth/login", json={
-                "username": "writer",
-                "password": "write123"
-            })
+            login_response = client.post(
+                "/api/v1/auth/login", json={"username": "writer", "password": "write123"}
+            )
             assert login_response.status_code == 200
             token = login_response.json()["access_token"]
             headers = {"Authorization": f"Bearer {token}"}
 
             # Switch to test_project
-            switch_response = client.post(
-                "/api/v1/projects/test_project/switch",
-                headers=headers
-            )
+            switch_response = client.post("/api/v1/projects/test_project/switch", headers=headers)
             assert switch_response.status_code == 200
 
             # Make multiple requests - current project should persist
@@ -593,24 +573,26 @@ class TestProjectCurrentTracking:
             bd.projects.set_current("another_project")
             admin_user = permissions_db.get_user_by_username("admin")
             reader_user = permissions_db.get_user_by_username("reader")
-            permissions_db.grant_permission(admin_user['id'], "another_project", "owner", admin_user['id'])
-            permissions_db.grant_permission(reader_user['id'], "another_project", "read", admin_user['id'])
+            permissions_db.grant_permission(
+                admin_user["id"], "another_project", "owner", admin_user["id"]
+            )
+            permissions_db.grant_permission(
+                reader_user["id"], "another_project", "read", admin_user["id"]
+            )
 
             # Admin logs in and switches to test_project
-            admin_login = client.post("/api/v1/auth/login", json={
-                "username": "admin",
-                "password": "admin123"
-            })
+            admin_login = client.post(
+                "/api/v1/auth/login", json={"username": "admin", "password": "admin123"}
+            )
             admin_token = admin_login.json()["access_token"]
             admin_headers = {"Authorization": f"Bearer {admin_token}"}
 
             client.post("/api/v1/projects/test_project/switch", headers=admin_headers)
 
             # Reader logs in and switches to another_project
-            reader_login = client.post("/api/v1/auth/login", json={
-                "username": "reader",
-                "password": "read123"
-            })
+            reader_login = client.post(
+                "/api/v1/auth/login", json={"username": "reader", "password": "read123"}
+            )
             reader_token = reader_login.json()["access_token"]
             reader_headers = {"Authorization": f"Bearer {reader_token}"}
 

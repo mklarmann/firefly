@@ -317,6 +317,10 @@ class BrightwayWorker:
         # Create the activity
         activity = db.new_activity(code=code, name=name, unit=unit, location=location)
 
+        # Set required Brightway2 fields
+        activity["type"] = "process"
+        activity["reference product"] = name
+
         if comment:
             activity["comment"] = comment
 
@@ -436,6 +440,28 @@ class BrightwayWorker:
 
         # Get input activity
         input_activity = bd.get_activity((input_database, input_code))
+
+        # VALIDATION: Ensure biosphere flows are only added as biosphere exchanges
+        input_type = input_activity.get("type")
+        is_biosphere_flow = input_type in [
+            "emission",
+            "natural resource",
+            "resource",
+        ]
+
+        if is_biosphere_flow and exchange_type != "biosphere":
+            raise ValueError(
+                f"Cannot add biosphere flow '{input_activity.get('name')}' "
+                f"(type: {input_type}) as exchange type '{exchange_type}'. "
+                f"Biosphere flows must be added as 'biosphere' exchanges."
+            )
+
+        if exchange_type == "biosphere" and not is_biosphere_flow:
+            raise ValueError(
+                f"Cannot add activity '{input_activity.get('name')}' "
+                f"as 'biosphere' exchange. Only biosphere flows "
+                f"(emissions, natural resources) can be biosphere exchanges."
+            )
 
         # Add the exchange
         target_activity.new_exchange(
@@ -784,12 +810,9 @@ class BrightwayWorker:
             # Get characterized inventory
             characterized_inventory = lca.characterized_inventory
 
-            # Iterate through activities and calculate contributions
-            for activity_index in lca.dicts.activity.keys():
+            # Brightway 2.4.7: Iterate through activity_dict items to get key-index pairs
+            for activity_key, activity_index in lca.activity_dict.items():
                 try:
-                    # Get activity ID from index
-                    activity_id = lca.dicts.activity[activity_index]
-
                     # Get contribution for this activity (sum of all flows)
                     # characterized_inventory is a sparse matrix with flows x activities
                     contribution = characterized_inventory[:, activity_index].sum()
@@ -800,19 +823,22 @@ class BrightwayWorker:
 
                     # Get activity details
                     try:
-                        activity = bd.get_activity(activity_id)
+                        activity = bd.get_activity(activity_key)
                         activity_name = activity.get("name", "Unknown")
                         location = activity.get("location", "")
-                        database = activity_id[0] if isinstance(activity_id, tuple) else ""
-                    except Exception:
-                        activity_name = f"Activity {activity_id}"
+                        database = activity_key[0] if isinstance(activity_key, tuple) else ""
+                    except Exception as e:
+                        logger.warning(f"Could not get activity details for {activity_key}: {e}")
+                        activity_name = f"Activity {activity_key}"
                         location = ""
                         database = ""
 
                     contributions.append(
                         {
                             "activity_key": (
-                                list(activity_id) if isinstance(activity_id, tuple) else activity_id
+                                list(activity_key)
+                                if isinstance(activity_key, tuple)
+                                else activity_key
                             ),
                             "activity_name": activity_name,
                             "database": database,

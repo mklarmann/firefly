@@ -1,4 +1,5 @@
 """Integration tests for Brightway service."""
+
 import pytest
 import bw2data as bd
 from app.services.brightway_service import BrightwayService
@@ -29,11 +30,7 @@ def test_get_databases(service):
 
 def test_get_activities_pagination(service):
     """Test pagination with known test data."""
-    result = service.get_activities(
-        database_name="test_energy",
-        offset=0,
-        limit=2
-    )
+    result = service.get_activities(database_name="test_energy", offset=0, limit=2)
 
     assert len(result["activities"]) == 2
     assert result["pagination"]["total"] == 3  # We know we created 3
@@ -42,11 +39,7 @@ def test_get_activities_pagination(service):
     assert result["pagination"]["limit"] == 2
 
     # Get remaining activities
-    result2 = service.get_activities(
-        database_name="test_energy",
-        offset=2,
-        limit=2
-    )
+    result2 = service.get_activities(database_name="test_energy", offset=2, limit=2)
 
     assert len(result2["activities"]) == 1  # Only 1 left
     assert result2["pagination"]["has_more"] is False
@@ -54,10 +47,7 @@ def test_get_activities_pagination(service):
 
 def test_activity_search(service):
     """Test search finds known activities."""
-    result = service.get_activities(
-        database_name="test_energy",
-        search_term="solar"
-    )
+    result = service.get_activities(database_name="test_energy", search_term="solar")
 
     assert len(result["activities"]) == 1
     assert "solar" in result["activities"][0]["name"].lower()
@@ -66,14 +56,8 @@ def test_activity_search(service):
 
 def test_activity_search_case_insensitive(service):
     """Test search is case insensitive."""
-    result1 = service.get_activities(
-        database_name="test_energy",
-        search_term="COAL"
-    )
-    result2 = service.get_activities(
-        database_name="test_energy",
-        search_term="coal"
-    )
+    result1 = service.get_activities(database_name="test_energy", search_term="COAL")
+    result2 = service.get_activities(database_name="test_energy", search_term="coal")
 
     assert len(result1["activities"]) == len(result2["activities"])
     assert len(result1["activities"]) == 1
@@ -81,10 +65,7 @@ def test_activity_search_case_insensitive(service):
 
 def test_activity_search_in_code(service):
     """Test search works on activity code."""
-    result = service.get_activities(
-        database_name="test_energy",
-        search_term="electricity_"
-    )
+    result = service.get_activities(database_name="test_energy", search_term="electricity_")
 
     # All activities have "electricity_" in their code
     assert len(result["activities"]) == 3
