@@ -343,6 +343,10 @@ class BrightwayService:
             # This properly adds a new activity without overwriting existing ones
             activity = db.new_activity(code=code, name=name, unit=unit, location=location)
 
+            # Set required Brightway2 fields
+            activity["type"] = "process"
+            activity["reference product"] = name
+
             if comment:
                 activity["comment"] = comment
 
@@ -381,6 +385,28 @@ class BrightwayService:
 
             # Get input activity
             input_activity = bd.get_activity((input_database, input_code))
+
+            # VALIDATION: Ensure biosphere flows are only added as biosphere exchanges
+            input_type = input_activity.get("type")
+            is_biosphere_flow = input_type in [
+                "emission",
+                "natural resource",
+                "resource",
+            ]
+
+            if is_biosphere_flow and exchange_type != "biosphere":
+                raise ValueError(
+                    f"Cannot add biosphere flow '{input_activity.get('name')}' "
+                    f"(type: {input_type}) as exchange type '{exchange_type}'. "
+                    f"Biosphere flows must be added as 'biosphere' exchanges."
+                )
+
+            if exchange_type == "biosphere" and not is_biosphere_flow:
+                raise ValueError(
+                    f"Cannot add activity '{input_activity.get('name')}' "
+                    f"as 'biosphere' exchange. Only biosphere flows "
+                    f"(emissions, natural resources) can be biosphere exchanges."
+                )
 
             # Add the exchange
             target_activity.new_exchange(
@@ -599,6 +625,10 @@ class BrightwayService:
 
             # Create the grouped activity
             activity = db.new_activity(code=code, name=name, unit=unit, location=location)
+
+            # Set required Brightway2 fields
+            activity["type"] = "process"
+            activity["reference product"] = name
 
             # Add comment to indicate it's a grouped activity
             activity["comment"] = f"Grouped activity composed of {len(components)} components"
