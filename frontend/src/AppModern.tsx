@@ -44,7 +44,7 @@ function App() {
 
     setLoadingActivities(true)
     try {
-      const result = await api.getActivities(selectedDatabase, 0, 10000)
+      const result = await api.getActivities(selectedDatabase)
       setAllActivities(result.activities)
       setSearch('')
     } catch (err) {
