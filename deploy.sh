@@ -12,6 +12,7 @@ NC='\033[0m' # No Color
 
 # Configuration
 COMPOSE_FILE="docker-compose.prod.yml"
+ENV_FILE=".env.production"
 PROJECT_NAME="web-act-browser"
 
 # Detect Docker Compose command (prefer plugin over standalone)
@@ -50,16 +51,16 @@ check_docker() {
 }
 
 check_env() {
-    if [ ! -f ".env.production" ]; then
-        log_error ".env.production not found!"
-        log_info "Please create .env.production from .env.production.example"
-        log_info "Run: cp .env.production.example .env.production"
+    if [ ! -f "$ENV_FILE" ]; then
+        log_error "$ENV_FILE not found!"
+        log_info "Please create $ENV_FILE from .env.production.example"
+        log_info "Run: cp .env.production.example $ENV_FILE"
         exit 1
     fi
 
     # Check for default values that should be changed
-    if grep -q "CHANGE_THIS_IN_PRODUCTION" .env.production; then
-        log_error "Please update SECRET_KEY in .env.production"
+    if grep -q "CHANGE_THIS_IN_PRODUCTION" "$ENV_FILE"; then
+        log_error "Please update SECRET_KEY in $ENV_FILE"
         log_info "Generate one with: openssl rand -hex 64"
         exit 1
     fi
@@ -69,7 +70,7 @@ check_env() {
 
 build() {
     log_info "Building Docker images..."
-    $COMPOSE_CMD -f "$COMPOSE_FILE" build "$@"
+    $COMPOSE_CMD -f "$COMPOSE_FILE" --env-file "$ENV_FILE" build "$@"
     log_info "Build complete"
 }
 
@@ -82,16 +83,16 @@ deploy() {
 
     # Build and start
     log_info "Building images..."
-    $COMPOSE_CMD -f "$COMPOSE_FILE" build
+    $COMPOSE_CMD -f "$COMPOSE_FILE" --env-file "$ENV_FILE" build
 
     log_info "Starting services..."
-    $COMPOSE_CMD -f "$COMPOSE_FILE" up -d
+    $COMPOSE_CMD -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d
 
     log_info "Waiting for services to be healthy..."
     sleep 5
 
     # Check status
-    $COMPOSE_CMD -f "$COMPOSE_FILE" ps
+    $COMPOSE_CMD -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps
 
     log_info "Deployment complete!"
     log_info "Check logs with: ./deploy.sh logs"
@@ -108,7 +109,7 @@ update() {
 
     # Rebuild and restart
     log_info "Rebuilding images..."
-    $COMPOSE_CMD -f "$COMPOSE_FILE" up -d --build
+    $COMPOSE_CMD -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d --build
 
     log_info "Update complete!"
     log_info "Check logs with: ./deploy.sh logs"
@@ -116,28 +117,28 @@ update() {
 
 stop() {
     log_info "Stopping services..."
-    $COMPOSE_CMD -f "$COMPOSE_FILE" down
+    $COMPOSE_CMD -f "$COMPOSE_FILE" --env-file "$ENV_FILE" down
     log_info "Services stopped"
 }
 
 restart() {
     log_info "Restarting services..."
-    $COMPOSE_CMD -f "$COMPOSE_FILE" restart
+    $COMPOSE_CMD -f "$COMPOSE_FILE" --env-file "$ENV_FILE" restart
     log_info "Services restarted"
 }
 
 logs() {
-    $COMPOSE_CMD -f "$COMPOSE_FILE" logs -f "$@"
+    $COMPOSE_CMD -f "$COMPOSE_FILE" --env-file "$ENV_FILE" logs -f "$@"
 }
 
 status() {
     log_info "Service status:"
-    $COMPOSE_CMD -f "$COMPOSE_FILE" ps
+    $COMPOSE_CMD -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps
 
     echo ""
     log_info "Resource usage:"
     docker stats --no-stream --format "table {{.Container}}\t{{.CPUPerc}}\t{{.MemUsage}}" \
-        $($COMPOSE_CMD -f "$COMPOSE_FILE" ps -q)
+        $($COMPOSE_CMD -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps -q)
 }
 
 health() {
@@ -262,7 +263,7 @@ case "${1:-help}" in
         build "$@"
         ;;
     start)
-        $COMPOSE_CMD -f "$COMPOSE_FILE" up -d
+        $COMPOSE_CMD -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d
         ;;
     stop)
         stop
