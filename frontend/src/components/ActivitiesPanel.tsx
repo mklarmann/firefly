@@ -4,7 +4,7 @@
  * Displays activities table with pagination and search
  */
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Fuse from 'fuse.js'
 import type { Activity } from '@/types/api'
 import {
@@ -12,8 +12,10 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  PlusCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AddActivityDialog } from '@/components/AddActivityDialog'
 import { ActivityFilters, type ActivityFilterState } from '@/components/ActivityFilters'
 
 interface ActivitiesPanelProps {
@@ -22,6 +24,7 @@ interface ActivitiesPanelProps {
   searchQuery: string
   isLoading: boolean
   onActivityClick: (activity: Activity) => void
+  onActivityAdded?: () => void
   // Filter props
   filters?: ActivityFilterState
   onFiltersChange?: (filters: ActivityFilterState) => void
@@ -33,18 +36,25 @@ export function ActivitiesPanel({
   searchQuery,
   isLoading,
   onActivityClick,
+  onActivityAdded,
   filters = { location: null, unit: null },
   onFiltersChange,
 }: ActivitiesPanelProps) {
   const [currentPage, setCurrentPage] = useState(1)
   const itemsPerPage = 50
+  const [addActivityOpen, setAddActivityOpen] = useState(false)
 
   // Fuzzy search setup
   const fuse = new Fuse(activities, {
-    keys: ['name', 'code'],
+    keys: ['name', 'code', 'location', 'unit'],
     threshold: 0.3,
     includeScore: true,
   })
+
+  // Reset to page 1 when search, filters, or activities change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchQuery, filters, activities])
 
   // Filter activities by search
   let filteredActivities = searchQuery
@@ -65,16 +75,20 @@ export function ActivitiesPanel({
   const endIndex = startIndex + itemsPerPage
   const currentActivities = filteredActivities.slice(startIndex, endIndex)
 
-  // Reset to page 1 when search changes
-  // useEffect(() => {
-  //   setCurrentPage(1)
-  // }, [searchQuery])
-
   // Pagination handlers
   const goToFirstPage = () => setCurrentPage(1)
   const goToPreviousPage = () => setCurrentPage((prev) => Math.max(1, prev - 1))
   const goToNextPage = () => setCurrentPage((prev) => Math.min(totalPages, prev + 1))
   const goToLastPage = () => setCurrentPage(totalPages)
+
+  const handleActivityAdded = () => {
+    console.log('Activity added in ActivitiesPanel, calling parent callback');
+    if (onActivityAdded) {
+      onActivityAdded();
+    } else {
+      console.error('No onActivityAdded callback provided to ActivitiesPanel');
+    }
+  };
 
   if (!selectedDatabase) {
     return (
@@ -88,13 +102,33 @@ export function ActivitiesPanel({
 
   return (
     <div className="rounded-lg border border-border bg-card">
-      <div className="border-b border-border p-4">
-        <h2 className="text-lg font-semibold">Activities</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          {filteredActivities.length} activit{filteredActivities.length !== 1 ? 'ies' : 'y'}
-          {searchQuery && ` matching "${searchQuery}"`}
-        </p>
-      </div>
+      <div className="border-b border-border p-4 flex justify-between items-center">
+        <div>
+          <h2 className="text-lg font-semibold">Activities</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            {filteredActivities.length} activit{filteredActivities.length !== 1 ? 'ies' : 'y'}
+            {searchQuery && ` matching "${searchQuery}"`}
+          </p>
+        </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex items-center gap-1"
+            onClick={() => setAddActivityOpen(true)}
+            data-testid="add-activity-button"
+          >
+            <PlusCircle className="h-4 w-4" />
+            <span>Add Activity</span>
+          </Button>
+        </div>
+
+      {/* Add Activity Dialog */}
+      <AddActivityDialog
+        open={addActivityOpen}
+        onOpenChange={setAddActivityOpen}
+        targetDatabase={selectedDatabase}
+        onActivityAdded={handleActivityAdded}
+      />
 
       <div className="p-4 space-y-4">
         {/* Filter Component */}

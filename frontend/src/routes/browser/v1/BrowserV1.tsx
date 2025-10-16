@@ -6,6 +6,7 @@
  * - Local search functionality
  * - Databases grid
  * - Activities table
+ * - Advanced filtering for activities
  */
 
 import { useEffect, useState, useCallback } from 'react'
@@ -17,6 +18,7 @@ import { ActivitiesPanel } from '@/components/ActivitiesPanel'
 import { ActivityDetailSheet } from '@/components/ActivityDetailSheet'
 import { useActivitySearch } from '@/hooks/useActivitySearch'
 import { ActivitySearchInput } from '@/components/ActivitySearchInput'
+import { type ActivityFilterState } from '@/components/ActivityFilters'
 
 export function BrowserV1() {
   const {
@@ -30,6 +32,12 @@ export function BrowserV1() {
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
   const [allActivities, setAllActivities] = useState<Activity[]>([])
   const [loadingActivities, setLoadingActivities] = useState(false)
+
+  // Filter state for ActivityFilters component
+  const [filters, setFilters] = useState<ActivityFilterState>({
+    location: null,
+    unit: null,
+  })
 
   // Local activity search with Fuse.js
   const {
@@ -74,12 +82,18 @@ export function BrowserV1() {
   }, [currentProject, fetchDatabases])
 
   const loadAllActivities = useCallback(async () => {
-    if (!selectedDatabase || !currentProject) return
+    console.log('Loading activities for database:', selectedDatabase);
+    if (!selectedDatabase || !currentProject) {
+      console.log('No database selected or no current project, skipping activity load');
+      return;
+    }
 
     setLoadingActivities(true)
     setSearchQuery('') // Reset search when switching databases
     try {
+      console.log('Fetching activities from API...');
       const result = await api.getActivities(selectedDatabase, 0, 10000)
+      console.log(`Loaded ${result.activities.length} activities:`, result);
       setAllActivities(result.activities)
     } catch (err) {
       console.error('Failed to load activities:', err)
@@ -116,6 +130,14 @@ export function BrowserV1() {
       setSelectedActivity(null)
     }, 300)
   }
+
+  const handleActivityAdded = useCallback(() => {
+    // Reload activities for the selected database
+    console.log('Activity added, refreshing activities for database:', selectedDatabase);
+
+    // Directly reload activities - no timeout needed
+    loadAllActivities();
+  }, [loadAllActivities, selectedDatabase]);
 
   // Loading and error states
   if (isLoading) {
@@ -165,15 +187,16 @@ export function BrowserV1() {
         )}
 
         {/* Activities Panel */}
-        {selectedDatabase && (
-          <ActivitiesPanel
-            activities={allActivities}
-            selectedDatabase={selectedDatabase}
-            searchQuery={searchQuery}
-            isLoading={loadingActivities}
-            onActivityClick={handleActivityClick}
-          />
-        )}
+        <ActivitiesPanel
+          activities={allActivities}
+          selectedDatabase={selectedDatabase}
+          searchQuery={searchQuery}
+          isLoading={loadingActivities}
+          onActivityClick={handleActivityClick}
+          onActivityAdded={handleActivityAdded}
+          filters={filters}
+          onFiltersChange={setFilters}
+        />
       </div>
 
       {/* Activity Detail Sheet (Side Panel) */}
