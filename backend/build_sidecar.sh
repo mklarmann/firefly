@@ -37,6 +37,10 @@ fi
 
 echo "Target platform: $TARGET_TRIPLE"
 
+# Install dependencies
+echo "Installing dependencies with uv..."
+uv sync
+
 # Clean previous builds
 echo "Cleaning previous builds..."
 rm -rf build dist
