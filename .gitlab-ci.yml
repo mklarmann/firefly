@@ -356,7 +356,8 @@ smoke:backend-health:
 # Outputs:
 #   - macOS: .dmg installer (Intel + Apple Silicon universal binary)
 #   - Windows: .msi installer
-#   - Linux: .deb (Debian/Ubuntu) and .AppImage (universal)
+#   - Linux: .deb (Debian/Ubuntu)
+# Note: AppImage removed due to glibc compatibility issues with Ubuntu 24.04
 # ============================================================================
 
 # Build backend sidecar with PyInstaller for each platform
@@ -565,16 +566,13 @@ release:linux:
     # List built artifacts
     - echo "Built artifacts:"
     - ls -lah src-tauri/target/release/bundle/deb/
-    - ls -lah src-tauri/target/release/bundle/appimage/
 
     # Rename with version
     - export VERSION=$(node -p "require('./package.json').version")
     - mv src-tauri/target/release/bundle/deb/*.deb "src-tauri/target/release/bundle/deb/activity-browser_${VERSION}_amd64.deb" || true
-    - mv src-tauri/target/release/bundle/appimage/*.AppImage "src-tauri/target/release/bundle/appimage/Activity-Browser-${VERSION}-x86_64.AppImage" || true
   artifacts:
     paths:
       - frontend/src-tauri/target/release/bundle/deb/*.deb
-      - frontend/src-tauri/target/release/bundle/appimage/*.AppImage
     expire_in: 7 days
 
 # Publish GitLab Release with all platform builds
@@ -604,7 +602,7 @@ release:publish:
         --data "{
           \"name\": \"Activity Browser ${TAG}\",
           \"tag_name\": \"${TAG}\",
-          \"description\": \"## Activity Browser ${TAG}\\n\\nDesktop application for Brightway Life Cycle Assessment.\\n\\n### Downloads\\n\\n- **macOS**: Activity-Browser-${VERSION}-macos-universal.dmg (Apple Silicon + Intel)\\n- **Windows**: Activity-Browser-${VERSION}-windows-x64.msi\\n- **Linux**: activity-browser_${VERSION}_amd64.deb or Activity-Browser-${VERSION}-x86_64.AppImage\\n\\n### Installation\\n\\n#### macOS\\n1. Download the .dmg file\\n2. Open it and drag Activity Browser to Applications\\n3. Right-click the app and select Open (first time only)\\n\\n#### Windows\\n1. Download the .msi file\\n2. Run the installer\\n3. Follow the installation wizard\\n\\n#### Linux (Debian/Ubuntu)\\n\`\`\`bash\\nsudo dpkg -i activity-browser_${VERSION}_amd64.deb\\n\`\`\`\\n\\n#### Linux (AppImage - Universal)\\n\`\`\`bash\\nchmod +x Activity-Browser-${VERSION}-x86_64.AppImage\\n./Activity-Browser-${VERSION}-x86_64.AppImage\\n\`\`\`\\n\\n### What's New\\n\\nSee CHANGELOG.md for detailed release notes.\\n\\n---\\n\\n*Built with Tauri 2.0, React 19, and Brightway2*\",
+          \"description\": \"## Activity Browser ${TAG}\\n\\nDesktop application for Brightway Life Cycle Assessment.\\n\\n### Downloads\\n\\n- **macOS**: Activity-Browser-${VERSION}-macos-universal.dmg (Apple Silicon + Intel)\\n- **Windows**: Activity-Browser-${VERSION}-windows-x64.msi\\n- **Linux**: activity-browser_${VERSION}_amd64.deb (Debian/Ubuntu)\\n\\n### Installation\\n\\n#### macOS\\n1. Download the .dmg file\\n2. Open it and drag Activity Browser to Applications\\n3. Right-click the app and select Open (first time only)\\n\\n#### Windows\\n1. Download the .msi file\\n2. Run the installer\\n3. Follow the installation wizard\\n\\n#### Linux (Debian/Ubuntu)\\n\`\`\`bash\\nsudo dpkg -i activity-browser_${VERSION}_amd64.deb\\n\`\`\`\\n\\n### What's New\\n\\nSee CHANGELOG.md for detailed release notes.\\n\\n---\\n\\n*Built with Tauri 2.0, React 19, and Brightway2*\",
           \"assets\": {
             \"links\": []
           }
