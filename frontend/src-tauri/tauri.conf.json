@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2.0.0",
-  "productName": "Activity Browser",
+  "productName": "Brightway Firefly",
   "version": "0.1.0",
-  "identifier": "dev.brightway.activity-browser",
+  "identifier": "dev.brightway.firefly",
   "build": {
     "beforeDevCommand": "npm run dev",
     "beforeBuildCommand": "npm run build",
@@ -16,7 +16,7 @@
       "../README-DMG.md"
     ],
     "externalBin": [
-      "activity_browser_backend"
+      "brightway_firefly_backend"
     ],
     "icon": [
       "icons/32x32.png",
@@ -29,7 +29,7 @@
   "app": {
     "windows": [
       {
-        "title": "Activity Browser",
+        "title": "Brightway Firefly",
         "width": 1400,
         "height": 900,
         "resizable": true,
@@ -55,7 +55,7 @@
               "identifier": "shell:allow-execute",
               "allow": [
                 {
-                  "name": "activity_browser_backend",
+                  "name": "brightway_firefly_backend",
                   "sidecar": true
                 }
               ]

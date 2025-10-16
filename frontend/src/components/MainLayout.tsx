@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
-import { ChevronRight, Database, Calculator, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield, Plus, Download } from 'lucide-react'
+import { ChevronRight, Database, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield, Plus, Download } from 'lucide-react'
 import { NewProjectDialog } from '@/components/NewProjectDialog'
 import {
   Sidebar,
@@ -148,8 +148,8 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                     <Database className="size-4" />
                   </div>
                   <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-semibold">Activity Browser</span>
-                    <span className="truncate text-xs">Brightway</span>
+                    <span className="truncate font-semibold">Brightway Firefly</span>
+                    <span className="truncate text-xs">LCA Navigator</span>
                   </div>
                 </Link>
               </SidebarMenuButton>
@@ -281,65 +281,11 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                           <SidebarMenuSubItem>
                             <SidebarMenuSubButton
                               asChild
-                              isActive={location.pathname === '/browser/v3'}
-                            >
-                              <Link to="/browser/v3">
-                                <LayoutGrid className="h-4 w-4" />
-                                <span>Browser v3</span>
-                              </Link>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                          <SidebarMenuSubItem>
-                            <SidebarMenuSubButton
-                              asChild
                               isActive={location.pathname === '/browser/v4'}
                             >
                               <Link to="/browser/v4">
                                 <Network className="h-4 w-4" />
                                 <span>Browser v4: Designer</span>
-                              </Link>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                        </SidebarMenuSub>
-                      </CollapsibleContent>
-                    </SidebarMenuItem>
-                  </Collapsible>
-
-                  {/* LCA Calculator Section */}
-                  <Collapsible
-                    asChild
-                    defaultOpen={false}
-                    className="group/collapsible"
-                  >
-                    <SidebarMenuItem>
-                      <CollapsibleTrigger asChild>
-                        <SidebarMenuButton tooltip="LCA Calculator">
-                          <Calculator className="h-4 w-4" />
-                          <span>LCA Calculator</span>
-                          <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                        </SidebarMenuButton>
-                      </CollapsibleTrigger>
-                      <CollapsibleContent>
-                        <SidebarMenuSub>
-                          <SidebarMenuSubItem>
-                            <SidebarMenuSubButton
-                              asChild
-                              isActive={location.pathname === '/calculator/simple'}
-                            >
-                              <Link to="/calculator/simple">
-                                <Calculator className="h-4 w-4" />
-                                <span>Simple Calculator</span>
-                              </Link>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                          <SidebarMenuSubItem>
-                            <SidebarMenuSubButton
-                              asChild
-                              isActive={location.pathname === '/calculator/batch'}
-                            >
-                              <Link to="/calculator/batch">
-                                <Calculator className="h-4 w-4" />
-                                <span>Batch Calculator</span>
                               </Link>
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
@@ -383,7 +329,7 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
 
         <SidebarFooter>
           <div className="px-4 py-2 text-xs text-muted-foreground space-y-1 group-data-[collapsible=icon]:hidden">
-            <div>Brightway Activity Browser</div>
+            <div>Brightway Firefly</div>
             <div>{projects.length} project{projects.length !== 1 ? 's' : ''}</div>
             {currentProject && <div className="font-medium text-foreground">Current: {currentProject.name}</div>}
           </div>
