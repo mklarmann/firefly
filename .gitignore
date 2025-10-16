@@ -80,6 +80,11 @@ backend/MANIFEST
 backend/*.manifest
 # NOTE: We keep activity_browser_backend.spec in version control
 # It's a hand-crafted configuration file, not auto-generated
+#
+# PyInstaller Binaries for Tauri Sidecar
+# These platform-specific executables are built in CI and should NOT be committed
+# The binaries directory structure is maintained with frontend/src-tauri/binaries/.gitignore
+# Pattern: frontend/src-tauri/binaries/activity_browser_backend-{target-triple}[.exe]
 
 # Unit test / coverage reports
 backend/htmlcov/

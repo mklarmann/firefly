@@ -31,7 +31,8 @@ dist-ssr
 # Tauri build artifacts
 src-tauri/target/
 src-tauri/Cargo.lock
-src-tauri/binaries/
+# Note: src-tauri/binaries/ directory structure is tracked via binaries/.gitignore
+# The .gitignore file inside binaries/ controls what gets ignored
 
 # Temporary icon source files (keep only generated icons)
 src-tauri/icons/firefly.png
