@@ -260,7 +260,7 @@ export function AddInputDialog({
                           <>
                             <CommandEmpty>No activities found.</CommandEmpty>
                             <CommandGroup>
-                              {filteredActivities.slice(0, 100).map((activity) => (
+                              {filteredActivities.slice(0, 10000).map((activity) => (
                                 <CommandItem
                                   key={`${activity.database}-${activity.code}`}
                                   value={`${activity.name} ${activity.location} ${activity.code}`}
@@ -431,7 +431,7 @@ export function AddInputDialog({
                           <>
                             <CommandEmpty>No elementary flows found.</CommandEmpty>
                             <CommandGroup>
-                              {biosphereFlows.slice(0, 100).map((flow) => (
+                              {biosphereFlows.slice(0, 10000).map((flow) => (
                                 <CommandItem
                                   key={`${flow.database}-${flow.code}`}
                                   value={`${flow.name} ${flow.location} ${flow.code}`}
