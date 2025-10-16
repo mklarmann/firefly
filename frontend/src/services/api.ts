@@ -91,11 +91,12 @@ async function getBackendUrl(): Promise<string> {
       return url
     } catch (error) {
       console.error('[API] Failed to get Tauri backend config, using default:', error)
-      return import.meta.env.VITE_API_URL || 'http://localhost:8000'
+      return import.meta.env.VITE_API_URL || window.location.origin
     }
   }
   // In browser (dev mode with Vite), use proxy or env variable
-  return import.meta.env.VITE_API_URL || 'http://localhost:8000'
+  // If VITE_API_URL is not set, use the same origin as the frontend
+  return import.meta.env.VITE_API_URL || window.location.origin
 }
 
 // Initialize backend URL once at app startup
