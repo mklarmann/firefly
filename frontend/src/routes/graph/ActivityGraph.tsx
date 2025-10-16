@@ -89,7 +89,7 @@ const edgeTypes = {
 function ActivityGraphInner() {
   const { currentProject, databases, fetchProjects, fetchDatabases, isLoading, error } =
     useAppStore()
-  const { fitView } = useReactFlow()
+  const { fitView, screenToFlowPosition } = useReactFlow()
 
   // The actual activity displayed as the center of the graph
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null)
@@ -403,6 +403,14 @@ function ActivityGraphInner() {
           if (!currentProject) return
           const activity = await api.getActivity(database, code)
 
+          // Extract production amount from activity detail
+          let productionAmount: number | undefined
+          if (activity.exchanges.production && activity.exchanges.production.length > 0) {
+            const productionExchange = activity.exchanges.production[0]
+            productionAmount = productionExchange.amount
+            console.log(`Production amount for ${inputNodeId}: ${productionAmount}`)
+          }
+
           // Calculate position for new node (place it to the right of the target)
           const targetNode = nodes.find(n => n.id === targetNodeId)
           const newX = targetNode ? targetNode.position.x + HORIZONTAL_SPACING : HORIZONTAL_SPACING
@@ -423,6 +431,7 @@ function ActivityGraphInner() {
               isCenter: false,
               depth: 0,
               direction: 'input',
+              productionAmount: productionAmount,
               onToggleCollapse: handleToggleCollapse,
               onNodeClick: handleNodeClick,
             },
@@ -1472,17 +1481,29 @@ function ActivityGraphInner() {
       // Fetch activity details to get unit and other info
       const activityDetail = await api.getActivity(activity.database, activity.code)
 
-      // Calculate position for new node (place it to the right and down from center)
-      // Find center node to position relative to it
-      const centerNode = nodes.find(n => n.data.isCenter)
-      const baseX = centerNode ? centerNode.position.x : 0
-      const baseY = centerNode ? centerNode.position.y : 0
+      // Extract production amount from activity detail
+      let productionAmount: number | undefined
+      if (activityDetail.exchanges.production && activityDetail.exchanges.production.length > 0) {
+        const productionExchange = activityDetail.exchanges.production[0]
+        productionAmount = productionExchange.amount
+        console.log(`Production amount for ${nodeId}: ${productionAmount}`)
+      }
 
-      // Position new nodes in a staggered pattern below and to the right
+      // Calculate position for new node - place it in the center of the current viewport
+      // Get viewport dimensions (assuming standard viewport, but this works with any size)
+      const viewportCenter = screenToFlowPosition({
+        x: window.innerWidth / 2,
+        y: window.innerHeight / 2,
+      })
+
+      // Add small offset for multiple nodes to avoid exact overlap
       const existingAddedNodes = nodes.filter(n => !n.data.isCenter && n.data.depth === undefined)
       const offsetIndex = existingAddedNodes.length
-      const newX = baseX + 300 + (offsetIndex % 3) * 100
-      const newY = baseY + 300 + Math.floor(offsetIndex / 3) * 150
+      const offsetX = (offsetIndex % 3) * 50
+      const offsetY = Math.floor(offsetIndex / 3) * 50
+
+      const newX = viewportCenter.x + offsetX
+      const newY = viewportCenter.y + offsetY
 
       // Create new standalone node
       const newNode: GraphNode = {
@@ -1500,6 +1521,7 @@ function ActivityGraphInner() {
           depth: undefined, // Mark as manually added (no depth)
           direction: 'input',
           isBiosphere: activity.database.toLowerCase().includes('biosphere'),
+          productionAmount: productionAmount,
           onToggleCollapse: handleToggleCollapse,
           onNodeClick: handleNodeClick,
         },
@@ -1510,15 +1532,14 @@ function ActivityGraphInner() {
 
       console.log('Added standalone activity to graph:', nodeId)
 
-      // Clear selection after adding
+      // Clear selection and close the add panel
       setAddSelectedActivity(null)
-
-      // Don't close the add panel - user might want to add more
+      setIsAddSheetOpen(false)
     } catch (err) {
       console.error('Failed to add activity:', err)
       // TODO: Show error toast
     }
-  }, [addSelectedActivity, nodes, currentProject, handleToggleCollapse, handleNodeClick, setNodes])
+  }, [addSelectedActivity, nodes, currentProject, handleToggleCollapse, handleNodeClick, setNodes, screenToFlowPosition, setIsAddSheetOpen])
 
   // Reset depth overrides when activity or global depth changes
   useEffect(() => {
