@@ -4,12 +4,13 @@
  * Comprehensive project documentation with beautiful UI
  */
 
-import { useState } from 'react'
+import React, { useState } from 'react'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import {
   Book,
   Search,
@@ -40,8 +41,13 @@ import {
   Target,
   Layers,
   Box,
-  Sparkles
+  Sparkles,
+  ChevronDown,
+  Lightbulb,
+  AlertTriangle,
+  GraduationCap
 } from 'lucide-react'
+import { tutorials } from './tutorialData'
 
 export function Documentation() {
   const [activeSection, setActiveSection] = useState('introduction')
@@ -1059,149 +1065,219 @@ npm run dev`}</code>
 }
 
 function TutorialsSection() {
+  const [openTutorials, setOpenTutorials] = React.useState<string[]>([])
+
+  const toggleTutorial = (id: string) => {
+    setOpenTutorials((prev) =>
+      prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]
+    )
+  }
+
   return (
     <div className="space-y-6">
-      <div>
-        <div className="flex items-center gap-3 mb-4">
-          <div className="p-3 bg-primary/10 rounded-xl">
-            <Book className="h-7 w-7 text-primary" />
-          </div>
-          <div>
-            <h1 className="text-4xl font-bold mb-1">Usage Tutorials</h1>
-            <p className="text-muted-foreground">Step-by-step guides for common tasks</p>
-          </div>
+      <div className="flex items-center gap-3 mb-4">
+        <div className="p-3 bg-gradient-to-br from-violet-500/10 to-purple-500/10 rounded-xl border border-violet-500/20">
+          <GraduationCap className="h-7 w-7 text-violet-600 dark:text-violet-400" />
+        </div>
+        <div>
+          <h1 className="text-4xl font-bold mb-1">Interactive Tutorials</h1>
+          <p className="text-muted-foreground">
+            Hands-on guides to master Brightway Firefly
+          </p>
         </div>
       </div>
 
-      <Card className="border-blue-500/30 bg-blue-500/5">
-        <CardContent className="pt-6">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="h-5 w-5 text-blue-500 mt-0.5" />
-            <div>
-              <div className="font-medium">Pro Tip</div>
-              <div className="text-sm text-muted-foreground">
-                Follow these tutorials in order to get familiar with the application.
-                Each builds on the previous one.
+      <Card className="border-violet-500/20 bg-gradient-to-br from-violet-500/5 to-purple-500/5">
+        <CardContent className="p-6">
+          <div className="flex items-start gap-4">
+            <div className="p-3 bg-violet-500/10 rounded-lg">
+              <GraduationCap className="h-6 w-6 text-violet-600" />
+            </div>
+            <div className="flex-1">
+              <h2 className="text-xl font-semibold mb-2">
+                Learning Path Overview
+              </h2>
+              <p className="text-muted-foreground mb-4">
+                Follow these tutorials in order to build your skills from basic
+                navigation to advanced LCA workflows. Each tutorial includes
+                step-by-step instructions, practical examples, and tips from
+                experts.
+              </p>
+              <div className="grid md:grid-cols-3 gap-4 mt-4">
+                <div className="flex items-center gap-2">
+                  <Badge className="bg-green-500/10 text-green-600 hover:bg-green-500/20">
+                    Beginner
+                  </Badge>
+                  <span className="text-sm text-muted-foreground">
+                    5 tutorials
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge className="bg-blue-500/10 text-blue-600 hover:bg-blue-500/20">
+                    Intermediate
+                  </Badge>
+                  <span className="text-sm text-muted-foreground">
+                    3 tutorials
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge className="bg-purple-500/10 text-purple-600 hover:bg-purple-500/20">
+                    Advanced
+                  </Badge>
+                  <span className="text-sm text-muted-foreground">
+                    2 tutorials
+                  </span>
+                </div>
               </div>
             </div>
           </div>
         </CardContent>
       </Card>
 
-      <div className="space-y-3">
-        {[
-          {
-            title: 'Browse Your First Project',
-            desc: 'Explore projects, databases, and activities',
-            icon: Database,
-            difficulty: 'Beginner',
-          },
-          {
-            title: 'Search for Activities',
-            desc: 'Use fuzzy search to find activities quickly',
-            icon: Search,
-            difficulty: 'Beginner',
-          },
-          {
-            title: 'View Activity Details',
-            desc: 'Explore exchanges and metadata',
-            icon: FileText,
-            difficulty: 'Beginner',
-          },
-          {
-            title: 'Calculate Environmental Impacts',
-            desc: 'Perform LCA with LCIA methods',
-            icon: TrendingUp,
-            difficulty: 'Intermediate',
-          },
-          {
-            title: 'Add Exchanges to Activities',
-            desc: 'Edit activity inventories',
-            icon: Settings,
-            difficulty: 'Intermediate',
-          },
-          {
-            title: 'Delete Exchanges',
-            desc: 'Remove unwanted flows',
-            icon: Settings,
-            difficulty: 'Intermediate',
-          },
-          {
-            title: 'Switch Between Projects',
-            desc: 'Work with multiple projects',
-            icon: GitBranch,
-            difficulty: 'Beginner',
-          },
-          {
-            title: 'Create a New Project',
-            desc: 'Start fresh projects',
-            icon: Rocket,
-            difficulty: 'Beginner',
-          },
-          {
-            title: 'Backup a Project',
-            desc: 'Download project backups',
-            icon: Download,
-            difficulty: 'Beginner',
-          },
-          {
-            title: 'Use the Graph Browser',
-            desc: 'Visualize relationships',
-            icon: GitBranch,
-            difficulty: 'Advanced',
-          },
-        ].map((tutorial, i) => {
-          const difficultyColor =
-            tutorial.difficulty === 'Beginner' ? 'bg-green-500/10 text-green-700 dark:text-green-400' :
-            tutorial.difficulty === 'Intermediate' ? 'bg-yellow-500/10 text-yellow-700 dark:text-yellow-400' :
-            'bg-red-500/10 text-red-700 dark:text-red-400'
+      <div className="grid gap-6">
+        {tutorials.map((tutorial, idx) => {
+          const Icon = tutorial.icon
+          const isOpen = openTutorials.includes(tutorial.id)
 
           return (
-            <Card key={i} className="hover:shadow-md transition-shadow cursor-pointer">
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div className="flex gap-3">
-                    <div className="p-2 bg-primary/10 rounded-lg">
-                      <tutorial.icon className="h-5 w-5 text-primary" />
+            <Card
+              key={tutorial.id}
+              className="hover:border-violet-500/30 transition-all duration-300 hover:shadow-lg"
+            >
+              <CardContent className="p-6">
+                <Collapsible
+                  open={isOpen}
+                  onOpenChange={() => toggleTutorial(tutorial.id)}
+                >
+                  <CollapsibleTrigger className="w-full">
+                    <div className="flex items-start gap-4">
+                      <div className="p-3 bg-violet-500/10 rounded-xl">
+                        <Icon className="h-6 w-6 text-violet-600" />
+                      </div>
+                      <div className="flex-1 text-left">
+                        <div className="flex items-start justify-between gap-4">
+                          <div>
+                            <h3 className="text-xl font-semibold mb-2">
+                              {idx + 1}. {tutorial.title}
+                            </h3>
+                            <p className="text-muted-foreground mb-3">
+                              {tutorial.desc}
+                            </p>
+                          </div>
+                          <div className="flex flex-col gap-2 items-end">
+                            <Badge
+                              className={
+                                tutorial.difficulty === 'Beginner'
+                                  ? 'bg-green-500/10 text-green-600'
+                                  : tutorial.difficulty === 'Intermediate'
+                                    ? 'bg-blue-500/10 text-blue-600'
+                                    : 'bg-purple-500/10 text-purple-600'
+                              }
+                            >
+                              {tutorial.difficulty}
+                            </Badge>
+                            <Badge variant="outline" className="text-xs">
+                              <Clock className="h-3 w-3 mr-1" />
+                              {tutorial.duration}
+                            </Badge>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 text-sm text-violet-600 mt-4">
+                          <ChevronDown
+                            className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                          />
+                          <span>
+                            {isOpen
+                              ? 'Click to collapse'
+                              : 'Click to expand for detailed instructions'}
+                          </span>
+                        </div>
+                      </div>
                     </div>
+                  </CollapsibleTrigger>
+
+                  <CollapsibleContent className="mt-6 pt-6 border-t space-y-6">
+                    {/* Steps Section */}
                     <div>
-                      <CardTitle className="text-lg">{i + 1}. {tutorial.title}</CardTitle>
-                      <CardDescription>{tutorial.desc}</CardDescription>
+                      <h4 className="font-semibold text-lg mb-4 flex items-center gap-2">
+                        <span className="text-violet-600">📋</span>
+                        Step-by-Step Instructions
+                      </h4>
+                      <div className="space-y-4">
+                        {tutorial.steps.map((step, stepIdx) => (
+                          <div
+                            key={stepIdx}
+                            className="flex gap-4 p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors"
+                          >
+                            <div className="flex-shrink-0 w-8 h-8 rounded-full bg-violet-500/10 flex items-center justify-center text-violet-600 font-semibold">
+                              {stepIdx + 1}
+                            </div>
+                            <div className="flex-1">
+                              <h5 className="font-medium mb-1">
+                                {step.title}
+                              </h5>
+                              <p className="text-sm text-muted-foreground mb-2">
+                                {step.description}
+                              </p>
+                              {step.action && (
+                                <div className="text-xs font-mono bg-background p-2 rounded border">
+                                  {step.action}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                  <Badge className={difficultyColor} variant="outline">
-                    {tutorial.difficulty}
-                  </Badge>
-                </div>
-              </CardHeader>
+
+                    {/* Tips Section */}
+                    <div>
+                      <h4 className="font-semibold text-lg mb-4 flex items-center gap-2">
+                        <Lightbulb className="h-5 w-5 text-yellow-600" />
+                        Pro Tips
+                      </h4>
+                      <div className="space-y-2">
+                        {tutorial.tips.map((tip, tipIdx) => (
+                          <div
+                            key={tipIdx}
+                            className="flex gap-3 p-3 rounded-lg bg-yellow-500/5 border border-yellow-500/20"
+                          >
+                            <span className="text-yellow-600 text-lg">
+                              💡
+                            </span>
+                            <p className="text-sm flex-1">{tip}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Pitfalls Section */}
+                    <div>
+                      <h4 className="font-semibold text-lg mb-4 flex items-center gap-2">
+                        <AlertTriangle className="h-5 w-5 text-orange-600" />
+                        Common Pitfalls
+                      </h4>
+                      <div className="space-y-2">
+                        {tutorial.pitfalls.map((pitfall, pitfallIdx) => (
+                          <div
+                            key={pitfallIdx}
+                            className="flex gap-3 p-3 rounded-lg bg-orange-500/5 border border-orange-500/20"
+                          >
+                            <span className="text-orange-600 text-lg">
+                              ⚠️
+                            </span>
+                            <p className="text-sm flex-1">{pitfall}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
+              </CardContent>
             </Card>
           )
         })}
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Example: Search for Activities</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ol className="space-y-3">
-            {[
-              'Open a database with activities',
-              'Type in the search box at the top of the activities table',
-              'Try typing with a typo: "electrcity" (missing \'i\')',
-              'The search will still find "electricity" activities',
-              'Clear the search to see all activities again',
-            ].map((step, i) => (
-              <li key={i} className="flex gap-3 items-start">
-                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
-                  {i + 1}
-                </div>
-                <span className="pt-0.5">{step}</span>
-              </li>
-            ))}
-          </ol>
-        </CardContent>
-      </Card>
     </div>
   )
 }
