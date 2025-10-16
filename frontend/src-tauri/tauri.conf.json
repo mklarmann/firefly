@@ -16,7 +16,7 @@
       "../README-DMG.md"
     ],
     "externalBin": [
-      "brightway_firefly_backend"
+      "binaries/brightway_firefly_backend"
     ],
     "icon": [
       "icons/32x32.png",
