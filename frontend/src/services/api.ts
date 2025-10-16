@@ -7,6 +7,9 @@ import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
 import { useAppStore } from '@/stores/appStore'
 import type {
   AppConfig,
+  LoginRequest,
+  RegisterRequest,
+  AuthResponse,
   Project,
   Database,
   ActivityList,
@@ -204,6 +207,19 @@ export const api = {
     const response = await apiClient.get<AppConfig>('/config', {
       baseURL: backendUrl,
     })
+    return response.data
+  },
+
+  /**
+   * Authentication API
+   */
+  async login(data: LoginRequest): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>('/auth/login', data)
+    return response.data
+  },
+
+  async register(data: RegisterRequest): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>('/auth/register', data)
     return response.data
   },
 
