@@ -144,8 +144,6 @@ function ActivityGraphInner() {
     productionAmount: 1,
   })
 
-  // New database dialog state
-  const [createDatabaseDialogOpen, setCreateDatabaseDialogOpen] = useState(false)
 
   const [nodes, setNodes, onNodesChange] = useNodesState<GraphNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<GraphEdge>([])
