@@ -432,7 +432,12 @@ release:macos:
         exit 1
       fi
 
-    # Run the build script
+    # Ensure uv environment is set up with dependencies (including PyInstaller)
+    # Use extended timeout for package downloads in CI environment
+    - echo "Setting up Python environment with uv..."
+    - UV_HTTP_TIMEOUT=120 uv sync
+
+    # Run the build script (which will also run uv sync, but that's okay - it's cached)
     - bash build_sidecar.sh
 
     # Debug: Check if PyInstaller created the binary
@@ -550,7 +555,13 @@ release:windows:
         exit 1
       }
 
-      # Run the PowerShell build script
+      # Ensure uv environment is set up with dependencies (including PyInstaller)
+      # Use extended timeout for package downloads in CI environment
+      Write-Host "Setting up Python environment with uv..."
+      $env:UV_HTTP_TIMEOUT = "120"
+      uv sync
+
+      # Run the PowerShell build script (which will also run uv sync, but that's okay - it's cached)
       .\build_sidecar.ps1
 
       # Debug: Check if PyInstaller created the binary
@@ -641,7 +652,12 @@ release:linux:
         exit 1
       fi
 
-    # Run the build script
+    # Ensure uv environment is set up with dependencies (including PyInstaller)
+    # Use extended timeout for package downloads in CI environment
+    - echo "Setting up Python environment with uv..."
+    - UV_HTTP_TIMEOUT=120 uv sync
+
+    # Run the build script (which will also run uv sync, but that's okay - it's cached)
     - bash build_sidecar.sh
 
     # Debug: Check if PyInstaller created the binary
