@@ -13,7 +13,7 @@
  * - Auto-focus and select text when editing starts
  */
 
-import { useRef, useState, useCallback, useEffect } from 'react'
+import { useRef, useState, useCallback, useEffect, useMemo } from 'react'
 import { Grid, type GridRef } from '@rowsncolumns/grid'
 import { Group, Rect, Text } from 'react-konva'
 import type { Exchange } from '@/types/api'
@@ -30,83 +30,45 @@ interface ExchangesGridProps {
   type: 'production' | 'technosphere' | 'biosphere'
   onRemoveExchange?: (index: number) => void
   onUpdateExchange?: (index: number, field: 'amount' | 'unit', value: string | number) => void
-  height?: number
   isActive?: boolean
   onFocus?: () => void
 }
 
 const HEADER_HEIGHT = 35
 const ROW_HEIGHT = 45
-const DEFAULT_COLUMN_WIDTHS = [40, 300, 120, 100, 120] // remove, name, amount, unit, location
 
 export function ExchangesGrid({
   exchanges,
   type,
   onRemoveExchange,
   onUpdateExchange,
-  height = 400,
   isActive = true,
   onFocus,
 }: ExchangesGridProps) {
   const gridRef = useRef<GridRef>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const gridContainerRef = useRef<HTMLDivElement>(null)
   const [editingCell, setEditingCell] = useState<{ row: number; col: number; x: number; y: number; width: number } | null>(null)
   const [editValue, setEditValue] = useState<string>('')
   const [activeCell, setActiveCell] = useState<{ rowIndex: number; columnIndex: number } | null>({ rowIndex: 1, columnIndex: 1 })
   const [selections, setSelections] = useState<Array<{ bounds: { top: number; bottom: number; left: number; right: number } }>>([])
   const [selectionStart, setSelectionStart] = useState<{ rowIndex: number; columnIndex: number } | null>(null)
   const [hoveredRemoveCell, setHoveredRemoveCell] = useState<number | null>(null)
+  const [containerWidth, setContainerWidth] = useState<number>(680)
 
-  // Column resizing state
-  const [columnWidths, setColumnWidths] = useState<number[]>(DEFAULT_COLUMN_WIDTHS)
-  const [resizingColumn, setResizingColumn] = useState<number | null>(null)
-  const [resizeStartX, setResizeStartX] = useState<number>(0)
-  const [resizeStartWidth, setResizeStartWidth] = useState<number>(0)
+  // Calculate responsive column widths
+  // Keep remove, amount, unit, location fixed; make Name column fill remaining space
+  const responsiveColumnWidths = useMemo(() => {
+    const fixedWidths = [40, 0, 120, 100, 120] // Name (index 1) is flexible
+    const fixedTotal = fixedWidths.reduce((sum, w, i) => i === 1 ? sum : sum + w, 0)
+    const nameWidth = Math.max(200, containerWidth - fixedTotal)
+    fixedWidths[1] = nameWidth
+    return fixedWidths
+  }, [containerWidth])
 
   // Column headers
   const headers = ['', 'Name', 'Amount', 'Unit', 'Location']
-
-  // Column resize handlers
-  const handleResizeStart = useCallback((columnIndex: number, startX: number) => {
-    setResizingColumn(columnIndex)
-    setResizeStartX(startX)
-    setResizeStartWidth(columnWidths[columnIndex])
-  }, [columnWidths])
-
-  const handleResizeMove = useCallback((e: MouseEvent) => {
-    if (resizingColumn === null) return
-
-    const deltaX = e.clientX - resizeStartX
-    const newWidth = Math.max(50, resizeStartWidth + deltaX) // Min width 50px
-
-    setColumnWidths(prev => {
-      const updated = [...prev]
-      updated[resizingColumn] = newWidth
-      return updated
-    })
-  }, [resizingColumn, resizeStartX, resizeStartWidth])
-
-  const handleResizeEnd = useCallback(() => {
-    setResizingColumn(null)
-  }, [])
-
-  // Set up global mouse event listeners for column resizing
-  useEffect(() => {
-    if (resizingColumn === null) return
-
-    document.addEventListener('mousemove', handleResizeMove)
-    document.addEventListener('mouseup', handleResizeEnd)
-    document.body.style.cursor = 'col-resize'
-    document.body.style.userSelect = 'none'
-
-    return () => {
-      document.removeEventListener('mousemove', handleResizeMove)
-      document.removeEventListener('mouseup', handleResizeEnd)
-      document.body.style.cursor = ''
-      document.body.style.userSelect = ''
-    }
-  }, [resizingColumn, handleResizeMove, handleResizeEnd])
 
   // Handle cell editing
   const handleCellEdit = useCallback((rowIndex: number, columnIndex: number, currentValue: string, x: number, y: number, width: number) => {
@@ -174,7 +136,7 @@ export function ExchangesGrid({
       if (!activeCell) return
 
       const totalRows = exchanges.length + 1 // +1 for header
-      const totalCols = columnWidths.length
+      const totalCols = responsiveColumnWidths.length
 
       let newActiveCell = { ...activeCell }
       let handled = false
@@ -232,10 +194,10 @@ export function ExchangesGrid({
               // Calculate cell position
               let x = 0
               for (let i = 0; i < activeCell.columnIndex; i++) {
-                x += columnWidths[i]
+                x += responsiveColumnWidths[i]
               }
               const y = activeCell.rowIndex * ROW_HEIGHT
-              handleCellEdit(activeCell.rowIndex, activeCell.columnIndex, value, x, y, columnWidths[activeCell.columnIndex])
+              handleCellEdit(activeCell.rowIndex, activeCell.columnIndex, value, x, y, responsiveColumnWidths[activeCell.columnIndex])
             }
           }
           handled = true
@@ -307,7 +269,7 @@ export function ExchangesGrid({
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [activeCell, editingCell, exchanges.length, exchanges, handleCellEdit, selectionStart, isActive, columnWidths])
+  }, [activeCell, editingCell, exchanges.length, exchanges, handleCellEdit, selectionStart, isActive, responsiveColumnWidths])
 
   // Focus container on mount to enable keyboard navigation
   useEffect(() => {
@@ -316,17 +278,34 @@ export function ExchangesGrid({
     }
   }, [editingCell])
 
-  // Get badge color based on exchange type
-  const getBadgeColor = (exchangeType: string) => {
+  // Measure container width and adjust grid to fill it
+  useEffect(() => {
+    if (!gridContainerRef.current) return
+
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const width = entry.contentRect.width
+        if (width > 0) {
+          setContainerWidth(width)
+        }
+      }
+    })
+
+    resizeObserver.observe(gridContainerRef.current)
+    return () => resizeObserver.disconnect()
+  }, [])
+
+  // Get row background color based on exchange type
+  const getRowBackgroundColor = (exchangeType: string, isEvenRow: boolean) => {
     switch (exchangeType) {
       case 'production':
-        return '#10b981' // green
+        return isEvenRow ? '#f0fdf4' : '#dcfce7' // light green
       case 'technosphere':
-        return '#3b82f6' // blue
+        return isEvenRow ? '#eff6ff' : '#dbeafe' // light blue
       case 'biosphere':
-        return '#f59e0b' // amber
+        return isEvenRow ? '#fffbeb' : '#fef3c7' // light amber
       default:
-        return '#6b7280' // gray
+        return isEvenRow ? '#ffffff' : '#f9fafb' // default gray
     }
   }
 
@@ -383,6 +362,8 @@ export function ExchangesGrid({
 
     const exchange = exchanges[dataIndex]
     const isEvenRow = rowIndex % 2 === 0
+    const exchangeType = (exchange as ExchangeWithType).type || type
+    const rowBgColor = getRowBackgroundColor(exchangeType, isEvenRow)
 
     // Remove button column (col 0)
     if (columnIndex === 0) {
@@ -400,7 +381,7 @@ export function ExchangesGrid({
             y={y}
             width={width}
             height={height}
-            fill={isEvenRow ? '#ffffff' : '#f9fafb'}
+            fill={rowBgColor}
             stroke="#e5e7eb"
             strokeWidth={0.5}
           />
@@ -421,7 +402,7 @@ export function ExchangesGrid({
       )
     }
 
-    // Name column with badge (col 1)
+    // Name column (col 1)
     if (columnIndex === 1) {
       return (
         <Group
@@ -433,7 +414,7 @@ export function ExchangesGrid({
             y={y}
             width={width}
             height={height}
-            fill={isEvenRow ? '#ffffff' : '#f9fafb'}
+            fill={rowBgColor}
             stroke="#e5e7eb"
             strokeWidth={0.5}
           />
@@ -441,33 +422,13 @@ export function ExchangesGrid({
           {/* Exchange name */}
           <Text
             x={x + 12}
-            y={y + 10}
-            width={width - 100}
+            y={y + 18}
+            width={width - 24}
             text={exchange.name || exchange.input_name}
             fontSize={13}
             fill="#111827"
             ellipsis={true}
             wrap="none"
-          />
-
-          {/* Type badge */}
-          <Rect
-            x={x + width - 85}
-            y={y + (height - 20) / 2}
-            width={70}
-            height={20}
-            fill={getBadgeColor((exchange as ExchangeWithType).type || type)}
-            cornerRadius={10}
-          />
-          <Text
-            x={x + width - 85}
-            y={y + height / 2 - 5}
-            width={70}
-            text={(exchange as ExchangeWithType).type || type}
-            fontSize={10}
-            fill="#ffffff"
-            align="center"
-            fontStyle="bold"
           />
         </Group>
       )
@@ -498,7 +459,7 @@ export function ExchangesGrid({
             y={y}
             width={width}
             height={height}
-            fill={isEditing ? '#eff6ff' : (isEditable ? '#f0f9ff' : (isEvenRow ? '#ffffff' : '#f9fafb'))}
+            fill={isEditing ? '#eff6ff' : rowBgColor}
             stroke={isEditing ? '#3b82f6' : (isEditable ? '#93c5fd' : '#e5e7eb')}
             strokeWidth={isEditing ? 2 : (isEditable ? 1 : 0.5)}
           />
@@ -548,7 +509,7 @@ export function ExchangesGrid({
             y={y}
             width={width}
             height={height}
-            fill={isEditing ? '#eff6ff' : (isEditable ? '#f0f9ff' : (isEvenRow ? '#ffffff' : '#f9fafb'))}
+            fill={isEditing ? '#eff6ff' : rowBgColor}
             stroke={isEditing ? '#3b82f6' : (isEditable ? '#93c5fd' : '#e5e7eb')}
             strokeWidth={isEditing ? 2 : (isEditable ? 1 : 0.5)}
           />
@@ -585,7 +546,7 @@ export function ExchangesGrid({
             y={y}
             width={width}
             height={height}
-            fill={isEvenRow ? '#ffffff' : '#f9fafb'}
+            fill={rowBgColor}
             stroke="#e5e7eb"
             strokeWidth={0.5}
           />
@@ -604,7 +565,7 @@ export function ExchangesGrid({
   }
 
   const totalRows = exchanges.length + 1 // +1 for header
-  const totalHeight = Math.min(height, totalRows * ROW_HEIGHT)
+  const totalHeight = totalRows * ROW_HEIGHT // Full height without scrollbar
 
   if (exchanges.length === 0) {
     return (
@@ -624,58 +585,33 @@ export function ExchangesGrid({
       tabIndex={0}
       onClick={() => onFocus && onFocus()}
     >
-      <Grid
-        ref={gridRef}
-        width={columnWidths.reduce((sum, w) => sum + w, 0)}
-        height={totalHeight}
-        rowCount={totalRows}
-        columnCount={columnWidths.length}
-        rowHeight={(index) => (index === 0 ? HEADER_HEIGHT : ROW_HEIGHT)}
-        columnWidth={(index) => columnWidths[index]}
-        itemRenderer={itemRenderer}
-        activeCell={activeCell}
-        selections={selections}
-        frozenRows={1}
-        showGridLines={true}
-        gridLineColor="#e5e7eb"
-        gridLineWidth={1}
-        selectionBackgroundColor="rgba(59, 130, 246, 0.1)"
-        selectionBorderColor="rgba(59, 130, 246, 1)"
-        selectionStrokeWidth={2}
-        activeCellStrokeWidth={2}
-        showFillHandle={onUpdateExchange !== undefined}
-        fillhandleBorderColor="rgba(59, 130, 246, 1)"
-        showScrollbar={true}
-        scrollbarSize={13}
-        snap={false}
-        overscanCount={2}
-      />
-      {/* Column resize handles */}
-      {columnWidths.map((_, colIndex) => {
-        if (colIndex === columnWidths.length - 1) return null // No resize handle for last column
-
-        let xPos = 0
-        for (let i = 0; i <= colIndex; i++) {
-          xPos += columnWidths[i]
-        }
-
-        return (
-          <div
-            key={`resize-${colIndex}`}
-            className="absolute top-0 w-1 hover:w-2 cursor-col-resize bg-transparent hover:bg-primary/30 transition-all z-10"
-            style={{
-              left: `${xPos - 4}px`,
-              width: '8px',
-              height: `${HEADER_HEIGHT}px`,
-            }}
-            onMouseDown={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              handleResizeStart(colIndex, e.clientX)
-            }}
-          />
-        )
-      })}
+      <div ref={gridContainerRef} className="w-full">
+        <Grid
+          ref={gridRef}
+          width={containerWidth}
+          height={totalHeight}
+          rowCount={totalRows}
+          columnCount={responsiveColumnWidths.length}
+          rowHeight={(index) => (index === 0 ? HEADER_HEIGHT : ROW_HEIGHT)}
+          columnWidth={(index) => responsiveColumnWidths[index]}
+          itemRenderer={itemRenderer}
+          activeCell={activeCell}
+          selections={selections}
+          frozenRows={1}
+          showGridLines={true}
+          gridLineColor="#e5e7eb"
+          gridLineWidth={1}
+          selectionBackgroundColor="rgba(59, 130, 246, 0.1)"
+          selectionBorderColor="rgba(59, 130, 246, 1)"
+          selectionStrokeWidth={2}
+          activeCellStrokeWidth={2}
+          showFillHandle={onUpdateExchange !== undefined}
+          fillhandleBorderColor="rgba(59, 130, 246, 1)"
+          showScrollbar={false}
+          snap={false}
+          overscanCount={2}
+        />
+      </div>
       {/* Input overlay for editing */}
       {editingCell && (
         <input
