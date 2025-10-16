@@ -233,14 +233,14 @@ The current implementation uses a **single-user architecture** where:
 - Perfect for desktop/local use
 - Suitable for single-user deployments
 
-### Multi-User Architecture (Planned - Phase 2)
+### Multi-User Architecture (✅ Implemented)
 
-The planned multi-user architecture will use:
+The multi-user architecture is fully implemented and uses:
 
-1. **Process Manager** - Spawns dedicated worker processes per user+project
-2. **Worker Processes** - Each has its own `bd.projects.current` context
+1. **Process Manager** (`backend/app/core/process_manager.py`) - Spawns dedicated worker processes per user+project
+2. **Worker Processes** (`backend/app/workers/brightway_worker.py`) - Each has its own `bd.projects.current` context
 3. **Redis** - Session management and inter-process communication
-4. **JWT Authentication** - Token-based user authentication
+4. **JWT Authentication** (`backend/app/api/auth.py`) - Token-based user authentication
 5. **Request Routing** - Coordinator routes requests to appropriate worker
 
 **Benefits:**
@@ -248,6 +248,13 @@ The planned multi-user architecture will use:
 - Complete isolation between users
 - No expensive project switching
 - Scales to 100+ concurrent users
+
+**Implementation Details:**
+- Session key format: `user_id:project_name`
+- IPC via multiprocessing Queues (request/response pattern)
+- Health checks and auto-restart for worker processes
+- Idle session cleanup (default: 1 hour timeout)
+- Background task checks sessions every 5 minutes
 
 ---
 
@@ -1670,13 +1677,16 @@ refactor: Extract search logic to custom hook
 - Multiple calculations comparison
 - Save calculation configurations
 
-### Future: Phase 2 (Multi-User)
+### Already Implemented: Multi-User Architecture ✅
 
-- Process Manager for dedicated workers
-- JWT authentication
-- User sessions
-- Background calculation workers
-- Redis session management
+- ✅ Process Manager for dedicated workers (`process_manager.py`)
+- ✅ JWT authentication (`auth.py`)
+- ✅ User sessions with Redis
+- ✅ Background worker processes (`brightway_worker.py`)
+- ✅ Redis session management
+- ✅ IPC via multiprocessing Queues
+- ✅ Health checks and auto-restart
+- ✅ Idle session cleanup
 
 ### Long-term: Phase 4 (Production)
 

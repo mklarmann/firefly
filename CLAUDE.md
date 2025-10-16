@@ -514,18 +514,18 @@ GET    /api/v1/activities/database/{name}   # List activities (paginated)
 GET    /api/v1/activities/{db}/{code}       # Activity detail
 ```
 
-### Multi-User Endpoints (Phase 2)
+### Multi-User Endpoints (✅ Implemented)
 
 ```
 POST   /api/v1/auth/login                   # JWT login
        Headers: Authorization: Bearer <token>
 ```
 
-All endpoints require auth token in Phase 2+.
+Authentication is available through JWT tokens. The multi-user architecture with process manager and worker processes is fully implemented.
 
 ## Development Phases
 
-**Current Status:** Phase 1.5 Complete - Full single-user MVP with E2E tests and enhanced UX.
+**Current Status:** Phase 2 Complete - Multi-user architecture with process manager and worker processes fully implemented.
 
 ### Phase 0: Setup ✅ COMPLETE
 - Backend/frontend structure initialized
@@ -546,11 +546,15 @@ All endpoints require auth token in Phase 2+.
 - 18 Playwright E2E tests
 - Comprehensive documentation
 
-### Phase 2: Multi-User (Next Phase)
-- Process Manager implementation
-- Worker processes
-- JWT authentication
-- Session management
+### Phase 2: Multi-User ✅ COMPLETE
+- Process Manager implementation (`process_manager.py`)
+- Worker processes (`brightway_worker.py`)
+- JWT authentication (`auth.py`)
+- Session management with Redis
+- One worker process per user+project combination
+- IPC via multiprocessing Queues
+- Health checks and auto-restart
+- Idle session cleanup
 
 ### Phase 3: Advanced Features (Weeks 8-10)
 - Activity editing
