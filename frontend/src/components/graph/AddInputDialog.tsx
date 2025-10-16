@@ -118,7 +118,7 @@ export function AddInputDialog({
       setSelectedActivity(null)
       setLoadingActivities(true)
       try {
-        const result = await api.getActivities(selectedDatabase, 0, 50000)
+        const result = await api.getActivities(selectedDatabase)
         setAllActivities(result.activities)
       } catch (error) {
         console.error('Failed to load activities:', error)
@@ -144,7 +144,7 @@ export function AddInputDialog({
       setSelectedBiosphereFlow(null)
       setLoadingBiosphereFlows(true)
       try {
-        const result = await api.getActivities(biosphereDatabase, 0, 50000)
+        const result = await api.getActivities(biosphereDatabase)
         setAllBiosphereFlows(result.activities)
       } catch (error) {
         console.error('Failed to load biosphere flows:', error)

@@ -92,7 +92,7 @@ export function BrowserV1() {
     setSearchQuery('') // Reset search when switching databases
     try {
       console.log('Fetching activities from API...');
-      const result = await api.getActivities(selectedDatabase, 0, 10000)
+      const result = await api.getActivities(selectedDatabase)
       console.log(`Loaded ${result.activities.length} activities:`, result);
       setAllActivities(result.activities)
     } catch (err) {

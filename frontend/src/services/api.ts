@@ -179,6 +179,20 @@ function addProjectParam(params: URLSearchParams = new URLSearchParams()): URLSe
   return params
 }
 
+/**
+ * Activity cache - stores full activity lists by database name
+ * Cache is cleared when switching projects
+ */
+const activityCache = new Map<string, ActivityList>()
+
+/**
+ * Clear the activity cache (called when switching projects)
+ */
+export function clearActivityCache(): void {
+  activityCache.clear()
+  console.log('[API Cache] Activity cache cleared')
+}
+
 export const api = {
   /**
    * Projects API
@@ -189,6 +203,9 @@ export const api = {
   },
 
   async switchProject(projectName: string): Promise<ProjectSwitchResponse> {
+    // Clear activity cache when switching projects
+    clearActivityCache()
+
     const response = await apiClient.post<ProjectSwitchResponse>(
       `/projects/${projectName}/switch`
     )
@@ -280,18 +297,36 @@ export const api = {
    */
   async getActivities(
     databaseName: string,
-    offset: number = 0,
-    limit: number = 100,
+    offset?: number,
+    limit?: number,
     search?: string
   ): Promise<ActivityList> {
+    // Use cache only if no search and no limit/offset specified
+    const shouldUseCache = !search && offset === undefined && limit === undefined
+
+    if (shouldUseCache) {
+      const cached = activityCache.get(databaseName)
+      if (cached) {
+        console.log(`[API Cache] Returning cached activities for ${databaseName} (${cached.activities.length} items)`)
+        return cached
+      }
+    }
+
     const params = addProjectParam()
-    params.append('offset', offset.toString())
-    params.append('limit', limit.toString())
+    if (offset !== undefined) params.append('offset', offset.toString())
+    if (limit !== undefined) params.append('limit', limit.toString())
     if (search) params.append('search', search)
 
     const response = await apiClient.get<ActivityList>(
       `/activities/database/${databaseName}?${params}`
     )
+
+    // Store in cache if this was a full query (no search, no limit/offset)
+    if (shouldUseCache) {
+      activityCache.set(databaseName, response.data)
+      console.log(`[API Cache] Cached activities for ${databaseName} (${response.data.activities.length} items)`)
+    }
+
     return response.data
   },
 
