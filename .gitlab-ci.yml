@@ -462,6 +462,11 @@ release:windows:
       choco install git -y --params '/GitOnlyOnPath /NoAutoCrlf /SChannel'
       $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
 
+      # Add Git's bin directory to PATH (contains bash.exe)
+      $env:PATH += ";C:\Program Files\Git\bin"
+      Write-Host "Git Bash location:"
+      Get-Command bash -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+
       # Install MinGW-w64 (provides dlltool.exe and other GNU binutils)
       Write-Host "Installing MinGW-w64..."
       choco install mingw -y
