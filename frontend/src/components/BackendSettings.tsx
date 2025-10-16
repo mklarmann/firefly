@@ -58,7 +58,15 @@ export function BackendSettings() {
           console.log('[BackendSettings] Dialog opened')
         } catch (err) {
           console.error('[BackendSettings] Failed to load backend config:', err)
-          setError('Failed to load backend configuration')
+          // Set a default config and show error, but still open the dialog
+          setConfig({
+            mode: 'bundled',
+            remote_url: '',
+            local_port: 8000,
+          })
+          setError(`Failed to load backend configuration: ${err}`)
+          setOpen(true)
+          console.log('[BackendSettings] Dialog opened with default config due to error')
         }
       })
 
