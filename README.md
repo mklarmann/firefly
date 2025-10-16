@@ -29,9 +29,19 @@ The Web Activity Browser provides an intuitive interface for exploring Brightway
 
 Get up and running in 5 minutes!
 
-### Option 1: Docker (Recommended)
+### Desktop Application (macOS, Windows, Linux)
 
-The easiest way to run the application:
+Download pre-built installers from the [Releases page](../../releases):
+
+- **macOS**: `.dmg` installer (Apple Silicon + Intel) - [See macOS installation guide](MACOS_INSTALLATION.md)
+- **Windows**: `.msi` installer
+- **Linux**: `.deb` package (Debian/Ubuntu)
+
+**Note for macOS users**: The app is not yet signed with an Apple Developer certificate. See [MACOS_INSTALLATION.md](MACOS_INSTALLATION.md) for a simple workaround to bypass the "damaged app" security warning.
+
+### Option 1: Docker (Recommended for Development)
+
+The easiest way to run the application from source:
 
 ```bash
 # Clone the repository
@@ -84,10 +94,14 @@ Visit **http://localhost:5174** to use the application!
 
 ## Documentation
 
+### Installation & Setup
+- **[MACOS_INSTALLATION.md](MACOS_INSTALLATION.md)** - macOS installation guide with security workaround
 - **[QUICKSTART.md](QUICKSTART.md)** - Local setup guide with troubleshooting (uses uv)
+- **[DOCKER.md](DOCKER.md)** - Docker deployment guide (recommended for production)
+
+### Implementation & Development
 - **[EXCHANGE_MANAGEMENT_IMPLEMENTATION.md](EXCHANGE_MANAGEMENT_IMPLEMENTATION.md)** - Complete guide to exchange CRUD operations
 - **[IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)** - Current project status and roadmap
-- **[DOCKER.md](DOCKER.md)** - Docker deployment guide (recommended for production)
 - **[backend/README.md](backend/README.md)** - Backend API documentation
 - **[backend/UV_MIGRATION.md](backend/UV_MIGRATION.md)** - Guide for migrating to uv package manager
 - **[frontend/README.md](frontend/README.md)** - Frontend development guide

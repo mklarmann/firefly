@@ -12,7 +12,9 @@
   "bundle": {
     "active": true,
     "targets": ["dmg", "msi", "deb"],
-    "resources": [],
+    "resources": [
+      "../README-DMG.md"
+    ],
     "externalBin": [
       "binaries/activity_browser_backend"
     ],

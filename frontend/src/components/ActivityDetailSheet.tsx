@@ -17,7 +17,6 @@ import { ChevronRight, Info, FileText, GripVertical } from 'lucide-react'
 import {
   Sheet,
   SheetContent,
-  SheetDescription,
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
@@ -44,7 +43,6 @@ export function ActivityDetailSheet({
 }: ActivityDetailSheetProps) {
   // Section collapse states
   const [impactCollapsed, setImpactCollapsed] = useState(false)
-  const [materialsCollapsed, setMaterialsCollapsed] = useState(false)
   const [metadataCollapsed, setMetadataCollapsed] = useState(true)
 
   // Resize state - default to 2/3 of window width
@@ -337,8 +335,7 @@ export function ActivityDetailSheet({
                   <MaterialsFlowSection
                     key={`${displayActivity.database}-${displayActivity.code}-${JSON.stringify(displayActivity.exchanges)}`}
                     exchanges={displayActivity.exchanges}
-                    isCollapsed={materialsCollapsed}
-                    onToggle={() => setMaterialsCollapsed(!materialsCollapsed)}
+                    isCollapsed={false}
                     activityDatabase={displayActivity.database}
                     activityCode={displayActivity.code}
                     onAddExchange={handleAddExchange}
