@@ -5,8 +5,10 @@
 export const config = {
   /**
    * API base URL
+   * If not set, uses relative URLs (same domain as frontend).
+   * This allows the frontend to work behind the same nginx proxy as the backend.
    */
-  apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:8000',
+  apiUrl: import.meta.env.VITE_API_URL || '',
 
   /**
    * Multi-user mode flag.

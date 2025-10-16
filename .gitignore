@@ -133,6 +133,10 @@ backend/ENV/
 backend/env.bak/
 backend/venv.bak/
 
+# Production environment files (contain secrets)
+.env.production
+frontend/.env.production
+
 # Spyder project settings
 backend/.spyderproject
 backend/.spyproject
