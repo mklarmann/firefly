@@ -490,6 +490,33 @@ release:macos:
     # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
     - cd frontend
     - npm ci
+
+    # CRITICAL: Verify binary still exists after npm ci
+    - echo ""
+    - echo "Verifying binary exists before Tauri build..."
+    - |
+      EXPECTED_ARCH=$(uname -m)
+      if [[ "$EXPECTED_ARCH" == "arm64" ]]; then
+        EXPECTED_BINARY="activity_browser_backend-aarch64-apple-darwin"
+      else
+        EXPECTED_BINARY="activity_browser_backend-x86_64-apple-darwin"
+      fi
+
+      if [ -f "src-tauri/binaries/$EXPECTED_BINARY" ]; then
+        echo "✓ Binary confirmed present: src-tauri/binaries/$EXPECTED_BINARY"
+        ls -lh "src-tauri/binaries/$EXPECTED_BINARY"
+        file "src-tauri/binaries/$EXPECTED_BINARY"
+      else
+        echo "✗ CRITICAL ERROR: Binary missing after npm ci!"
+        echo "Contents of src-tauri/binaries/:"
+        ls -la src-tauri/binaries/ || echo "Directory doesn't exist"
+        echo ""
+        echo "This suggests npm ci cleared the binaries directory."
+        echo "Checking if .gitignore is preventing npm from seeing it..."
+        git check-ignore -v "src-tauri/binaries/$EXPECTED_BINARY" || echo "Not git-ignored"
+        exit 1
+      fi
+
     - npm run tauri build
 
     # List built artifacts
@@ -722,6 +749,23 @@ release:linux:
     # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
     - cd frontend
     - npm ci
+
+    # CRITICAL: Verify binary still exists after npm ci
+    - echo ""
+    - echo "Verifying binary exists before Tauri build..."
+    - |
+      EXPECTED_BINARY="activity_browser_backend-x86_64-unknown-linux-gnu"
+      if [ -f "src-tauri/binaries/$EXPECTED_BINARY" ]; then
+        echo "✓ Binary confirmed present: src-tauri/binaries/$EXPECTED_BINARY"
+        ls -lh "src-tauri/binaries/$EXPECTED_BINARY"
+        file "src-tauri/binaries/$EXPECTED_BINARY"
+      else
+        echo "✗ CRITICAL ERROR: Binary missing after npm ci!"
+        echo "Contents of src-tauri/binaries/:"
+        ls -la src-tauri/binaries/ || echo "Directory doesn't exist"
+        exit 1
+      fi
+
     - npm run tauri build
 
     # List built artifacts
