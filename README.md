@@ -5,7 +5,7 @@ A modern web-based interface for browsing and managing Brightway Life Cycle Asse
 ![Version](https://img.shields.io/badge/version-0.1.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![Node](https://img.shields.io/badge/node-18%2B-green)
+![Node](https://img.shields.io/badge/node-24.10%2B-green)
 
 ## Overview
 
@@ -65,7 +65,8 @@ See **[QUICKSTART.md](QUICKSTART.md)** for detailed setup instructions.
 
 **Prerequisites:**
 - Python 3.10+ (3.13 recommended)
-- Node.js 18+
+- Node.js 24.10+ (specified in `.nvmrc`)
+- Rust (for Tauri desktop builds)
 - Git (optional)
 
 **Installation:**
@@ -84,10 +85,10 @@ uv run python app/main.py  # Start backend server
 
 # Frontend (in a new terminal)
 cd frontend
-nvm use  # Use Node.js 24.10+ (check .nvmrc)
+nvm use  # Use Node.js 24.10.0 (reads from .nvmrc)
 npm install
 cp .env.example .env
-npm run dev
+npm run dev  # Starts on http://localhost:5173
 ```
 
 Visit **http://localhost:5174** to use the application!
@@ -136,10 +137,14 @@ Visit **http://localhost:5174** to use the application!
 
 - **Framework**: React 19 with TypeScript (strict mode)
 - **Build Tool**: Vite 7 with hot module reload
+- **Desktop Framework**: Tauri 2.1 (cross-platform native apps)
 - **Styling**: Tailwind CSS 4
-- **State Management**: Zustand 5
+- **UI Components**: shadcn/ui (accessible, customizable)
+- **Routing**: TanStack Router (type-safe)
+- **Server State**: TanStack Query (caching, mutations)
+- **Client State**: Zustand 5
 - **Search**: Fuse.js (fuzzy matching)
-- **HTTP Client**: Axios
+- **HTTP Client**: Axios (with Tauri HTTP plugin for desktop)
 - **Testing**: Playwright (18 E2E tests)
 
 ## Screenshots
@@ -177,9 +182,13 @@ The three-column layout shows projects, databases, and activities:
 | LCA Framework | Brightway2 | 2.4.7 |
 | Validation | Pydantic | 2.10+ |
 | Frontend Framework | React | 19.1.1 |
+| Desktop Framework | Tauri | 2.1.0 |
 | Build Tool | Vite | 7.1.7 |
 | Styling | Tailwind CSS | 4.1.14 |
-| State Management | Zustand | 5.0.8 |
+| UI Components | shadcn/ui | Latest |
+| Routing | TanStack Router | 1.93.2 |
+| Server State | TanStack Query | 5.67.0 |
+| Client State | Zustand | 5.0.8 |
 | Search | Fuse.js | 7.0.0 |
 | Testing (Backend) | Pytest | 7.0+ |
 | Testing (Frontend) | Playwright | 1.56.0 |
@@ -198,7 +207,10 @@ cd backend && uv run python app/main.py
 # Terminal 2: Frontend
 cd frontend && npm run dev
 
-# Access at http://localhost:5173 (or 5174/5175 if ports are busy)
+# Access at http://localhost:5173
+
+# Optional: Run Tauri desktop app instead
+# cd frontend && npm run tauri:dev
 ```
 
 ### Running Tests
@@ -410,7 +422,8 @@ See [QUICKSTART.md](QUICKSTART.md) for comprehensive troubleshooting.
 
 ### Software Requirements
 - **Python**: 3.10, 3.11, 3.12, or 3.13
-- **Node.js**: 18, 20, or 22 LTS
+- **Node.js**: 24.10 or later (specified in `.nvmrc`)
+- **Rust**: Latest stable (for Tauri desktop builds)
 - **Browser**: Modern browser (Chrome, Firefox, Safari, Edge)
 
 ## License

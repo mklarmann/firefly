@@ -1,44 +1,64 @@
 # Web Activity Browser - Frontend
 
-React + TypeScript + Vite frontend for browsing Brightway LCA activities.
+React + TypeScript + Vite frontend for browsing Brightway LCA activities. Available as both a web application and a desktop app powered by Tauri.
 
 ## Tech Stack
 
 - **React 19** - UI framework
 - **TypeScript** - Type safety
 - **Vite 7** - Build tool and dev server
-- **Tailwind CSS 4** - Utility-first CSS framework
-- **Zustand 5** - State management
-- **Axios** - HTTP client
+- **Tauri 2.1** - Desktop application framework
+- **Tailwind CSS 4** - Utility-first CSS framework (using @tailwindcss/postcss)
+- **shadcn/ui** - Accessible UI component library
+- **TanStack Router** - Type-safe routing
+- **TanStack Query** - Server state caching
+- **Zustand 5** - Client state management
+- **Axios** - HTTP client (with Tauri HTTP plugin for desktop)
 - **Fuse.js** - Fuzzy search
 - **Playwright** - E2E testing
 
 ## Prerequisites
 
-- **Node.js 18 or later** (Node.js 20 LTS recommended)
+- **Node.js 24.10 or later** (specified in `.nvmrc` and `package.json` engines)
   - Check version: `node --version`
+  - Use nvm: `nvm use` (reads from `.nvmrc`)
   - Download: https://nodejs.org/
 - **npm** (comes with Node.js)
   - Check version: `npm --version`
+- **Rust** (for Tauri desktop app development)
+  - Install: `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`
+  - Check: `rustc --version`
 - **Backend API** running on http://localhost:8000
   - See `backend/README.md` for setup instructions
 
 ## Quick Start
 
-### Installation
+### Web Application
 
 ```bash
 # Install dependencies
 npm install
 
-# Copy environment configuration
+# Copy environment configuration (if needed)
 cp .env.example .env
 
 # Start development server
 npm run dev
 ```
 
-The application will be available at http://localhost:5173
+The web application will be available at http://localhost:5173
+
+### Desktop Application (Tauri)
+
+```bash
+# Install dependencies (if not already done)
+npm install
+
+# Run Tauri in development mode
+npm run tauri:dev
+```
+
+The desktop app will launch with the backend bundled as a sidecar process.
 
 ## Configuration
 
@@ -50,14 +70,16 @@ VITE_API_URL=http://localhost:8000
 
 ## Development
 
+### Web Development
+
 ```bash
 # Start dev server with hot reload
 npm run dev
 
 # Type check (TypeScript compilation)
-tsc -b
+npm run type-check
 
-# Lint
+# Lint (auto-fixes many issues)
 npm run lint
 
 # Build for production
@@ -66,6 +88,42 @@ npm run build
 # Preview production build
 npm run preview
 ```
+
+### Desktop App Development (Tauri)
+
+```bash
+# Run Tauri in development mode (with hot reload)
+npm run tauri:dev
+
+# Build desktop app for production
+npm run tauri:build
+
+# Generate app icon from PNG source
+npm run tauri:icon
+
+# Initialize Tauri (already done)
+npm run tauri:init
+```
+
+### Code Quality
+
+**IMPORTANT:** Always run linters DURING development, not just before commit!
+
+```bash
+# Format and lint frequently while coding
+npm run lint
+
+# Type check
+npm run type-check
+
+# Build to verify everything works
+npm run build
+```
+
+**Pre-Commit Checklist:**
+1. Run `npm run lint` (fixes most issues automatically)
+2. Run `npm run type-check` (catches type errors)
+3. Run `npm run build` (ensures production build works)
 
 ## Testing
 
@@ -96,20 +154,66 @@ See `e2e/README.md` for detailed testing documentation.
 
 ```
 src/
-├── components/     # Reusable UI components
-├── pages/          # Page-level components
-├── services/       # API client and external services
-│   └── api.ts      # Backend API client
-├── stores/         # Zustand state management
-│   └── appStore.ts # Global application state
-├── types/          # TypeScript type definitions
-│   └── api.ts      # API response types
-├── hooks/          # Custom React hooks
-├── lib/            # Utility functions
-│   └── utils.ts    # Tailwind className merging
-├── App.tsx         # Main application component
-└── main.tsx        # Application entry point
+├── components/       # Reusable UI components
+│   └── ui/          # shadcn/ui components (button, dialog, table, etc.)
+├── routes/          # Route-based page components
+│   ├── browser/     # Activity browser views (v1-v4, fwe-simple)
+│   ├── graph/       # Activity graph visualization
+│   ├── permissions/ # Project permissions management
+│   └── docs/        # Documentation pages
+├── services/        # API client and external services
+│   └── api.ts       # Backend API client (with Tauri HTTP adapter)
+├── stores/          # Zustand state management
+│   └── appStore.ts  # Global application state
+├── contexts/        # React contexts
+│   ├── SearchContext.tsx  # Global search state
+│   └── UIContext.tsx      # UI mode (classic/modern)
+├── types/           # TypeScript type definitions
+│   └── api.ts       # API response types
+├── hooks/           # Custom React hooks
+│   └── use-mobile.ts # Mobile detection hook
+├── lib/             # Utility functions
+│   └── utils.ts     # Tailwind className merging
+├── router.tsx       # TanStack Router configuration
+├── App.tsx          # Main application component
+└── main.tsx         # Application entry point
 ```
+
+## UI Components with shadcn/ui
+
+This project uses [shadcn/ui](https://ui.shadcn.com/) for accessible, customizable UI components.
+
+**IMPORTANT: Always use the shadcn CLI to add components:**
+
+```bash
+# Add a single component
+npx shadcn@latest add button
+
+# Add multiple components at once
+npx shadcn@latest add dropdown-menu command popover
+
+# List all available components
+npx shadcn@latest add
+```
+
+**Why use the CLI?**
+- Ensures correct file paths (uses `components.json` configuration)
+- Installs proper dependencies automatically
+- Components match your project's configuration (style, colors, etc.)
+- TypeScript types are correct
+
+**Never:**
+- ❌ Fetch components directly from the web or GitHub
+- ❌ Copy/paste component code manually
+- ❌ Create a literal `@` directory
+
+**Customization:**
+- Components are in `src/components/ui/`
+- Modify them directly (they're just React components with Tailwind CSS)
+- Use Tailwind classes for styling
+- Extend with additional props or functionality
+
+See https://ui.shadcn.com/docs/components for the full component list.
 
 ## Features
 
@@ -162,6 +266,8 @@ All interactive elements include `data-testid` attributes for E2E testing:
 
 ## Troubleshooting
 
+### Web Application
+
 **Backend connection fails**
 - Ensure backend is running on http://localhost:8000
 - Check VITE_API_URL in .env matches backend URL
@@ -174,3 +280,36 @@ All interactive elements include `data-testid` attributes for E2E testing:
 **Build fails**
 - Clear cache: `rm -rf node_modules/.vite`
 - Reinstall: `rm -rf node_modules && npm install`
+
+### Desktop Application (Tauri)
+
+**Tauri dev mode fails to start**
+- Ensure Rust is installed: `rustc --version`
+- Check Node.js version: `node --version` (must be 24.10+)
+- Try: `npm run tauri:dev` instead of `npm run tauri dev`
+
+**Backend sidecar not found**
+- Ensure backend binary exists in `src-tauri/binaries/`
+- Check `externalBin` configuration in `src-tauri/tauri.conf.json`
+- Verify binary name matches: `brightway_firefly_backend`
+
+**HTTP requests fail in Tauri**
+- The app uses `@tauri-apps/plugin-http` for HTTP requests
+- Check `src/services/api.ts` for the Tauri HTTP adapter
+- Verify HTTP permissions in `src-tauri/tauri.conf.json` under `capabilities`
+
+**Build errors during tauri:build**
+- Ensure all dependencies are installed: `npm install`
+- Check that backend binary is built first
+- Try cleaning Rust cache: `cd src-tauri && cargo clean`
+
+### Common Issues
+
+**Port 5173 already in use**
+- Kill existing Vite process: `lsof -ti:5173 | xargs kill`
+- Or change port in `vite.config.ts`
+
+**ESLint warnings**
+- Most warnings are informational (e.g., react-refresh/only-export-components)
+- Errors must be fixed: `npm run lint` auto-fixes many issues
+- See CLAUDE.md for code quality guidelines
