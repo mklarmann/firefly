@@ -631,9 +631,12 @@ function ArchitectureSection() {
                   { name: 'React', version: '19', desc: 'UI library with hooks' },
                   { name: 'TypeScript', version: 'Latest', desc: 'Type-safe JavaScript' },
                   { name: 'Vite', version: '7', desc: 'Fast build tool' },
+                  { name: 'Tauri', version: '2.1', desc: 'Desktop app framework' },
                   { name: 'Tailwind CSS', version: '4', desc: 'Utility-first CSS' },
                   { name: 'Zustand', version: '5', desc: 'State management' },
                   { name: 'shadcn/ui', version: 'Latest', desc: 'UI components' },
+                  { name: 'TanStack Router', version: '1.93+', desc: 'Type-safe routing' },
+                  { name: 'TanStack Query', version: '5.67+', desc: 'Server state caching' },
                 ].map((item, i) => (
                   <div key={i} className="flex items-center justify-between p-2 bg-muted/30 rounded">
                     <div>
@@ -658,7 +661,7 @@ function ArchitectureSection() {
               <div className="bg-muted/30 p-6 rounded-lg font-mono text-sm">
                 <div className="text-center space-y-2">
                   <div className="bg-blue-500/10 border border-blue-500/30 p-3 rounded inline-block">
-                    React Frontend (Port 5174)
+                    React Frontend (Port 5173)
                   </div>
                   <div className="text-muted-foreground">↕</div>
                   <div className="bg-green-500/10 border border-green-500/30 p-3 rounded inline-block">
@@ -667,6 +670,18 @@ function ArchitectureSection() {
                   <div className="text-muted-foreground">↕</div>
                   <div className="bg-purple-500/10 border border-purple-500/30 p-3 rounded inline-block">
                     Brightway2 (In-Process)
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 p-3 bg-blue-500/10 border border-blue-500/30 rounded-lg">
+                <div className="flex items-start gap-2">
+                  <Download className="h-5 w-5 text-blue-500 mt-0.5" />
+                  <div>
+                    <div className="font-medium text-sm">Desktop Application Available</div>
+                    <div className="text-xs text-muted-foreground">
+                      Tauri 2.1 provides cross-platform desktop builds with bundled backend sidecar
+                    </div>
                   </div>
                 </div>
               </div>
@@ -977,7 +992,7 @@ function GettingStartedSection() {
                 <div>
                   <div className="text-sm font-medium mb-2">4. Visit the application</div>
                   <pre className="bg-muted p-3 rounded-lg text-sm">
-                    <code>http://localhost:5174</code>
+                    <code>http://localhost:5173</code>
                   </pre>
                 </div>
               </div>
@@ -1015,10 +1030,13 @@ uv run python app/main.py`}</code>
                   <div className="text-sm font-medium mb-2">Frontend Setup (New Terminal)</div>
                   <pre className="bg-muted p-3 rounded-lg text-sm overflow-x-auto">
                     <code>{`cd frontend
-nvm use
+nvm use  # Switches to Node.js 24.10.0
 npm install
 cp .env.example .env
-npm run dev`}</code>
+npm run dev  # Web app on http://localhost:5173
+
+# OR: Run Tauri desktop app
+npm run tauri:dev`}</code>
                   </pre>
                 </div>
               </div>
@@ -1028,7 +1046,7 @@ npm run dev`}</code>
                 <div>
                   <div className="font-medium text-sm">Prerequisites</div>
                   <div className="text-xs text-muted-foreground">
-                    Python 3.10+, Node.js 18+, uv package manager
+                    Python 3.10+, Node.js 24.10+, Rust (for Tauri), uv package manager
                   </div>
                 </div>
               </div>
@@ -1420,7 +1438,8 @@ function DevelopmentSection() {
           <div className="grid md:grid-cols-2 gap-3">
             {[
               { name: 'Python', version: '3.10+ (3.13 recommended)', icon: Terminal },
-              { name: 'Node.js', version: '18+ (24.10+ recommended)', icon: Code },
+              { name: 'Node.js', version: '24.10+ (from .nvmrc)', icon: Code },
+              { name: 'Rust', version: 'Latest stable (for Tauri)', icon: Download },
               { name: 'uv', version: 'Python package manager', icon: Package },
               { name: 'Git', version: 'Version control', icon: GitBranch },
             ].map((item, i) => (
@@ -1478,7 +1497,8 @@ uv run pytest tests/ -v # Run tests`}</code>
                 <div className="text-sm font-medium mb-2">Run Development Server</div>
                 <pre className="bg-muted p-3 rounded-lg text-sm">
                   <code>{`cd frontend
-npm run dev`}</code>
+npm run dev          # Web app (http://localhost:5173)
+npm run tauri:dev    # Desktop app (Tauri)`}</code>
                 </pre>
               </div>
 
@@ -1578,13 +1598,21 @@ function DeploymentSection() {
               </div>
 
               <div>
-                <div className="text-sm font-medium mb-2">Option 2: Manual</div>
+                <div className="text-sm font-medium mb-2">Option 2: Manual (Web App)</div>
                 <pre className="bg-muted p-3 rounded-lg text-sm overflow-x-auto">
                   <code>{`# Terminal 1: Backend
-cd backend && uv run python app/main.py
+cd backend && uv run uvicorn app.main:app --reload --port 8000
 
 # Terminal 2: Frontend
 cd frontend && npm run dev`}</code>
+                </pre>
+              </div>
+
+              <div>
+                <div className="text-sm font-medium mb-2">Option 3: Desktop App (Tauri)</div>
+                <pre className="bg-muted p-3 rounded-lg text-sm overflow-x-auto">
+                  <code>{`cd frontend
+npm run tauri:dev    # Backend bundled as sidecar`}</code>
                 </pre>
               </div>
             </CardContent>

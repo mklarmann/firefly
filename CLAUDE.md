@@ -53,10 +53,13 @@ Frontend (React/Vite) ←→ FastAPI Coordinator ←→ Brightway Worker Process
 **Stack:**
 - React 19 + TypeScript
 - Vite 7 for build
+- Tauri 2.1 (desktop application framework)
 - TanStack Router (type-safe routing)
 - TanStack Query (server state caching)
 - Zustand (client state management)
 - Tailwind CSS 4 (using @tailwindcss/postcss)
+- shadcn/ui (accessible UI component library)
+- Axios (HTTP client with Tauri HTTP plugin for desktop)
 
 **State Management:**
 - **Zustand stores** (`frontend/src/stores/`) for global state (current project, user session)
@@ -108,7 +111,8 @@ nvm use  # This reads .nvmrc and switches to Node 24.10.0
 npm install
 
 # Development
-npm run dev                                        # Start dev server (localhost:5174)
+npm run dev                                        # Start dev server (localhost:5173)
+npm run tauri:dev                                  # Start Tauri desktop app (with backend sidecar)
 
 # Testing
 npm run test:e2e                                   # E2E tests with Playwright
@@ -119,6 +123,7 @@ npx playwright test e2e/app.spec.ts               # Single test file
 # Build
 npm run build                                      # Production build
 npm run preview                                    # Preview production build
+npm run tauri:build                                # Build Tauri desktop app
 
 # Lint
 npm run lint                                       # ESLint
@@ -192,20 +197,27 @@ This project uses [shadcn/ui](https://ui.shadcn.com/) as the primary component l
 - ❌ Don't build custom components for things shadcn/ui already provides
 - ❌ Don't copy component code from the web - use the CLI
 
-### Docker Compose (Planned - Not Yet Implemented)
+### Tauri Desktop Application
 
-Docker Compose setup is planned for Phase 1.5+ but not yet implemented. For now, run backend and frontend separately:
+The project now includes Tauri 2.1 for cross-platform desktop builds:
 
 ```bash
-# Terminal 1: Backend
-cd backend
-source venv/bin/activate  # or venv\Scripts\activate on Windows
-python app/main.py
-
-# Terminal 2: Frontend
+# Run Tauri in development mode (bundles backend as sidecar)
 cd frontend
-npm run dev
+npm run tauri:dev
+
+# Build desktop application for production
+npm run tauri:build
+
+# Generate app icon from PNG source
+npm run tauri:icon
 ```
+
+**Key Features:**
+- Backend bundled as sidecar process (no separate backend server needed)
+- Uses Tauri HTTP plugin for cross-platform HTTP requests
+- Configuration in `frontend/src-tauri/tauri.conf.json`
+- Backend binary configured in `externalBin: ["brightway_firefly_backend"]`
 
 ## Pre-Commit Checklist
 
@@ -482,10 +494,11 @@ except Exception as e:
 5. **Frontend: Always provide `data-testid` for interactive elements**
 6. **Never use `project.switch()` in single-user mode** - it affects global state
 7. **Pagination required for activities** - Databases can have 10,000+ activities
-8. **Frontend port**: Development server runs on **5174** (not 5173) due to Vite configuration
-9. **Backend startup**: Always use `python app/main.py` (not `uvicorn` directly) when virtual env is activated
-10. **Node.js version**: Must use Node.js 22.12+ (specified in engines) - use `nvm use` if available
+8. **Frontend port**: Development server runs on **5173** by default (may auto-increment if port is busy)
+9. **Backend startup**: Always use `uv run uvicorn` or activate venv first with `source .venv/bin/activate`
+10. **Node.js version**: Must use Node.js 24.10+ (specified in .nvmrc) - use `nvm use` to switch versions
 11. **React Hooks: Use `useCallback` for functions in dependency arrays** - Prevents exhaustive-deps warnings (see Code Standards section)
+12. **Tauri desktop builds**: Requires Rust toolchain - see frontend/README.md for Tauri setup
 
 ## API Endpoints
 
@@ -598,15 +611,19 @@ frontend/e2e/
 
 **Development (Current):**
 ```bash
+# Option 1: Web Application (separate backend + frontend)
 # Terminal 1: Backend
-cd backend && source venv/bin/activate && python app/main.py
+cd backend && uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 # Terminal 2: Frontend
 cd frontend && npm run dev
 
 # Backend: http://localhost:8000
-# Frontend: http://localhost:5174
+# Frontend: http://localhost:5173
 # API Docs: http://localhost:8000/docs
+
+# Option 2: Desktop Application (bundled backend sidecar)
+cd frontend && npm run tauri:dev
 ```
 
 **Docker Compose (Planned):**
@@ -643,12 +660,16 @@ If this is your first time working with this codebase:
 
 **Daily Development Workflow:**
 ```bash
+# Web Application (separate backend + frontend)
 # Terminal 1: Backend
-cd backend && source venv/bin/activate && python app/main.py
+cd backend && uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 # Terminal 2: Frontend
 cd frontend && npm run dev
 
-# Access at http://localhost:5174
+# Access at http://localhost:5173
 # API docs at http://localhost:8000/docs
+
+# OR: Desktop Application (bundled backend)
+cd frontend && npm run tauri:dev
 ```
