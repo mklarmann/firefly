@@ -89,7 +89,7 @@ const edgeTypes = {
 function ActivityGraphInner() {
   const { currentProject, databases, fetchProjects, fetchDatabases, isLoading, error } =
     useAppStore()
-  const { fitView, screenToFlowPosition, getViewport } = useReactFlow()
+  const { fitView, screenToFlowPosition } = useReactFlow()
 
   // The actual activity displayed as the center of the graph
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null)
