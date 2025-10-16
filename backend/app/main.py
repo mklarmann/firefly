@@ -101,6 +101,16 @@ async def health_check():
     return {"status": "healthy", "version": settings.VERSION, "project": settings.PROJECT_NAME}
 
 
+@app.get("/config")
+async def get_config():
+    """Get application configuration."""
+    return {
+        "version": settings.VERSION,
+        "project_name": settings.PROJECT_NAME,
+        "multi_user_mode": settings.MULTI_USER,
+    }
+
+
 @app.get("/")
 async def root():
     """Root endpoint."""

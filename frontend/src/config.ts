@@ -1,6 +1,12 @@
 /**
- * Application configuration from environment variables.
+ * Application configuration.
+ * Configuration is fetched from the backend on startup.
  */
+
+import type { AppConfig } from '@/types/api'
+
+// Runtime config fetched from backend
+let runtimeConfig: AppConfig | null = null
 
 export const config = {
   /**
@@ -12,15 +18,45 @@ export const config = {
 
   /**
    * Multi-user mode flag.
-   * When true, authentication is required.
-   * When false (local/bundled mode), authentication is skipped.
+   * Fetched from backend at runtime.
    */
-  multiUserMode: import.meta.env.VITE_MULTI_USER === 'true',
+  get multiUserMode(): boolean {
+    return runtimeConfig?.multi_user_mode ?? false
+  },
 
   /**
    * Is running in bundled/Tauri mode
    */
   isBundled: '__TAURI__' in window,
+
+  /**
+   * Backend version
+   */
+  get version(): string {
+    return runtimeConfig?.version ?? 'unknown'
+  },
+
+  /**
+   * Project name
+   */
+  get projectName(): string {
+    return runtimeConfig?.project_name ?? 'Brightway Firefly'
+  },
+}
+
+/**
+ * Set the runtime configuration fetched from backend
+ */
+export function setRuntimeConfig(cfg: AppConfig): void {
+  runtimeConfig = cfg
+  console.log('[Config] Runtime config loaded:', cfg)
+}
+
+/**
+ * Get the current runtime configuration
+ */
+export function getRuntimeConfig(): AppConfig | null {
+  return runtimeConfig
 }
 
 /**
@@ -32,6 +68,6 @@ export function isAuthRequired(): boolean {
     return false
   }
 
-  // Otherwise, check multi-user flag
+  // Otherwise, check multi-user flag from backend
   return config.multiUserMode
 }

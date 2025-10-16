@@ -6,6 +6,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
 import { useAppStore } from '@/stores/appStore'
 import type {
+  AppConfig,
   Project,
   Database,
   ActivityList,
@@ -195,6 +196,17 @@ export function clearActivityCache(): void {
 }
 
 export const api = {
+  /**
+   * Configuration API
+   */
+  async getConfig(): Promise<AppConfig> {
+    const backendUrl = await initializeBackendUrl()
+    const response = await apiClient.get<AppConfig>('/config', {
+      baseURL: backendUrl,
+    })
+    return response.data
+  },
+
   /**
    * Projects API
    */

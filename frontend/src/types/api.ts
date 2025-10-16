@@ -2,6 +2,12 @@
  * TypeScript types matching backend Pydantic models
  */
 
+export interface AppConfig {
+  version: string
+  project_name: string
+  multi_user_mode: boolean
+}
+
 export interface Project {
   name: string
   current: boolean
