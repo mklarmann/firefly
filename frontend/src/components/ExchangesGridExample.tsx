@@ -67,7 +67,6 @@ export function ExchangesGridExample({
             type="production"
             onRemoveExchange={handleRemove}
             onUpdateExchange={handleUpdate}
-            height={400}
           />
         </TabsContent>
 
@@ -77,7 +76,6 @@ export function ExchangesGridExample({
             type="technosphere"
             onRemoveExchange={handleRemove}
             onUpdateExchange={handleUpdate}
-            height={400}
           />
         </TabsContent>
 
@@ -87,7 +85,6 @@ export function ExchangesGridExample({
             type="biosphere"
             onRemoveExchange={handleRemove}
             onUpdateExchange={handleUpdate}
-            height={400}
           />
         </TabsContent>
       </Tabs>
