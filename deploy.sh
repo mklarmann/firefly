@@ -67,21 +67,6 @@ check_env() {
     log_info "Environment file check passed"
 }
 
-check_ssl() {
-    if [ ! -f "nginx/ssl/cert.pem" ] || [ ! -f "nginx/ssl/key.pem" ]; then
-        log_warn "SSL certificates not found in nginx/ssl/"
-        log_warn "Application will start but SSL will not work"
-        log_info "See nginx/ssl/README.md for certificate setup instructions"
-        read -p "Continue anyway? (y/N) " -n 1 -r
-        echo
-        if [[ ! $REPLY =~ ^[Yy]$ ]]; then
-            exit 1
-        fi
-    else
-        log_info "SSL certificates found"
-    fi
-}
-
 build() {
     log_info "Building Docker images..."
     $COMPOSE_CMD -f "$COMPOSE_FILE" build "$@"
@@ -94,7 +79,6 @@ deploy() {
     # Run checks
     check_docker
     check_env
-    check_ssl
 
     # Build and start
     log_info "Building images..."
