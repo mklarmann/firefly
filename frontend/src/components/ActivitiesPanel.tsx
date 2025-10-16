@@ -14,6 +14,7 @@ import {
   ChevronsRight,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ActivityFilters, type ActivityFilterState } from '@/components/ActivityFilters'
 
 interface ActivitiesPanelProps {
   activities: Activity[]
@@ -21,6 +22,9 @@ interface ActivitiesPanelProps {
   searchQuery: string
   isLoading: boolean
   onActivityClick: (activity: Activity) => void
+  // Filter props
+  filters?: ActivityFilterState
+  onFiltersChange?: (filters: ActivityFilterState) => void
 }
 
 export function ActivitiesPanel({
@@ -29,6 +33,8 @@ export function ActivitiesPanel({
   searchQuery,
   isLoading,
   onActivityClick,
+  filters = { location: null, unit: null },
+  onFiltersChange,
 }: ActivitiesPanelProps) {
   const [currentPage, setCurrentPage] = useState(1)
   const itemsPerPage = 50
@@ -41,9 +47,17 @@ export function ActivitiesPanel({
   })
 
   // Filter activities by search
-  const filteredActivities = searchQuery
+  let filteredActivities = searchQuery
     ? fuse.search(searchQuery).map((result) => result.item)
     : activities
+
+  // Apply additional filters
+  if (filters.location) {
+    filteredActivities = filteredActivities.filter(a => a.location === filters.location)
+  }
+  if (filters.unit) {
+    filteredActivities = filteredActivities.filter(a => a.unit === filters.unit)
+  }
 
   // Pagination
   const totalPages = Math.ceil(filteredActivities.length / itemsPerPage)
@@ -82,7 +96,16 @@ export function ActivitiesPanel({
         </p>
       </div>
 
-      <div className="p-4">
+      <div className="p-4 space-y-4">
+        {/* Filter Component */}
+        {onFiltersChange && activities.length > 0 && (
+          <ActivityFilters
+            activities={activities}
+            filters={filters}
+            onFiltersChange={onFiltersChange}
+          />
+        )}
+
         {isLoading ? (
           <div className="text-center py-8 text-muted-foreground">
             Loading activities...
