@@ -15,7 +15,7 @@ export interface ActivityNodeData extends Record<string, unknown> {
   code: string
   unit: string
   isCenter: boolean
-  depth: number
+  depth?: number // Optional to support manually added nodes
   direction: 'input' | 'output' | 'center'
   productionAmount?: number
   hasHiddenInputs?: boolean

@@ -7,13 +7,6 @@ import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { FolderOpen, Plus, Settings2 } from 'lucide-react'
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
-import {
   Popover,
   PopoverContent,
   PopoverTrigger,
