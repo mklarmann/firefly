@@ -157,6 +157,26 @@ export function AddInputDialog({
     fetchBiosphereFlows()
   }, [biosphereDatabase])
 
+  // Auto-select databases when dialog opens
+  useEffect(() => {
+    if (open && sourceNodeId) {
+      // Parse source node ID to get database name (format: "database::code")
+      const [sourceDatabase] = sourceNodeId.split('::')
+
+      // Auto-select source node's database for "Existing Activity" and "New Activity"
+      setSelectedDatabase(sourceDatabase)
+      setNewDatabase(sourceDatabase)
+
+      // Auto-select first biosphere database for "Elementary Flow"
+      const biosphereDb = databases.find(db =>
+        db.name.toLowerCase().includes('biosphere')
+      )
+      if (biosphereDb) {
+        setBiosphereDatabase(biosphereDb.name)
+      }
+    }
+  }, [open, sourceNodeId, databases])
+
   // Reset state when dialog opens/closes
   useEffect(() => {
     if (!open) {

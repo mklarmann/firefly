@@ -213,8 +213,10 @@ export function ActivityDetailSheet({
       open={isOpen}
       onOpenChange={(open) => {
         console.log('[ActivityDetailSheet] Sheet onOpenChange called with:', open)
-        // Do nothing - we only close via explicit X button click
-        // This prevents auto-closing on any Radix Dialog events
+        if (!open) {
+          console.log('[ActivityDetailSheet] Closing sheet')
+          onClose()
+        }
       }}
       modal={false}
     >
@@ -223,18 +225,6 @@ export function ActivityDetailSheet({
         className="w-full p-0"
         style={{ maxWidth: `${width}px` }}
         hideCloseButton={true}
-        onEscapeKeyDown={(e) => {
-          // Prevent closing on Escape key
-          e.preventDefault()
-        }}
-        onPointerDownOutside={(e) => {
-          // Prevent closing when clicking outside
-          e.preventDefault()
-        }}
-        onInteractOutside={(e) => {
-          // Prevent closing on any outside interaction
-          e.preventDefault()
-        }}
       >
         {/* Custom Close Button - explicitly calls onClose */}
         <button
