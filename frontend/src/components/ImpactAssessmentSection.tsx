@@ -11,7 +11,7 @@
  */
 
 import { useState } from 'react'
-import { ChevronRight, Zap, AlertCircle, Check, ChevronsUpDown, Target, FileText } from 'lucide-react'
+import { ChevronRight, Zap, AlertCircle, Check, ChevronsUpDown, Target, FileText, Star, Filter } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { useAutoCalculateLCA } from '@/hooks/useAutoCalculateLCA'
+import { isRecommendedMethod, getMethodCategory, getCategoryLabel, filterMethods } from '@/utils/lcaMethods'
 import type { Activity } from '@/types/api'
 import { formatImpactValue } from '@/utils/formatNumber'
 
@@ -48,15 +49,19 @@ export function ImpactAssessmentSection({
   const [selectedMethodName, setSelectedMethodName] = useState<string | undefined>(undefined)
   const [open, setOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null)
   const { results, loading, error, selectedMethod, availableMethods } = useAutoCalculateLCA(
     activity,
     selectedMethodName
   )
 
-  // Filter methods based on search query
-  const filteredMethods = availableMethods.filter((method) =>
-    method.display_name.toLowerCase().includes(searchQuery.toLowerCase())
-  )
+  // Filter methods based on search query and category
+  const filteredMethods = filterMethods(availableMethods, searchQuery, categoryFilter)
+
+  // Get unique categories from available methods
+  const availableCategories = Array.from(new Set(
+    availableMethods.map(m => getMethodCategory(m)).filter((c): c is string => c !== null)
+  ))
 
   return (
     <Card>
@@ -108,14 +113,43 @@ export function ImpactAssessmentSection({
                     <ChevronsUpDown className="ml-2 h-3 w-3 opacity-50" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-[400px] p-0" align="end">
+                <PopoverContent className="w-[450px] p-0" align="end">
                   <Command className="h-auto" shouldFilter={false}>
                     <CommandInput
                       placeholder="Search methods..."
                       value={searchQuery}
                       onValueChange={setSearchQuery}
                     />
-                    <CommandList className="max-h-[300px] overflow-y-auto overscroll-contain">
+
+                    {/* Category filters */}
+                    {availableCategories.length > 0 && (
+                      <div className="px-2 py-2 border-b">
+                        <div className="flex items-center gap-1 flex-wrap">
+                          <Button
+                            variant={categoryFilter === null ? "default" : "ghost"}
+                            size="sm"
+                            className="h-7 text-xs"
+                            onClick={() => setCategoryFilter(null)}
+                          >
+                            <Filter className="h-3 w-3 mr-1" />
+                            All
+                          </Button>
+                          {availableCategories.map(category => (
+                            <Button
+                              key={category}
+                              variant={categoryFilter === category ? "default" : "ghost"}
+                              size="sm"
+                              className="h-7 text-xs"
+                              onClick={() => setCategoryFilter(category)}
+                            >
+                              {getCategoryLabel(category)}
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <CommandList className="max-h-[350px] overflow-y-auto overscroll-contain">
                       {filteredMethods.length === 0 ? (
                         <CommandEmpty>No method found.</CommandEmpty>
                       ) : (
@@ -123,6 +157,9 @@ export function ImpactAssessmentSection({
                           {filteredMethods.map((method) => {
                             const methodKey = JSON.stringify(method.name)
                             const isSelected = selectedMethod && JSON.stringify(selectedMethod.name) === methodKey
+                            const isRecommended = isRecommendedMethod(method)
+                            const category = getMethodCategory(method)
+
                             return (
                               <CommandItem
                                 key={methodKey}
@@ -130,22 +167,41 @@ export function ImpactAssessmentSection({
                                 onSelect={() => {
                                   setSelectedMethodName(methodKey)
                                   setOpen(false)
+                                  setCategoryFilter(null)
                                 }}
                                 data-testid={`impact-method-option-${method.display_name}`}
                               >
                                 <Check
                                   className={cn(
-                                    "mr-2 h-4 w-4",
+                                    "mr-2 h-4 w-4 flex-shrink-0",
                                     isSelected ? "opacity-100" : "opacity-0"
                                   )}
                                 />
                                 <div className="flex flex-col flex-1 min-w-0">
-                                  <span className="font-medium truncate">
-                                    {method.display_name}
-                                  </span>
-                                  <span className="text-xs text-muted-foreground">
-                                    {method.unit}
-                                  </span>
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-medium truncate">
+                                      {method.display_name}
+                                    </span>
+                                    {isRecommended && (
+                                      <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-5">
+                                        <Star className="h-2.5 w-2.5 mr-0.5 fill-current" />
+                                        Recommended
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-2 mt-0.5">
+                                    <span className="text-xs text-muted-foreground">
+                                      {method.unit}
+                                    </span>
+                                    {category && !categoryFilter && (
+                                      <>
+                                        <span className="text-xs text-muted-foreground">·</span>
+                                        <span className="text-xs text-muted-foreground">
+                                          {getCategoryLabel(category)}
+                                        </span>
+                                      </>
+                                    )}
+                                  </div>
                                 </div>
                               </CommandItem>
                             )

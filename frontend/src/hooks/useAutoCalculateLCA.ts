@@ -3,7 +3,7 @@
  *
  * Features:
  * - Auto-fetches available methods
- * - Prefers ReCiPe method if available (or uses provided method)
+ * - Prefers IPCC 2013 GWP 100a (most widely used), then IPCC 2021, then ReCiPe
  * - Calculates LCA automatically when activity or method changes
  * - Manages loading and error states
  * - Allows manual method selection
@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '@/services/api'
 import { useAppStore } from '@/stores/appStore'
+import { findDefaultMethod, sortMethods } from '@/utils/lcaMethods'
 import type { Activity, Method, LCAResponse } from '@/types/api'
 
 export function useAutoCalculateLCA(activity: Activity | null, methodNameJson?: string) {
@@ -31,7 +32,9 @@ export function useAutoCalculateLCA(activity: Activity | null, methodNameJson?: 
       try {
         setLoadingMethods(true)
         const methods = await api.getMethods()
-        setAvailableMethods(methods)
+        // Sort methods to put recommended ones first
+        const sortedMethods = sortMethods(methods)
+        setAvailableMethods(sortedMethods)
       } catch (err) {
         console.error('Failed to fetch methods:', err)
         setError('Failed to load impact methods')
@@ -62,8 +65,9 @@ export function useAutoCalculateLCA(activity: Activity | null, methodNameJson?: 
 
         // Select method based on priority:
         // 1. User-provided methodNameJson
-        // 2. ReCiPe method if available
-        // 3. First available method
+        // 2. Recommended default (IPCC 2013/2021 GWP 100a)
+        // 3. ReCiPe method if available
+        // 4. First available method
         let method: Method | undefined
 
         if (methodNameJson) {
@@ -71,6 +75,15 @@ export function useAutoCalculateLCA(activity: Activity | null, methodNameJson?: 
         }
 
         if (!method) {
+          // Try to find recommended default method
+          const defaultMethod = findDefaultMethod(availableMethods)
+          if (defaultMethod) {
+            method = defaultMethod
+          }
+        }
+
+        if (!method) {
+          // Fallback to ReCiPe or first method
           method = availableMethods.find(m =>
             m.display_name.toLowerCase().includes('recipe')
           ) || availableMethods[0]

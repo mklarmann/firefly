@@ -356,7 +356,8 @@ smoke:backend-health:
 # Outputs:
 #   - macOS: .dmg installer (Intel + Apple Silicon universal binary)
 #   - Windows: .msi installer
-#   - Linux: .deb (Debian/Ubuntu) and .AppImage (universal)
+#   - Linux: .deb (Debian/Ubuntu)
+# Note: AppImage removed due to glibc compatibility issues with Ubuntu 24.04
 # ============================================================================
 
 # Build backend sidecar with PyInstaller for each platform
@@ -388,6 +389,9 @@ release:macos:
   needs:
     - release:backend
   when: manual
+  variables:
+    # Prevent Homebrew from auto-updating, which slows down CI
+    HOMEBREW_NO_AUTO_UPDATE: "1"
   before_script:
     - echo "Setting up macOS build environment..."
     - sw_vers
@@ -449,59 +453,112 @@ release:windows:
     - release:backend
   when: manual
   before_script:
-    - echo "Setting up Windows build environment..."
+    # All commands use PowerShell
+    - |
+      Write-Host "Setting up Windows build environment..."
 
-    # Install Rust using chocolatey
-    - choco install rust -y
-    - refreshenv
-    - rustc --version
+      # Install Git (includes Git Bash needed for build scripts)
+      Write-Host "Installing Git with Git Bash..."
+      choco install git -y --params '/GitOnlyOnPath /NoAutoCrlf /SChannel'
+      $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
 
-    # Install Node.js using chocolatey
-    - choco install nodejs --version=${NODE_VERSION} -y
-    - refreshenv
-    - node --version
-    - npm --version
+      # Add Git's bin directory to PATH (contains bash.exe)
+      $env:PATH += ";C:\Program Files\Git\bin"
+      Write-Host "Git Bash location:"
+      Get-Command bash -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
 
-    # Install Visual Studio Build Tools if not present
-    - choco install visualstudio2022buildtools --package-parameters "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --passive" -y || echo "VS Build Tools already installed"
+      # Install MinGW-w64 (provides dlltool.exe and other GNU binutils)
+      Write-Host "Installing MinGW-w64..."
+      choco install mingw -y
+      $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
 
-    # Install Python and uv (required for building backend with PyInstaller)
-    - echo "Installing Python and uv..."
-    - choco install python --version=3.13.0 -y
-    - refreshenv
-    - python --version
-    - powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
-    - refreshenv
-    - $env:PATH += ";$env:USERPROFILE\.local\bin"
-    - uv --version
+      # Install Rust using chocolatey
+      choco install rust -y
+      $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+      rustc --version
+
+      # Install Node.js using chocolatey
+      choco install nodejs --version=$env:NODE_VERSION -y
+      $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+      node --version
+      npm --version
+
+      # Install Visual Studio Build Tools if not present (ignore errors if already installed)
+      $vsInstall = choco install visualstudio2022buildtools --package-parameters "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --passive" -y
+      if ($LASTEXITCODE -ne 0) { Write-Host "VS Build Tools already installed or installation skipped" }
+
+      # Install Python and uv (required for building backend with PyInstaller)
+      Write-Host "Installing Python and uv..."
+      choco install python313 -y --force
+      $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+      python --version
+
+      # Install uv
+      irm https://astral.sh/uv/install.ps1 | iex
+      $env:PATH += ";$env:USERPROFILE\.local\bin"
+      uv --version
   script:
-    # Step 1: Build backend sidecar with PyInstaller
-    - echo "Building backend sidecar for Windows..."
-    - cd backend
-    - bash build_sidecar.sh
-    - cd ..
+    - |
+      # Step 1: Build backend sidecar with PyInstaller
+      Write-Host "Building backend sidecar for Windows..."
+      cd backend
 
-    # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
-    - cd frontend
-    - npm ci
-    - npm run tauri build
+      # Debug: Check if build script exists
+      if (Test-Path build_sidecar.sh) {
+        Write-Host "✓ build_sidecar.sh found"
+      } else {
+        Write-Host "✗ build_sidecar.sh NOT found!"
+        exit 1
+      }
 
-    # List built artifacts
-    - echo "Built artifacts:"
-    - dir src-tauri\target\release\bundle\msi\
+      # Run the build script
+      bash build_sidecar.sh
 
-    # Rename with version
-    - $VERSION = node -p "require('./package.json').version"
-    - ren "src-tauri\target\release\bundle\msi\*.msi" "Activity-Browser-${VERSION}-windows-x64.msi"
+      # Debug: Check if PyInstaller created the binary
+      Write-Host "`nChecking PyInstaller output..."
+      if (Test-Path "dist/activity_browser_backend.exe") {
+        Write-Host "✓ PyInstaller binary created: dist/activity_browser_backend.exe"
+        Write-Host "  Size: $((Get-Item 'dist/activity_browser_backend.exe').Length / 1MB) MB"
+      } else {
+        Write-Host "✗ PyInstaller binary NOT created!"
+        Write-Host "Contents of dist/:"
+        Get-ChildItem dist/ -ErrorAction SilentlyContinue
+        exit 1
+      }
+
+      # Debug: Check if binary was copied to Tauri binaries directory
+      Write-Host "`nChecking Tauri binaries directory..."
+      if (Test-Path "../frontend/src-tauri/binaries/") {
+        Write-Host "✓ Binaries directory exists"
+        Write-Host "Contents:"
+        Get-ChildItem "../frontend/src-tauri/binaries/" -Recurse
+      } else {
+        Write-Host "✗ Binaries directory NOT found!"
+        exit 1
+      }
+
+      # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
+      cd ../frontend
+      npm ci
+      npm run tauri build
+
+      # List built artifacts
+      Write-Host "Built artifacts:"
+      Get-ChildItem src-tauri\target\release\bundle\msi\
+
+      # Rename with version
+      $VERSION = node -p "require('./package.json').version"
+      Get-ChildItem "src-tauri\target\release\bundle\msi\*.msi" | Rename-Item -NewName "Activity-Browser-$VERSION-windows-x64.msi"
   artifacts:
     paths:
       - frontend/src-tauri/target/release/bundle/msi/*.msi
     expire_in: 7 days
 
 # Linux build (runs on Ubuntu with necessary build tools)
+# Note: Using Ubuntu 24.04 for native webkit2gtk-4.1 support (Tauri 2.0 requirement)
 release:linux:
   stage: release
-  image: ubuntu:22.04
+  image: ubuntu:24.04
   needs:
     - release:backend
   when: manual
@@ -510,7 +567,7 @@ release:linux:
 
     # Install build dependencies for Tauri
     - apt-get update
-    - apt-get install -y curl wget build-essential libssl-dev libgtk-3-dev libwebkit2gtk-4.0-dev libappindicator3-dev librsvg2-dev patchelf
+    - apt-get install -y curl wget build-essential libssl-dev libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
     # Install Rust
     - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
@@ -525,7 +582,8 @@ release:linux:
 
     # Install Python and uv (required for building backend with PyInstaller)
     - echo "Installing Python and uv..."
-    - apt-get install -y python3.13 python3-pip || apt-get install -y python3 python3-pip
+    # Ubuntu 24.04 comes with Python 3.12, which is sufficient
+    - apt-get install -y python3 python3-pip python3-venv
     - python3 --version
     - curl -LsSf https://astral.sh/uv/install.sh | sh
     - export PATH="$HOME/.local/bin:$PATH"
@@ -545,16 +603,13 @@ release:linux:
     # List built artifacts
     - echo "Built artifacts:"
     - ls -lah src-tauri/target/release/bundle/deb/
-    - ls -lah src-tauri/target/release/bundle/appimage/
 
     # Rename with version
     - export VERSION=$(node -p "require('./package.json').version")
     - mv src-tauri/target/release/bundle/deb/*.deb "src-tauri/target/release/bundle/deb/activity-browser_${VERSION}_amd64.deb" || true
-    - mv src-tauri/target/release/bundle/appimage/*.AppImage "src-tauri/target/release/bundle/appimage/Activity-Browser-${VERSION}-x86_64.AppImage" || true
   artifacts:
     paths:
       - frontend/src-tauri/target/release/bundle/deb/*.deb
-      - frontend/src-tauri/target/release/bundle/appimage/*.AppImage
     expire_in: 7 days
 
 # Publish GitLab Release with all platform builds
@@ -584,7 +639,7 @@ release:publish:
         --data "{
           \"name\": \"Activity Browser ${TAG}\",
           \"tag_name\": \"${TAG}\",
-          \"description\": \"## Activity Browser ${TAG}\\n\\nDesktop application for Brightway Life Cycle Assessment.\\n\\n### Downloads\\n\\n- **macOS**: Activity-Browser-${VERSION}-macos-universal.dmg (Apple Silicon + Intel)\\n- **Windows**: Activity-Browser-${VERSION}-windows-x64.msi\\n- **Linux**: activity-browser_${VERSION}_amd64.deb or Activity-Browser-${VERSION}-x86_64.AppImage\\n\\n### Installation\\n\\n#### macOS\\n1. Download the .dmg file\\n2. Open it and drag Activity Browser to Applications\\n3. Right-click the app and select Open (first time only)\\n\\n#### Windows\\n1. Download the .msi file\\n2. Run the installer\\n3. Follow the installation wizard\\n\\n#### Linux (Debian/Ubuntu)\\n\`\`\`bash\\nsudo dpkg -i activity-browser_${VERSION}_amd64.deb\\n\`\`\`\\n\\n#### Linux (AppImage - Universal)\\n\`\`\`bash\\nchmod +x Activity-Browser-${VERSION}-x86_64.AppImage\\n./Activity-Browser-${VERSION}-x86_64.AppImage\\n\`\`\`\\n\\n### What's New\\n\\nSee CHANGELOG.md for detailed release notes.\\n\\n---\\n\\n*Built with Tauri 2.0, React 19, and Brightway2*\",
+          \"description\": \"## Activity Browser ${TAG}\\n\\nDesktop application for Brightway Life Cycle Assessment.\\n\\n### Downloads\\n\\n- **macOS**: Activity-Browser-${VERSION}-macos-universal.dmg (Apple Silicon + Intel)\\n- **Windows**: Activity-Browser-${VERSION}-windows-x64.msi\\n- **Linux**: activity-browser_${VERSION}_amd64.deb (Debian/Ubuntu)\\n\\n### Installation\\n\\n#### macOS\\n1. Download the .dmg file\\n2. Open it and drag Activity Browser to Applications\\n3. Right-click the app and select Open (first time only)\\n\\n#### Windows\\n1. Download the .msi file\\n2. Run the installer\\n3. Follow the installation wizard\\n\\n#### Linux (Debian/Ubuntu)\\n\`\`\`bash\\nsudo dpkg -i activity-browser_${VERSION}_amd64.deb\\n\`\`\`\\n\\n### What's New\\n\\nSee CHANGELOG.md for detailed release notes.\\n\\n---\\n\\n*Built with Tauri 2.0, React 19, and Brightway2*\",
           \"assets\": {
             \"links\": []
           }

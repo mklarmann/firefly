@@ -11,10 +11,19 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["dmg", "msi", "deb", "appimage"],
-    "resources": [],
+    "targets": ["dmg", "msi", "deb"],
+    "resources": [
+      "../README-DMG.md"
+    ],
     "externalBin": [
-      "binaries/activity_browser_backend"
+      "activity_browser_backend"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/256x256.png",
+      "icons/icon.png"
     ]
   },
   "app": {
@@ -46,7 +55,7 @@
               "identifier": "shell:allow-execute",
               "allow": [
                 {
-                  "name": "binaries/activity_browser_backend",
+                  "name": "activity_browser_backend",
                   "sidecar": true
                 }
               ]
