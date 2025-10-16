@@ -19,6 +19,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { api } from '@/services/api';
 import { toast } from 'sonner';
+import { useDatabaseSelection } from '@/hooks/useDatabaseSelection';
 import type { Database, Activity } from '@/types/api';
 
 interface AddActivityDialogProps {
@@ -35,7 +36,10 @@ export function AddActivityDialog({
   onActivityAdded
 }: AddActivityDialogProps) {
   const [databases, setDatabases] = useState<Database[]>([]);
-  const [sourceDatabase, setSourceDatabase] = useState<string>('');
+  const {
+    selectedDatabase: sourceDatabase,
+    setSelectedDatabase: setSourceDatabase,
+  } = useDatabaseSelection();
   const [searchTerm, setSearchTerm] = useState('');
   const [activities, setActivities] = useState<Activity[]>([]);
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null);
@@ -106,7 +110,7 @@ export function AddActivityDialog({
       setNewCode('');
       setNewName('');
     }
-  }, [open]);
+  }, [open, setSourceDatabase]);
 
   const handleSearch = () => {
     if (!searchTerm.trim()) {

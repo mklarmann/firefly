@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { Search, Loader2 } from 'lucide-react'
 import { api } from '@/services/api'
 import { useAppStore } from '@/stores/appStore'
+import { useDatabaseSelection } from '@/hooks/useDatabaseSelection'
 import type { Activity } from '@/types/api'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
@@ -17,17 +18,10 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
   onSelectActivity,
 }) => {
   const { databases } = useAppStore()
+  const { selectedDatabase, setSelectedDatabase } = useDatabaseSelection()
   const [searchTerm, setSearchTerm] = useState('')
-  const [selectedDatabase, setSelectedDatabase] = useState<string>('')
   const [activities, setActivities] = useState<Activity[]>([])
   const [isLoading, setIsLoading] = useState(false)
-
-  // Set default database when dialog opens
-  useEffect(() => {
-    if (isOpen && databases.length > 0 && !selectedDatabase) {
-      setSelectedDatabase(databases[0].name)
-    }
-  }, [isOpen, databases, selectedDatabase])
 
   // Search activities
   const searchActivities = useCallback(async () => {
