@@ -65,7 +65,7 @@ export function AddActivityDialog({
     console.log('Loading activities from database:', sourceDatabase);
     setIsLoading(true);
     try {
-      const result = await api.getActivities(sourceDatabase, 0, 1000);
+      const result = await api.getActivities(sourceDatabase);
       console.log(`Loaded ${result.activities.length} activities from ${sourceDatabase}`);
       setActivities(result.activities);
     } catch (error) {
@@ -118,9 +118,9 @@ export function AddActivityDialog({
     // Filter the already loaded activities
     setIsLoading(true);
     const searchLower = searchTerm.toLowerCase();
-    
+
     // Get all activities again and filter
-    api.getActivities(sourceDatabase, 0, 1000)
+    api.getActivities(sourceDatabase)
       .then(result => {
         const filteredActivities = result.activities.filter(
           activity => 

@@ -79,7 +79,7 @@ export function ActivitySelector({
 
       setLoadingActivities(true)
       try {
-        const result = await api.getActivities(selectedDatabase, 0, 50000)
+        const result = await api.getActivities(selectedDatabase)
         setActivities(result.activities)
       } catch (err) {
         console.error('Failed to load activities:', err)
@@ -162,7 +162,7 @@ export function ActivitySelector({
       })
 
       // Reload activities list
-      const result = await api.getActivities(selectedDatabase, 0, 50000)
+      const result = await api.getActivities(selectedDatabase)
       setActivities(result.activities)
     } catch (err) {
       console.error('Failed to create activity:', err)

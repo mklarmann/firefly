@@ -57,7 +57,7 @@ export function BrowserFWeSimple() {
     setLoadingActivities(true)
     setSearchQuery('') // Reset search when switching databases
     try {
-      const result = await api.getActivities(selectedDatabase, 0, 10000)
+      const result = await api.getActivities(selectedDatabase)
       setAllActivities(result.activities)
     } catch (err) {
       console.error('Failed to load activities:', err)
