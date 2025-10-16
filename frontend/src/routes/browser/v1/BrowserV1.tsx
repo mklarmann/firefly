@@ -3,19 +3,20 @@
  *
  * Side panel implementation with auto-calculating LCA
  * - Projects switcher in top bar
- * - Search functionality
+ * - Local search functionality
  * - Databases grid
  * - Activities table
  */
 
 import { useEffect, useState, useCallback } from 'react'
 import { useAppStore } from '@/stores/appStore'
-import { useSearch } from '@/contexts/SearchContext'
 import { api } from '@/services/api'
 import type { Activity, ActivityDetail } from '@/types/api'
 import { DatabasesPanel } from '@/components/DatabasesPanel'
 import { ActivitiesPanel } from '@/components/ActivitiesPanel'
 import { ActivityDetailSheet } from '@/components/ActivityDetailSheet'
+import { useActivitySearch } from '@/hooks/useActivitySearch'
+import { ActivitySearchInput } from '@/components/ActivitySearchInput'
 
 export function BrowserV1() {
   const {
@@ -26,10 +27,23 @@ export function BrowserV1() {
     isLoading,
     error,
   } = useAppStore()
-  const { searchQuery } = useSearch()
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
   const [allActivities, setAllActivities] = useState<Activity[]>([])
   const [loadingActivities, setLoadingActivities] = useState(false)
+
+  // Local activity search with Fuse.js
+  const {
+    searchQuery,
+    setSearchQuery,
+    filteredActivities,
+    totalActivities,
+    isSearching,
+  } = useActivitySearch({
+    activities: allActivities,
+    threshold: 0.4,
+    distance: 100,
+    minMatchCharLength: 2,
+  })
 
   // Activity detail modal state
   const [selectedActivity, setSelectedActivity] = useState<ActivityDetail | null>(
@@ -63,6 +77,7 @@ export function BrowserV1() {
     if (!selectedDatabase || !currentProject) return
 
     setLoadingActivities(true)
+    setSearchQuery('') // Reset search when switching databases
     try {
       const result = await api.getActivities(selectedDatabase, 0, 10000)
       setAllActivities(result.activities)
@@ -71,7 +86,7 @@ export function BrowserV1() {
     } finally {
       setLoadingActivities(false)
     }
-  }, [selectedDatabase, currentProject])
+  }, [selectedDatabase, currentProject, setSearchQuery])
 
   useEffect(() => {
     if (selectedDatabase) {
@@ -132,6 +147,21 @@ export function BrowserV1() {
             onSelectDatabase={setSelectedDatabase}
             onDatabaseCreated={handleDatabaseCreated}
           />
+        )}
+
+        {/* Activity Search - Only shown when database is selected */}
+        {selectedDatabase && !loadingActivities && (
+          <div className="rounded-lg border border-border bg-card p-4">
+            <ActivitySearchInput
+              value={searchQuery}
+              onChange={setSearchQuery}
+              filteredCount={filteredActivities.length}
+              totalCount={totalActivities}
+              isSearching={isSearching}
+              placeholder="Search activities..."
+              testId="browser-activities-search"
+            />
+          </div>
         )}
 
         {/* Activities Panel */}

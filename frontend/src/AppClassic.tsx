@@ -4,9 +4,10 @@ import { useAuthStore } from './stores/authStore'
 import { useUI } from './contexts/UIContext'
 import { api } from './services/api'
 import type { Activity, ActivityDetail, Method, LCAResponse } from './types/api'
-import Fuse from 'fuse.js'
 import { LogOut, User, Sparkles } from 'lucide-react'
 import { Button } from './components/ui/button'
+import { useActivitySearch } from './hooks/useActivitySearch'
+import { ActivitySearchInput } from './components/ActivitySearchInput'
 import './index.css'
 
 type TabType = 'projects' | 'databases' | 'lca-setup' | 'parameters'
@@ -28,8 +29,21 @@ function App() {
   const [activeTab, setActiveTab] = useState<TabType>('projects')
   const [selectedDatabase, setSelectedDatabase] = useState<string>('')
   const [allActivities, setAllActivities] = useState<Activity[]>([])
-  const [search, setSearch] = useState('')
   const [loadingActivities, setLoadingActivities] = useState(false)
+
+  // Activity search with Fuse.js
+  const {
+    searchQuery,
+    setSearchQuery,
+    filteredActivities,
+    totalActivities: totalActivitiesCount,
+    isSearching,
+  } = useActivitySearch({
+    activities: allActivities,
+    threshold: 0.4,
+    distance: 100,
+    minMatchCharLength: 2,
+  })
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
@@ -86,7 +100,7 @@ function App() {
     setSelectedDatabase('')
     setAllActivities([])
     setCurrentPage(1)
-    setSearch('')
+    setSearchQuery('')
     setSelectedActivity(null)
   }
 
@@ -102,13 +116,13 @@ function App() {
       const result = await api.getActivities(selectedDatabase, 0, 10000)
       setAllActivities(result.activities)
       setCurrentPage(1)
-      setSearch('')
+      setSearchQuery('')
     } catch (err) {
       console.error('Failed to load activities:', err)
     } finally {
       setLoadingActivities(false)
     }
-  }, [selectedDatabase, currentProject])
+  }, [selectedDatabase, currentProject, setSearchQuery])
 
   useEffect(() => {
     if (selectedDatabase) {
@@ -118,34 +132,8 @@ function App() {
     }
   }, [selectedDatabase, loadAllActivities])
 
-  // Configure Fuse.js for fuzzy search
-  const fuse = useMemo(() => {
-    if (allActivities.length === 0) return null
-
-    return new Fuse(allActivities, {
-      keys: ['name', 'code', 'location'],
-      threshold: 0.4,
-      distance: 100,
-      minMatchCharLength: 2,
-      includeScore: true,
-      ignoreLocation: true,
-    })
-  }, [allActivities])
-
-  // Apply fuzzy search and pagination
-  const filteredActivities = useMemo(() => {
-    if (!search.trim()) {
-      return allActivities
-    }
-
-    if (!fuse) return []
-
-    const results = fuse.search(search)
-    return results.map(result => result.item)
-  }, [allActivities, search, fuse])
-
-  const totalActivities = filteredActivities.length
-  const totalPages = Math.ceil(totalActivities / itemsPerPage)
+  // Pagination based on filtered activities
+  const totalPages = Math.ceil(filteredActivities.length / itemsPerPage)
 
   // Get current page of activities
   const paginatedActivities = useMemo(() => {
@@ -163,7 +151,7 @@ function App() {
   // Reset to page 1 when search changes
   useEffect(() => {
     setCurrentPage(1)
-  }, [search])
+  }, [searchQuery])
 
   const handleActivityClick = async (activity: Activity) => {
     if (!currentProject) return
@@ -790,21 +778,13 @@ function App() {
                       + New Activity
                     </button>
                   </div>
-                  <input
-                    type="text"
-                    placeholder="Search activities..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    data-testid="activities-search-input"
+                  <ActivitySearchInput
+                    value={searchQuery}
+                    onChange={setSearchQuery}
+                    filteredCount={filteredActivities.length}
+                    totalCount={totalActivitiesCount}
+                    isSearching={isSearching}
                   />
-                  <div className="text-xs text-gray-500 mt-2">
-                    {search ? (
-                      <>Found {filteredActivities.length} of {allActivities.length} activities</>
-                    ) : (
-                      <>{allActivities.length} activities total</>
-                    )}
-                  </div>
                 </div>
 
                 {/* Activities List */}
@@ -819,7 +799,7 @@ function App() {
                   ) : paginatedActivities.length === 0 ? (
                     <div className="flex items-center justify-center h-full text-gray-500">
                       <div className="text-center">
-                        <p>{search ? 'No activities match your search' : 'No activities found'}</p>
+                        <p>{isSearching ? 'No activities match your search' : 'No activities found'}</p>
                       </div>
                     </div>
                   ) : (
@@ -872,7 +852,7 @@ function App() {
                 </div>
 
                 {/* Pagination */}
-                {totalActivities > itemsPerPage && !loadingActivities && (
+                {filteredActivities.length > itemsPerPage && !loadingActivities && (
                   <div className="border-t p-3 flex items-center justify-between bg-gray-50 flex-shrink-0">
                     <div className="text-xs text-gray-600">
                       Page {currentPage} of {totalPages}
