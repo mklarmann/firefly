@@ -17,6 +17,7 @@ import { DatabasesPanel } from '@/components/DatabasesPanel'
 import { ActivitiesPanel } from '@/components/ActivitiesPanel'
 import { ActivityDetailSheet } from '@/components/ActivityDetailSheet'
 import { useActivitySearch } from '@/hooks/useActivitySearch'
+import { useDatabaseSelection } from '@/hooks/useDatabaseSelection'
 import { ActivitySearchInput } from '@/components/ActivitySearchInput'
 import { type ActivityFilterState } from '@/components/ActivityFilters'
 
@@ -29,7 +30,7 @@ export function BrowserV1() {
     isLoading,
     error,
   } = useAppStore()
-  const [selectedDatabase, setSelectedDatabase] = useState<string>('')
+  const { selectedDatabase, setSelectedDatabase } = useDatabaseSelection()
   const [allActivities, setAllActivities] = useState<Activity[]>([])
   const [loadingActivities, setLoadingActivities] = useState(false)
 

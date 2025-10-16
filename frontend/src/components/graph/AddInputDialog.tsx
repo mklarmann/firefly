@@ -42,6 +42,7 @@ import { cn } from '@/lib/utils'
 import { api } from '@/services/api'
 import type { Activity, Database } from '@/types/api'
 import { useActivitySearch } from '@/hooks/useActivitySearch'
+import { useDatabaseSelection } from '@/hooks/useDatabaseSelection'
 
 interface AddInputDialogProps {
   open: boolean
@@ -65,7 +66,10 @@ export function AddInputDialog({
   const [mode, setMode] = useState<'existing' | 'new' | 'biosphere'>('existing')
 
   // Existing activity selection
-  const [selectedDatabase, setSelectedDatabase] = useState<string>('')
+  const {
+    selectedDatabase,
+    setSelectedDatabase,
+  } = useDatabaseSelection()
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null)
   const [activityOpen, setActivityOpen] = useState(false)
   const [allActivities, setAllActivities] = useState<Activity[]>([])
@@ -82,14 +86,20 @@ export function AddInputDialog({
   })
 
   // New activity creation
-  const [newDatabase, setNewDatabase] = useState<string>('')
+  const {
+    selectedDatabase: newDatabase,
+    setSelectedDatabase: setNewDatabase,
+  } = useDatabaseSelection()
   const [newCode, setNewCode] = useState<string>('')
   const [newName, setNewName] = useState<string>('')
   const [newUnit, setNewUnit] = useState<string>('kilogram')
   const [newLocation, setNewLocation] = useState<string>('GLO')
 
   // Biosphere flow selection
-  const [biosphereDatabase, setBiosphereDatabase] = useState<string>('')
+  const {
+    selectedDatabase: biosphereDatabase,
+    setSelectedDatabase: setBiosphereDatabase,
+  } = useDatabaseSelection()
   const [selectedBiosphereFlow, setSelectedBiosphereFlow] = useState<Activity | null>(null)
   const [biosphereFlowOpen, setBiosphereFlowOpen] = useState(false)
   const [allBiosphereFlows, setAllBiosphereFlows] = useState<Activity[]>([])
@@ -175,7 +185,14 @@ export function AddInputDialog({
         setBiosphereDatabase(biosphereDb.name)
       }
     }
-  }, [open, sourceNodeId, databases])
+  }, [
+    open,
+    sourceNodeId,
+    databases,
+    setSelectedDatabase,
+    setNewDatabase,
+    setBiosphereDatabase,
+  ])
 
   // Reset state when dialog opens/closes
   useEffect(() => {
@@ -193,7 +210,14 @@ export function AddInputDialog({
       setSelectedBiosphereFlow(null)
       setBiosphereSearchQuery('')
     }
-  }, [open, setActivitySearchQuery, setBiosphereSearchQuery])
+  }, [
+    open,
+    setActivitySearchQuery,
+    setBiosphereSearchQuery,
+    setSelectedDatabase,
+    setNewDatabase,
+    setBiosphereDatabase,
+  ])
 
   const handleSelectExisting = () => {
     if (selectedActivity) {

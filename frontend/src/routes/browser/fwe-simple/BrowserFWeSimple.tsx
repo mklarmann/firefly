@@ -10,6 +10,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { useAppStore } from '@/stores/appStore'
+import { useDatabaseSelection } from '@/hooks/useDatabaseSelection'
 import { api } from '@/services/api'
 import type { Activity, ActivityDetail } from '@/types/api'
 import { DatabasesPanel } from '@/components/DatabasesPanel'
@@ -21,7 +22,7 @@ import type { ActivityFilterState } from '@/components/ActivityFilters'
 
 export function BrowserFWeSimple() {
   const { currentProject, databases, fetchProjects, isLoading, error } = useAppStore()
-  const [selectedDatabase, setSelectedDatabase] = useState<string>('')
+  const { selectedDatabase, setSelectedDatabase } = useDatabaseSelection()
   const [allActivities, setAllActivities] = useState<Activity[]>([])
   const [loadingActivities, setLoadingActivities] = useState(false)
 

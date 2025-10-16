@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import { Package, Loader2, Plus } from 'lucide-react'
 import { api } from '@/services/api'
 import { useAppStore } from '@/stores/appStore'
+import { useDatabaseSelection } from '@/hooks/useDatabaseSelection'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { Activity } from '@/types/api'
 
@@ -26,8 +27,11 @@ export const GroupDialog: React.FC<GroupDialogProps> = ({
   onGroupCreated,
 }) => {
   const { databases, fetchDatabases } = useAppStore()
+  const {
+    selectedDatabase: targetDatabase,
+    setSelectedDatabase: setTargetDatabase,
+  } = useDatabaseSelection()
   const [activityName, setActivityName] = useState('')
-  const [targetDatabase, setTargetDatabase] = useState('')
   const [location, setLocation] = useState('GLO')
   const [unit, setUnit] = useState('unit')
   const [isCreating, setIsCreating] = useState(false)
@@ -40,12 +44,6 @@ export const GroupDialog: React.FC<GroupDialogProps> = ({
       !db.name.toLowerCase().includes('biosphere') &&
       !db.name.toLowerCase().includes('ecoinvent')
   )
-
-  useEffect(() => {
-    if (isOpen && userDatabases.length > 0 && !targetDatabase) {
-      setTargetDatabase(userDatabases[0].name)
-    }
-  }, [isOpen, userDatabases, targetDatabase])
 
   const handleCreateGroup = async () => {
     if (!activityName.trim()) {

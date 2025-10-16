@@ -33,6 +33,7 @@ import {
   type ForceLink,
 } from 'd3-force'
 import { useAppStore } from '@/stores/appStore'
+import { useDatabaseSelection } from '@/hooks/useDatabaseSelection'
 import { api } from '@/services/api'
 import type { Activity, ActivityDetail } from '@/types/api'
 import { Button } from '@/components/ui/button'
@@ -97,11 +98,17 @@ function ActivityGraphInner() {
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null)
 
   // Separate state for "Open Activity" panel (UI state)
-  const [openSelectedDatabase, setOpenSelectedDatabase] = useState<string>('')
+  const {
+    selectedDatabase: openSelectedDatabase,
+    setSelectedDatabase: setOpenSelectedDatabase,
+  } = useDatabaseSelection()
   const [openSelectedActivity, setOpenSelectedActivity] = useState<Activity | null>(null)
 
   // Separate state for "Add Activity" panel (UI state)
-  const [addSelectedDatabase, setAddSelectedDatabase] = useState<string>('')
+  const {
+    selectedDatabase: addSelectedDatabase,
+    setSelectedDatabase: setAddSelectedDatabase,
+  } = useDatabaseSelection()
   const [addSelectedActivity, setAddSelectedActivity] = useState<Activity | null>(null)
 
   // Track which sheet is open (for controlling open/close behavior)
@@ -1554,7 +1561,7 @@ function ActivityGraphInner() {
       setAddSelectedDatabase(selectedActivity.database)
       setAddSelectedActivity(null) // Reset activity selection
     }
-  }, [isAddSheetOpen, selectedActivity])
+  }, [isAddSheetOpen, selectedActivity, setAddSelectedDatabase])
 
   // Reset add panel's activity selection when add sheet opens
   useEffect(() => {
