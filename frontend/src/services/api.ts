@@ -3,6 +3,7 @@
  */
 import axios, { AxiosError } from 'axios'
 import { invoke } from '@tauri-apps/api/core'
+import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
 import { useAppStore } from '@/stores/appStore'
 import type {
   Project,
@@ -27,6 +28,49 @@ import type {
 
 // Check if running in Tauri
 const isTauri = '__TAURI_INTERNALS__' in window
+
+// Tauri HTTP adapter for axios
+const tauriHttpAdapter = async (config: any) => {
+  // Build full URL from baseURL + url
+  let fullUrl = config.url
+  if (config.baseURL && !config.url.startsWith('http')) {
+    fullUrl = config.baseURL + config.url
+  }
+
+  console.log('[Tauri HTTP] Making request:', config.method, fullUrl)
+  console.log('[Tauri HTTP] Headers:', config.headers)
+
+  try {
+    const response = await tauriFetch(fullUrl, {
+      method: config.method?.toUpperCase() || 'GET',
+      headers: config.headers || {},
+      body: config.data ? JSON.stringify(config.data) : undefined,
+    })
+
+    console.log('[Tauri HTTP] Response status:', response.status)
+
+    const data = await response.json()
+    console.log('[Tauri HTTP] Response data:', data)
+
+    return {
+      data,
+      status: response.status,
+      statusText: response.statusText || String(response.status),
+      headers: Object.fromEntries(response.headers.entries()),
+      config,
+      request: {},
+    }
+  } catch (error: any) {
+    console.error('[Tauri HTTP] Request failed:', error)
+    throw {
+      config,
+      code: error.code || 'ERR_NETWORK',
+      message: error.message || 'Network Error',
+      request: {},
+      response: error.response,
+    }
+  }
+}
 
 // Backend configuration from Tauri
 interface BackendConfig {
@@ -72,6 +116,8 @@ const apiClient = axios.create({
     'Content-Type': 'application/json',
   },
   timeout: 30000, // 30 seconds
+  // Use Tauri HTTP adapter when running in Tauri
+  adapter: isTauri ? tauriHttpAdapter : undefined,
 })
 
 // Request interceptor to set the backend URL dynamically and add JWT token
