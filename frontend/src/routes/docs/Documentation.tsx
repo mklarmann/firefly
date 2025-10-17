@@ -1039,32 +1039,32 @@ npm run tauri:dev`}</code>
           <CardDescription>Scan the QR code or visit the URL directly</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-col md:flex-row items-center gap-6">
-            <div className="flex-shrink-0">
+          <div className="flex flex-col items-center gap-6">
+            <div className="flex-shrink-0 flex justify-center w-full">
               <img
                 src="/qr-code.svg"
                 alt="QR Code for http://brightway.eaternity.ch"
-                className="w-48 h-48 md:w-64 md:h-64 border-4 border-primary/20 rounded-lg shadow-md"
+                className="w-full max-w-md aspect-square border-4 border-primary/20 rounded-lg shadow-lg"
               />
             </div>
-            <div className="flex-1 space-y-4">
+            <div className="w-full space-y-4 text-center">
               <div>
-                <p className="text-sm text-muted-foreground mb-2">
+                <p className="text-sm text-muted-foreground mb-3">
                   The production application is hosted at:
                 </p>
                 <a
                   href="http://brightway.eaternity.ch"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium"
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium text-lg"
                 >
-                  <Globe className="h-4 w-4" />
+                  <Globe className="h-5 w-5" />
                   http://brightway.eaternity.ch
-                  <ExternalLink className="h-4 w-4" />
+                  <ExternalLink className="h-5 w-5" />
                 </a>
               </div>
-              <div className="p-3 bg-muted/30 rounded-lg">
-                <p className="text-xs text-muted-foreground">
+              <div className="p-4 bg-muted/30 rounded-lg max-w-2xl mx-auto">
+                <p className="text-sm text-muted-foreground">
                   <strong>Note:</strong> The production deployment includes all features from this documentation.
                   Simply scan the QR code with your mobile device or visit the URL on any device.
                 </p>
