@@ -868,25 +868,28 @@ release:linux:
       - frontend/src-tauri/target/release/bundle/deb/*.deb
     expire_in: 7 days
 
-# Publish GitLab Release with all platform builds
-# Uses GitLab release-cli to create releases with proper asset links
-release:publish:
+# Upload release artifacts to GitLab Generic Package Registry
+# This provides permanent download URLs that don't expire
+release:upload:
   stage: release
-  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  image: curlimages/curl:latest
   needs:
     - release:macos
     - release:windows
     - release:linux
   when: manual
+  before_script:
+    - apk add --no-cache jq
   script:
-    - echo "Creating GitLab Release with asset links..."
+    - echo "Uploading release artifacts to Generic Package Registry..."
 
-    # Get version from package.json (stored in artifacts)
+    # Get version from package.json
     - cd frontend
-    - export VERSION=$(cat package.json | grep '"version"' | head -1 | cut -d'"' -f4)
+    - export VERSION=$(cat package.json | jq -r '.version')
     - export TAG="v${VERSION}"
     - cd ..
-    - echo "Release version: ${TAG}"
+    - echo "Version: ${VERSION}"
+    - echo "Tag: ${TAG}"
 
     # Find artifact files
     - export MACOS_DMG=$(find frontend/src-tauri/target/release/bundle/dmg/ -name "*.dmg" | head -1)
@@ -897,8 +900,80 @@ release:publish:
     - echo "  macOS: ${MACOS_DMG}"
     - echo "  Windows: ${WINDOWS_MSI}"
     - echo "  Linux: ${LINUX_DEB}"
+
+    # Upload macOS .dmg
+    - |
+      if [ -f "${MACOS_DMG}" ]; then
+        MACOS_FILENAME="Activity-Browser-${VERSION}-macos-universal.dmg"
+        echo "Uploading ${MACOS_FILENAME}..."
+        curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+             --upload-file "${MACOS_DMG}" \
+             "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/${MACOS_FILENAME}"
+        echo "✓ macOS upload complete"
+      fi
+
+    # Upload Windows .msi
+    - |
+      if [ -f "${WINDOWS_MSI}" ]; then
+        WINDOWS_FILENAME="Activity-Browser-${VERSION}-windows-x64.msi"
+        echo "Uploading ${WINDOWS_FILENAME}..."
+        curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+             --upload-file "${WINDOWS_MSI}" \
+             "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/${WINDOWS_FILENAME}"
+        echo "✓ Windows upload complete"
+      fi
+
+    # Upload Linux .deb
+    - |
+      if [ -f "${LINUX_DEB}" ]; then
+        LINUX_FILENAME="activity-browser_${VERSION}_amd64.deb"
+        echo "Uploading ${LINUX_FILENAME}..."
+        curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+             --upload-file "${LINUX_DEB}" \
+             "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/${LINUX_FILENAME}"
+        echo "✓ Linux upload complete"
+      fi
+
+    - echo ""
+    - echo "All artifacts uploaded to Generic Package Registry!"
+    - echo "Permanent download URLs:"
+    - echo "  macOS: ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/Activity-Browser-${VERSION}-macos-universal.dmg"
+    - echo "  Windows: ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/Activity-Browser-${VERSION}-windows-x64.msi"
+    - echo "  Linux: ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/activity-browser_${VERSION}_amd64.deb"
+
+# Publish GitLab Release with permanent download links
+# Uses GitLab release-cli to create releases with proper asset links
+release:publish:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs:
+    - release:upload
+  when: manual
+  before_script:
+    - apk add --no-cache jq
+  script:
+    - echo "Creating GitLab Release..."
+
+    # Get version from frontend/package.json (from artifacts)
+    - cd frontend
+    - export VERSION=$(cat package.json | jq -r '.version')
+    - export TAG="v${VERSION}"
+    - cd ..
+    - echo "Version: ${VERSION}"
+    - echo "Tag: ${TAG}"
+
+    # Construct permanent package URLs
+    - export BASE_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}"
+    - export MACOS_URL="${BASE_URL}/Activity-Browser-${VERSION}-macos-universal.dmg"
+    - export WINDOWS_URL="${BASE_URL}/Activity-Browser-${VERSION}-windows-x64.msi"
+    - export LINUX_URL="${BASE_URL}/activity-browser_${VERSION}_amd64.deb"
+
+    - echo "Release assets will link to:"
+    - echo "  macOS: ${MACOS_URL}"
+    - echo "  Windows: ${WINDOWS_URL}"
+    - echo "  Linux: ${LINUX_URL}"
   release:
-    tag_name: 'v${VERSION}'
+    tag_name: '${TAG}'
     name: 'Brightway Firefly ${TAG}'
     description: |
       ## Brightway Firefly ${TAG}
@@ -946,11 +1021,11 @@ release:publish:
     assets:
       links:
         - name: 'Activity-Browser-${VERSION}-macos-universal.dmg'
-          url: '${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/${MACOS_DMG}'
+          url: '${MACOS_URL}'
           link_type: 'package'
         - name: 'Activity-Browser-${VERSION}-windows-x64.msi'
-          url: '${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/${WINDOWS_MSI}'
+          url: '${WINDOWS_URL}'
           link_type: 'package'
         - name: 'activity-browser_${VERSION}_amd64.deb'
-          url: '${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/${LINUX_DEB}'
+          url: '${LINUX_URL}'
           link_type: 'package'

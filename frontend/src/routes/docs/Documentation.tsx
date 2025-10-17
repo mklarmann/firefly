@@ -913,29 +913,29 @@ function GettingStartedSection() {
               <CardDescription>Pre-built installers for all platforms</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <p>Download the official installer for your platform:</p>
+              <p>Download the latest installer for your platform:</p>
               <div className="grid gap-3">
                 {[
                   {
                     platform: 'macOS',
-                    file: 'Activity-Browser-0.1.0-macos-universal.dmg',
+                    file: 'Latest macOS Installer (.dmg)',
                     desc: 'Apple Silicon + Intel universal binary',
-                    url: 'https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/v0.1.0/downloads/Activity-Browser-0.1.0-macos-universal.dmg',
+                    url: 'https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/permalink/latest/downloads/binaries/Activity-Browser-macos-universal.dmg',
                     note: 'Right-click → Open first time to bypass Gatekeeper'
                   },
                   {
                     platform: 'Windows',
-                    file: 'Activity-Browser-0.1.0-windows-x64.msi',
+                    file: 'Latest Windows Installer (.msi)',
                     desc: 'Windows 10/11 (x64)',
-                    url: 'https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/v0.1.0/downloads/Activity-Browser-0.1.0-windows-x64.msi',
+                    url: 'https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/permalink/latest/downloads/binaries/Activity-Browser-windows-x64.msi',
                     note: null
                   },
                   {
                     platform: 'Linux',
-                    file: 'activity-browser_0.1.0_amd64.deb',
+                    file: 'Latest Linux Package (.deb)',
                     desc: 'Debian/Ubuntu (x64)',
-                    url: 'https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/v0.1.0/downloads/activity-browser_0.1.0_amd64.deb',
-                    note: 'Install with: sudo dpkg -i activity-browser_0.1.0_amd64.deb'
+                    url: 'https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/permalink/latest/downloads/binaries/activity-browser_amd64.deb',
+                    note: 'Install with: sudo dpkg -i activity-browser_*_amd64.deb'
                   },
                 ].map((item, i) => (
                   <div key={i} className="p-4 bg-muted/30 rounded-lg hover:bg-muted/50 transition-colors">
@@ -963,6 +963,26 @@ function GettingStartedSection() {
                     </div>
                   </div>
                 ))}
+              </div>
+
+              <div className="p-4 bg-blue-500/10 border border-blue-500/30 rounded-lg">
+                <div className="flex items-start gap-3">
+                  <AlertCircle className="h-5 w-5 text-blue-500 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <div className="font-medium mb-1 text-sm">Always Up-to-Date</div>
+                    <p className="text-xs text-muted-foreground">
+                      These links automatically point to the latest release. For specific versions or release notes, visit the{' '}
+                      <a
+                        href="https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:text-primary/80 transition-colors underline"
+                      >
+                        Releases page
+                      </a>.
+                    </p>
+                  </div>
+                </div>
               </div>
 
               <div className="p-4 bg-gradient-to-br from-primary/5 to-transparent border border-primary/20 rounded-lg">
