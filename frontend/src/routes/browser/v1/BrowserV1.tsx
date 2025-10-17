@@ -61,6 +61,9 @@ export function BrowserV1() {
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [isSheetOpen, setIsSheetOpen] = useState(false)
 
+  // Create database dialog state
+  const [createDatabaseDialogOpen, setCreateDatabaseDialogOpen] = useState(false)
+
   // Debug: Log when isSheetOpen or selectedActivity changes
   useEffect(() => {
     console.log('[BrowserV1] isSheetOpen changed to:', isSheetOpen)
@@ -169,6 +172,8 @@ export function BrowserV1() {
             selectedDatabase={selectedDatabase}
             onSelectDatabase={setSelectedDatabase}
             onDatabaseCreated={handleDatabaseCreated}
+            createDialogOpen={createDatabaseDialogOpen}
+            onCreateDialogChange={setCreateDatabaseDialogOpen}
           />
         )}
 
