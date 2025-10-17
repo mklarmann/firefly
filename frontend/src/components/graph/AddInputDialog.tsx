@@ -291,11 +291,13 @@ export function AddInputDialog({
                         <Loader2 className="h-4 w-4 animate-spin" />
                         Loading activities...
                       </div>
+                    ) : activitySearchQuery.length < 2 ? (
+                      <div className="p-4 text-center text-sm text-slate-500">
+                        Type at least 2 characters to search
+                      </div>
                     ) : searchedActivities.length === 0 ? (
                       <div className="p-4 text-center text-sm text-slate-500">
-                        {activitySearchQuery.length >= 2
-                          ? 'No activities found.'
-                          : 'Type at least 2 characters to search'}
+                        No activities found.
                       </div>
                     ) : (
                       searchedActivities.slice(0, 50).map((activity) => (
