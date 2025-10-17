@@ -1,6 +1,7 @@
 """Main FastAPI application."""
 
 import logging
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -18,36 +19,11 @@ logger = logging.getLogger(__name__)
 
 settings = get_settings()
 
-# Create FastAPI app
-app = FastAPI(
-    title=settings.PROJECT_NAME,
-    version=settings.VERSION,
-    description="REST API for Brightway LCA Activity Browser",
-    openapi_url=f"{settings.API_V1_STR}/openapi.json",
-)
 
-# Configure CORS
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[settings.BACKEND_CORS_ORIGINS],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-# Include API routers
-app.include_router(auth.router, prefix=settings.API_V1_STR, tags=["Authentication"])
-app.include_router(projects.router, prefix=settings.API_V1_STR)
-app.include_router(databases.router, prefix=settings.API_V1_STR)
-app.include_router(activities.router, prefix=settings.API_V1_STR)
-app.include_router(calculations.router, prefix=settings.API_V1_STR)
-app.include_router(permissions.router, prefix=settings.API_V1_STR)
-
-
-@app.on_event("startup")
-async def startup_event():
-    """Run on application startup."""
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Manage application lifespan events."""
+    # Startup
     logger.info(f"Starting {settings.PROJECT_NAME} v{settings.VERSION}")
     logger.info(f"Brightway directory: {settings.BRIGHTWAY2_DIR}")
     logger.info(f"Multi-user mode: {'enabled' if settings.MULTI_USER else 'disabled'}")
@@ -79,10 +55,9 @@ async def startup_event():
         except Exception as e:
             logger.error(f"Failed to initialize brightway: {e}")
 
+    yield
 
-@app.on_event("shutdown")
-async def shutdown_event():
-    """Run on application shutdown."""
+    # Shutdown
     logger.info("Shutting down application")
 
     if settings.MULTI_USER:
@@ -93,6 +68,34 @@ async def shutdown_event():
             logger.info("Process manager stopped successfully")
         except Exception as e:
             logger.error(f"Failed to stop process manager: {e}")
+
+
+# Create FastAPI app
+app = FastAPI(
+    title=settings.PROJECT_NAME,
+    version=settings.VERSION,
+    description="REST API for Brightway LCA Activity Browser",
+    openapi_url=f"{settings.API_V1_STR}/openapi.json",
+    lifespan=lifespan,
+)
+
+# Configure CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.BACKEND_CORS_ORIGINS],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# Include API routers
+app.include_router(auth.router, prefix=settings.API_V1_STR, tags=["Authentication"])
+app.include_router(projects.router, prefix=settings.API_V1_STR)
+app.include_router(databases.router, prefix=settings.API_V1_STR)
+app.include_router(activities.router, prefix=settings.API_V1_STR)
+app.include_router(calculations.router, prefix=settings.API_V1_STR)
+app.include_router(permissions.router, prefix=settings.API_V1_STR)
 
 
 @app.get("/health")
