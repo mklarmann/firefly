@@ -1044,7 +1044,7 @@ npm run tauri:dev`}</code>
               <img
                 src="/qr-code.svg"
                 alt="QR Code for http://brightway.eaternity.ch"
-                className="w-full aspect-square border-4 border-primary/20 rounded-lg shadow-lg"
+                className="w-full aspect-square"
               />
             </div>
             <div className="w-full space-y-4 text-center">
