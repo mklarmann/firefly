@@ -79,9 +79,11 @@ export function Documentation() {
       <div className="w-72 bg-card border rounded-lg p-6 space-y-6 shadow-sm">
         <div className="space-y-2">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-primary/10 rounded-lg">
-              <Book className="h-5 w-5 text-primary" />
-            </div>
+            <img
+              src="/src-tauri/icons/firefly-3.webp"
+              alt="Brightway Firefly Logo"
+              className="h-12 w-12 rounded-lg"
+            />
             <div>
               <h2 className="font-bold text-lg">Documentation</h2>
               <p className="text-xs text-muted-foreground">Brightway Firefly</p>
@@ -199,10 +201,12 @@ function IntroductionSection() {
   return (
     <div className="space-y-6">
       <div>
-        <div className="flex items-center gap-3 mb-4">
-          <div className="p-3 bg-primary/10 rounded-xl">
-            <Home className="h-7 w-7 text-primary" />
-          </div>
+        <div className="flex items-center gap-4 mb-4">
+          <img
+            src="/src-tauri/icons/firefly-3.webp"
+            alt="Brightway Firefly Logo"
+            className="h-20 w-20 rounded-xl"
+          />
           <div>
             <h1 className="text-4xl font-bold mb-1">Introduction</h1>
             <p className="text-muted-foreground">Welcome to Brightway Firefly</p>
