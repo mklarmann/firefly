@@ -53,7 +53,8 @@ if (-not (Test-Path $BINARIES_DIR)) {
 }
 
 # Copy the binary with the platform-specific name that Tauri expects
-$BINARY_NAME = "activity_browser_backend-$TARGET_TRIPLE.exe"
+# Tauri expects the binary name to match the externalBin config in tauri.conf.json
+$BINARY_NAME = "brightway_firefly_backend-$TARGET_TRIPLE.exe"
 Copy-Item "dist\activity_browser_backend.exe" "$BINARIES_DIR\$BINARY_NAME" -Force
 
 # Get binary size for reporting
