@@ -612,6 +612,13 @@ class BrightwayWorker:
                     code = activity.get("code", "").lower()
 
                     if search_lower in name or search_lower in code:
+                        # Extract categories for biosphere flows
+                        categories = activity.get("categories", None)
+                        if categories:
+                            categories = (
+                                list(categories) if isinstance(categories, tuple) else categories
+                            )
+
                         results.append(
                             {
                                 "key": activity.key,
@@ -620,6 +627,7 @@ class BrightwayWorker:
                                 "unit": activity.get("unit", ""),
                                 "location": activity.get("location", ""),
                                 "database": db_name,
+                                "categories": categories,
                             }
                         )
                         count += 1

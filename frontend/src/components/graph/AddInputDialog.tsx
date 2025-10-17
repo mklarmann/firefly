@@ -298,7 +298,7 @@ export function AddInputDialog({
                           : 'Type at least 2 characters to search'}
                       </div>
                     ) : (
-                      searchedActivities.slice(0, 10000).map((activity) => (
+                      searchedActivities.slice(0, 50).map((activity) => (
                         <div
                           key={`${activity.database}-${activity.code}`}
                           className={`flex items-center justify-between rounded-lg border p-3 hover:bg-slate-50 cursor-pointer transition-colors ${
@@ -445,7 +445,7 @@ export function AddInputDialog({
                           : 'Type at least 2 characters to search'}
                       </div>
                     ) : (
-                      searchedBiosphereFlows.slice(0, 10000).map((flow) => (
+                      searchedBiosphereFlows.slice(0, 50).map((flow) => (
                         <div
                           key={`${flow.database}-${flow.code}`}
                           className={`flex items-center justify-between rounded-lg border p-3 hover:bg-slate-50 cursor-pointer transition-colors ${
