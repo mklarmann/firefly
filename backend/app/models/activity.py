@@ -19,7 +19,7 @@ class PaginationMeta(BaseModel):
     """Pagination metadata."""
 
     offset: int
-    limit: int
+    limit: Optional[int]  # None means return all items
     total: int
     has_more: bool
 

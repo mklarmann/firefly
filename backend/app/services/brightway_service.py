@@ -105,10 +105,17 @@ class BrightwayService:
         self,
         database_name: str,
         offset: int = 0,
-        limit: int = 100,
+        limit: Optional[int] = None,
         search_term: Optional[str] = None,
     ) -> Dict:
-        """Get paginated activities from database."""
+        """Get paginated activities from database.
+
+        Args:
+            database_name: Name of the database
+            offset: Number of items to skip
+            limit: Maximum number of items to return (None = all activities)
+            search_term: Optional search term to filter by name/code
+        """
         try:
             db = bd.Database(database_name)
             total = len(db)
@@ -131,8 +138,8 @@ class BrightwayService:
                     skipped += 1
                     continue
 
-                # Collect up to limit
-                if count >= limit:
+                # Collect up to limit (if limit is specified)
+                if limit is not None and count >= limit:
                     break
 
                 activities.append(
