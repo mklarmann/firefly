@@ -291,9 +291,9 @@ export function AddInputDialog({
                         <Loader2 className="h-4 w-4 animate-spin" />
                         Loading activities...
                       </div>
-                    ) : activitySearchQuery.length < 2 ? (
+                    ) : activitySearchQuery.length < 2 && allActivities.length > 50 ? (
                       <div className="p-4 text-center text-sm text-slate-500">
-                        Type at least 2 characters to search
+                        Type at least 2 characters to search ({allActivities.length} activities)
                       </div>
                     ) : searchedActivities.length === 0 ? (
                       <div className="p-4 text-center text-sm text-slate-500">
@@ -440,11 +440,13 @@ export function AddInputDialog({
                         <Loader2 className="h-4 w-4 animate-spin" />
                         Loading flows...
                       </div>
+                    ) : biosphereSearchQuery.length < 2 && allBiosphereFlows.length > 50 ? (
+                      <div className="p-4 text-center text-sm text-slate-500">
+                        Type at least 2 characters to search ({allBiosphereFlows.length} flows)
+                      </div>
                     ) : searchedBiosphereFlows.length === 0 ? (
                       <div className="p-4 text-center text-sm text-slate-500">
-                        {biosphereSearchQuery.length >= 2
-                          ? 'No elementary flows found.'
-                          : 'Type at least 2 characters to search'}
+                        No elementary flows found.
                       </div>
                     ) : (
                       searchedBiosphereFlows.slice(0, 50).map((flow) => (
