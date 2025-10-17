@@ -691,6 +691,13 @@ release:windows:
       # Use extended timeout for package downloads in CI environment
       Write-Host "Setting up Python environment with uv..."
       $env:UV_HTTP_TIMEOUT = "120"
+
+      # Clean any existing .venv to avoid Windows symlink permission issues
+      if (Test-Path ".venv") {
+        Write-Host "Removing existing .venv directory..."
+        Remove-Item -Recurse -Force ".venv" -ErrorAction SilentlyContinue
+      }
+
       uv sync
 
       # Run the PowerShell build script (which will also run uv sync, but that's okay - it's cached)
@@ -714,6 +721,26 @@ release:windows:
         Write-Host "✓ Binaries directory exists"
         Write-Host "Contents:"
         Get-ChildItem "../frontend/src-tauri/binaries/" -Recurse
+
+        # Verify the expected binary exists for Windows
+        # Detect which Rust toolchain target (MSVC or GNU)
+        $rustcOutput = rustc -vV | Select-String "host:"
+        if ($rustcOutput -match "msvc") {
+          $EXPECTED_BINARY = "activity_browser_backend-x86_64-pc-windows-msvc.exe"
+        } else {
+          $EXPECTED_BINARY = "activity_browser_backend-x86_64-pc-windows-gnu.exe"
+        }
+        Write-Host "Expected binary: $EXPECTED_BINARY"
+
+        if (Test-Path "../frontend/src-tauri/binaries/$EXPECTED_BINARY") {
+          Write-Host "✓ Expected binary found: $EXPECTED_BINARY"
+          Get-Item "../frontend/src-tauri/binaries/$EXPECTED_BINARY" | Format-List
+        } else {
+          Write-Host "✗ Expected binary NOT found: $EXPECTED_BINARY"
+          Write-Host "Available files:"
+          Get-ChildItem "../frontend/src-tauri/binaries/" -Recurse
+          exit 1
+        }
       } else {
         Write-Host "✗ Binaries directory NOT found!"
         exit 1
@@ -722,6 +749,26 @@ release:windows:
       # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
       cd ../frontend
       npm ci
+
+      # CRITICAL: Verify binary still exists after npm ci
+      Write-Host "`nVerifying binary exists before Tauri build..."
+      $rustcOutput = rustc -vV | Select-String "host:"
+      if ($rustcOutput -match "msvc") {
+        $EXPECTED_BINARY = "activity_browser_backend-x86_64-pc-windows-msvc.exe"
+      } else {
+        $EXPECTED_BINARY = "activity_browser_backend-x86_64-pc-windows-gnu.exe"
+      }
+
+      if (Test-Path "src-tauri/binaries/$EXPECTED_BINARY") {
+        Write-Host "✓ Binary confirmed present: src-tauri/binaries/$EXPECTED_BINARY"
+        Get-Item "src-tauri/binaries/$EXPECTED_BINARY" | Format-List
+      } else {
+        Write-Host "✗ CRITICAL ERROR: Binary missing after npm ci!"
+        Write-Host "Contents of src-tauri/binaries/:"
+        Get-ChildItem "src-tauri/binaries/" -ErrorAction SilentlyContinue
+        exit 1
+      }
+
       npm run tauri build
 
       # List built artifacts
@@ -866,43 +913,164 @@ release:linux:
       - frontend/src-tauri/target/release/bundle/deb/*.deb
     expire_in: 7 days
 
-# Publish GitLab Release with all platform builds
-release:publish:
+# Upload release artifacts to GitLab Generic Package Registry
+# This provides permanent download URLs that don't expire
+release:upload:
   stage: release
-  image: alpine:latest
+  image: curlimages/curl:latest
   needs:
     - release:macos
     - release:windows
     - release:linux
   when: manual
   before_script:
-    - apk add --no-cache curl jq
+    - apk add --no-cache jq
+  script:
+    - echo "Uploading release artifacts to Generic Package Registry..."
+
+    # Get version from package.json
+    - cd frontend
+    - export VERSION=$(cat package.json | jq -r '.version')
+    - export TAG="v${VERSION}"
+    - cd ..
+    - echo "Version - ${VERSION}"
+    - echo "Tag - ${TAG}"
+
+    # Find artifact files
+    - export MACOS_DMG=$(find frontend/src-tauri/target/release/bundle/dmg/ -name "*.dmg" | head -1)
+    - export WINDOWS_MSI=$(find frontend/src-tauri/target/release/bundle/msi/ -name "*.msi" | head -1)
+    - export LINUX_DEB=$(find frontend/src-tauri/target/release/bundle/deb/ -name "*.deb" | head -1)
+
+    - echo "Found artifacts -"
+    - echo "  macOS - ${MACOS_DMG}"
+    - echo "  Windows - ${WINDOWS_MSI}"
+    - echo "  Linux - ${LINUX_DEB}"
+
+    # Upload macOS .dmg
+    - |
+      if [ -f "${MACOS_DMG}" ]; then
+        MACOS_FILENAME="Activity-Browser-${VERSION}-macos-universal.dmg"
+        echo "Uploading ${MACOS_FILENAME}..."
+        curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+             --upload-file "${MACOS_DMG}" \
+             "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/${MACOS_FILENAME}"
+        echo "✓ macOS upload complete"
+      fi
+
+    # Upload Windows .msi
+    - |
+      if [ -f "${WINDOWS_MSI}" ]; then
+        WINDOWS_FILENAME="Activity-Browser-${VERSION}-windows-x64.msi"
+        echo "Uploading ${WINDOWS_FILENAME}..."
+        curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+             --upload-file "${WINDOWS_MSI}" \
+             "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/${WINDOWS_FILENAME}"
+        echo "✓ Windows upload complete"
+      fi
+
+    # Upload Linux .deb
+    - |
+      if [ -f "${LINUX_DEB}" ]; then
+        LINUX_FILENAME="activity-browser_${VERSION}_amd64.deb"
+        echo "Uploading ${LINUX_FILENAME}..."
+        curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+             --upload-file "${LINUX_DEB}" \
+             "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/${LINUX_FILENAME}"
+        echo "✓ Linux upload complete"
+      fi
+
+    - echo ""
+    - echo "All artifacts uploaded to Generic Package Registry!"
+    - echo "Permanent download URLs -"
+    - echo "  macOS - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/Activity-Browser-${VERSION}-macos-universal.dmg"
+    - echo "  Windows - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/Activity-Browser-${VERSION}-windows-x64.msi"
+    - echo "  Linux - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/activity-browser_${VERSION}_amd64.deb"
+
+# Publish GitLab Release with permanent download links
+# Uses GitLab release-cli to create releases with proper asset links
+release:publish:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs:
+    - release:upload
+  when: manual
+  before_script:
+    - apk add --no-cache jq
   script:
     - echo "Creating GitLab Release..."
 
-    # Get version from package.json (stored in artifacts)
+    # Get version from frontend/package.json (from artifacts)
     - cd frontend
-    - export VERSION=$(cat package.json | grep '"version"' | head -1 | cut -d'"' -f4)
+    - export VERSION=$(cat package.json | jq -r '.version')
     - export TAG="v${VERSION}"
     - cd ..
-    - echo "Release version - ${TAG}"
-    - |
-      curl --request POST \
-        --header "PRIVATE-TOKEN: ${CI_JOB_TOKEN}" \
-        --header "Content-Type: application/json" \
-        --data "{
-          \"name\": \"Activity Browser ${TAG}\",
-          \"tag_name\": \"${TAG}\",
-          \"description\": \"## Activity Browser ${TAG}\\n\\nDesktop application for Brightway Life Cycle Assessment.\\n\\n### Downloads\\n\\n- **macOS**: Activity-Browser-${VERSION}-macos-universal.dmg (Apple Silicon + Intel)\\n- **Windows**: Activity-Browser-${VERSION}-windows-x64.msi\\n- **Linux**: activity-browser_${VERSION}_amd64.deb (Debian/Ubuntu)\\n\\n### Installation\\n\\n#### macOS\\n1. Download the .dmg file\\n2. Open it and drag Activity Browser to Applications\\n3. Right-click the app and select Open (first time only)\\n\\n#### Windows\\n1. Download the .msi file\\n2. Run the installer\\n3. Follow the installation wizard\\n\\n#### Linux (Debian/Ubuntu)\\n\`\`\`bash\\nsudo dpkg -i activity-browser_${VERSION}_amd64.deb\\n\`\`\`\\n\\n### What's New\\n\\nSee CHANGELOG.md for detailed release notes.\\n\\n---\\n\\n*Built with Tauri 2.0, React 19, and Brightway2*\",
-          \"assets\": {
-            \"links\": []
-          }
-        }" \
-        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/releases"
+    - echo "Version - ${VERSION}"
+    - echo "Tag - ${TAG}"
 
-    - echo "Release ${TAG} created successfully!"
-    - echo "View it at - ${CI_PROJECT_URL}/-/releases/${TAG}"
-  artifacts:
-    paths:
-      - frontend/src-tauri/target/release/bundle/**/*
-    expire_in: 30 days
+    # Construct permanent package URLs
+    - export BASE_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}"
+    - export MACOS_URL="${BASE_URL}/Activity-Browser-${VERSION}-macos-universal.dmg"
+    - export WINDOWS_URL="${BASE_URL}/Activity-Browser-${VERSION}-windows-x64.msi"
+    - export LINUX_URL="${BASE_URL}/activity-browser_${VERSION}_amd64.deb"
+
+    - echo "Release assets will link to -"
+    - echo "  macOS - ${MACOS_URL}"
+    - echo "  Windows - ${WINDOWS_URL}"
+    - echo "  Linux - ${LINUX_URL}"
+  release:
+    tag_name: '${TAG}'
+    name: 'Brightway Firefly ${TAG}'
+    description: |
+      ## Brightway Firefly ${TAG}
+
+      Desktop application for Brightway Life Cycle Assessment.
+
+      ### Downloads
+
+      Download the installer for your platform from the Assets section below.
+
+      - **macOS**: `.dmg` installer (Apple Silicon + Intel universal binary)
+      - **Windows**: `.msi` installer (x64)
+      - **Linux**: `.deb` package (Debian/Ubuntu, x64)
+
+      ### Installation
+
+      #### macOS
+      1. Download the `.dmg` file from Assets below
+      2. Open it and drag Brightway Firefly to Applications
+      3. **Important**: Right-click the app and select "Open" (first time only) to bypass Gatekeeper
+      4. See [MACOS_INSTALLATION.md](https://gitlab.com/eaternity/brightcon/web-activity-browser/-/blob/main/MACOS_INSTALLATION.md) for detailed instructions
+
+      #### Windows
+      1. Download the `.msi` file from Assets below
+      2. Run the installer
+      3. Follow the installation wizard
+
+      #### Linux (Debian/Ubuntu)
+      ```bash
+      # Download the .deb file from Assets below, then:
+      sudo dpkg -i activity-browser_${VERSION}_amd64.deb
+      ```
+
+      ### What's New
+
+      See [CHANGELOG.md](https://gitlab.com/eaternity/brightcon/web-activity-browser/-/blob/main/CHANGELOG.md) for detailed release notes.
+
+      ### Production Deployment
+
+      The web application is also available at: [http://brightway.eaternity.ch](http://brightway.eaternity.ch)
+
+      ---
+
+      *Built with Tauri 2.1, React 19, and Brightway2 2.4.7*
+    assets:
+      links:
+        - name: 'Activity-Browser-${VERSION}-macos-universal.dmg'
+          url: '${MACOS_URL}'
+          link_type: 'package'
+        - name: 'Activity-Browser-${VERSION}-windows-x64.msi'
+          url: '${WINDOWS_URL}'
+          link_type: 'package'
+        - name: 'activity-browser_${VERSION}_amd64.deb'
+          url: '${LINUX_URL}'
+          link_type: 'package'
