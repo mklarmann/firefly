@@ -692,6 +692,13 @@ release:windows:
       # Use extended timeout for package downloads in CI environment
       Write-Host "Setting up Python environment with uv..."
       $env:UV_HTTP_TIMEOUT = "120"
+
+      # Clean any existing .venv to avoid Windows symlink permission issues
+      if (Test-Path ".venv") {
+        Write-Host "Removing existing .venv directory..."
+        Remove-Item -Recurse -Force ".venv" -ErrorAction SilentlyContinue
+      }
+
       uv sync
 
       # Run the PowerShell build script (which will also run uv sync, but that's okay - it's cached)
@@ -715,6 +722,26 @@ release:windows:
         Write-Host "✓ Binaries directory exists"
         Write-Host "Contents:"
         Get-ChildItem "../frontend/src-tauri/binaries/" -Recurse
+
+        # Verify the expected binary exists for Windows
+        # Detect which Rust toolchain target (MSVC or GNU)
+        $rustcOutput = rustc -vV | Select-String "host:"
+        if ($rustcOutput -match "msvc") {
+          $EXPECTED_BINARY = "activity_browser_backend-x86_64-pc-windows-msvc.exe"
+        } else {
+          $EXPECTED_BINARY = "activity_browser_backend-x86_64-pc-windows-gnu.exe"
+        }
+        Write-Host "Expected binary: $EXPECTED_BINARY"
+
+        if (Test-Path "../frontend/src-tauri/binaries/$EXPECTED_BINARY") {
+          Write-Host "✓ Expected binary found: $EXPECTED_BINARY"
+          Get-Item "../frontend/src-tauri/binaries/$EXPECTED_BINARY" | Format-List
+        } else {
+          Write-Host "✗ Expected binary NOT found: $EXPECTED_BINARY"
+          Write-Host "Available files:"
+          Get-ChildItem "../frontend/src-tauri/binaries/" -Recurse
+          exit 1
+        }
       } else {
         Write-Host "✗ Binaries directory NOT found!"
         exit 1
@@ -723,6 +750,26 @@ release:windows:
       # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
       cd ../frontend
       npm ci
+
+      # CRITICAL: Verify binary still exists after npm ci
+      Write-Host "`nVerifying binary exists before Tauri build..."
+      $rustcOutput = rustc -vV | Select-String "host:"
+      if ($rustcOutput -match "msvc") {
+        $EXPECTED_BINARY = "activity_browser_backend-x86_64-pc-windows-msvc.exe"
+      } else {
+        $EXPECTED_BINARY = "activity_browser_backend-x86_64-pc-windows-gnu.exe"
+      }
+
+      if (Test-Path "src-tauri/binaries/$EXPECTED_BINARY") {
+        Write-Host "✓ Binary confirmed present: src-tauri/binaries/$EXPECTED_BINARY"
+        Get-Item "src-tauri/binaries/$EXPECTED_BINARY" | Format-List
+      } else {
+        Write-Host "✗ CRITICAL ERROR: Binary missing after npm ci!"
+        Write-Host "Contents of src-tauri/binaries/:"
+        Get-ChildItem "src-tauri/binaries/" -ErrorAction SilentlyContinue
+        exit 1
+      }
+
       npm run tauri build
 
       # List built artifacts

@@ -27,6 +27,13 @@ if ($IsWindows -or $env:OS -eq "Windows_NT") {
 
 Write-Host "Target platform: $TARGET_TRIPLE"
 
+# Clean previous virtual environment to avoid Windows symlink permission issues
+Write-Host "Cleaning previous virtual environment..."
+if (Test-Path ".venv") {
+    Write-Host "Removing .venv directory..."
+    Remove-Item -Recurse -Force ".venv" -ErrorAction SilentlyContinue
+}
+
 # Install dependencies
 Write-Host "Installing dependencies with uv..."
 uv sync
