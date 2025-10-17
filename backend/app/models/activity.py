@@ -13,6 +13,7 @@ class Activity(BaseModel):
     unit: str
     location: str
     database: str
+    categories: Optional[List[str]] = None  # For biosphere flows
 
 
 class PaginationMeta(BaseModel):
