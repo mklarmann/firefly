@@ -142,6 +142,15 @@ export function Documentation() {
         {/* Quick Links */}
         <div className="border-t pt-4 space-y-2">
           <a
+            href="http://brightway.eaternity.ch"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 text-xs font-medium text-primary hover:text-primary/80 transition-colors"
+          >
+            <Globe className="h-3 w-3" />
+            Production App
+          </a>
+          <a
             href="http://localhost:8000/docs"
             target="_blank"
             rel="noopener noreferrer"
@@ -1020,6 +1029,50 @@ npm run tauri:dev`}</code>
           </Card>
         </TabsContent>
       </Tabs>
+
+      <Card className="border-primary/30 bg-gradient-to-br from-primary/5 to-transparent">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Globe className="h-5 w-5 text-primary" />
+            Access the Production App
+          </CardTitle>
+          <CardDescription>Scan the QR code or visit the URL directly</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col md:flex-row items-center gap-6">
+            <div className="flex-shrink-0">
+              <img
+                src="/qr-code.svg"
+                alt="QR Code for http://brightway.eaternity.ch"
+                className="w-48 h-48 md:w-64 md:h-64 border-4 border-primary/20 rounded-lg shadow-md"
+              />
+            </div>
+            <div className="flex-1 space-y-4">
+              <div>
+                <p className="text-sm text-muted-foreground mb-2">
+                  The production application is hosted at:
+                </p>
+                <a
+                  href="http://brightway.eaternity.ch"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium"
+                >
+                  <Globe className="h-4 w-4" />
+                  http://brightway.eaternity.ch
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              </div>
+              <div className="p-3 bg-muted/30 rounded-lg">
+                <p className="text-xs text-muted-foreground">
+                  <strong>Note:</strong> The production deployment includes all features from this documentation.
+                  Simply scan the QR code with your mobile device or visit the URL on any device.
+                </p>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card className="border-primary/30">
         <CardHeader>

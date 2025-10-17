@@ -29,6 +29,15 @@ The Brightway Firefly provides an intuitive interface for exploring Brightway pr
 
 Get up and running in 5 minutes!
 
+### Production Deployment
+
+**The application is live at:** [http://brightway.eaternity.ch](http://brightway.eaternity.ch)
+
+<div align="center">
+  <img src="qr-code.svg" alt="QR Code for http://brightway.eaternity.ch" width="300" height="300" />
+  <p><em>Scan with your mobile device to access the app</em></p>
+</div>
+
 ### Desktop Application (macOS, Windows, Linux)
 
 Download pre-built installers from the [Releases page](../../releases):

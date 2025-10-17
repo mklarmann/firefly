@@ -33,7 +33,13 @@ React + TypeScript + Vite frontend for browsing Brightway LCA activities. Availa
 
 ## Quick Start
 
-### Web Application
+### Production Deployment
+
+**The application is live at:** [http://brightway.eaternity.ch](http://brightway.eaternity.ch)
+
+Scan the QR code (in the root directory `qr-code.svg`) with your mobile device to access the production app.
+
+### Web Application (Local Development)
 
 ```bash
 # Install dependencies
