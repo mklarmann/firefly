@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
-import { ChevronRight, Database, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield, Plus, Download, List } from 'lucide-react'
+import { ChevronRight, Database, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield, Plus, Download, List, Loader2 } from 'lucide-react'
 import { NewProjectDialog } from '@/components/NewProjectDialog'
 import {
   Sidebar,
@@ -52,6 +52,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/stores/appStore'
 import { useAuthStore } from '@/stores/authStore'
@@ -402,6 +409,31 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
         onOpenChange={setNewProjectDialogOpen}
         onProjectCreated={handleProjectCreated}
       />
+
+      {/* Backup Progress Dialog */}
+      <Dialog open={isBackingUp} onOpenChange={() => {}}>
+        <DialogContent
+          className="sm:max-w-md"
+          onEscapeKeyDown={(e) => e.preventDefault()}
+          onPointerDownOutside={(e) => e.preventDefault()}
+        >
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Loader2 className="h-5 w-5 animate-spin" />
+              Backing Up Project
+            </DialogTitle>
+            <DialogDescription className="space-y-2 pt-4">
+              <p>Creating backup of <span className="font-semibold">{currentProject?.name}</span>...</p>
+              <p className="text-sm text-muted-foreground">
+                This process may take up to 5 minutes for large projects. Please do not navigate away or close this window.
+              </p>
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex items-center justify-center py-6">
+            <Loader2 className="h-12 w-12 animate-spin text-primary" />
+          </div>
+        </DialogContent>
+      </Dialog>
     </SidebarProvider>
   )
 }
