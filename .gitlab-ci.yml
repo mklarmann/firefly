@@ -554,9 +554,9 @@ release:macos:
         # Verify the expected binary exists
         EXPECTED_ARCH=$(uname -m)
         if [[ "$EXPECTED_ARCH" == "arm64" ]]; then
-          EXPECTED_BINARY="activity_browser_backend-aarch64-apple-darwin"
+          EXPECTED_BINARY="brightway_firefly_backend-aarch64-apple-darwin"
         else
-          EXPECTED_BINARY="activity_browser_backend-x86_64-apple-darwin"
+          EXPECTED_BINARY="brightway_firefly_backend-x86_64-apple-darwin"
         fi
 
         if [ -f "../frontend/src-tauri/binaries/$EXPECTED_BINARY" ]; then
@@ -585,15 +585,14 @@ release:macos:
     - |
       EXPECTED_ARCH=$(uname -m)
       if [[ "$EXPECTED_ARCH" == "arm64" ]]; then
-        EXPECTED_BINARY="activity_browser_backend-aarch64-apple-darwin"
+        EXPECTED_BINARY="brightway_firefly_backend-aarch64-apple-darwin"
       else
-        EXPECTED_BINARY="activity_browser_backend-x86_64-apple-darwin"
+        EXPECTED_BINARY="brightway_firefly_backend-x86_64-apple-darwin"
       fi
 
       if [ -f "src-tauri/binaries/$EXPECTED_BINARY" ]; then
         echo "✓ Binary confirmed present: src-tauri/binaries/$EXPECTED_BINARY"
         ls -lh "src-tauri/binaries/$EXPECTED_BINARY"
-        file "src-tauri/binaries/$EXPECTED_BINARY"
       else
         echo "✗ CRITICAL ERROR: Binary missing after npm ci!"
         echo "Contents of src-tauri/binaries/:"
@@ -817,7 +816,7 @@ release:linux:
         ls -lah ../frontend/src-tauri/binaries/
 
         # Verify the expected binary exists for Linux
-        EXPECTED_BINARY="activity_browser_backend-x86_64-unknown-linux-gnu"
+        EXPECTED_BINARY="brightway_firefly_backend-x86_64-unknown-linux-gnu"
         if [ -f "../frontend/src-tauri/binaries/$EXPECTED_BINARY" ]; then
           echo "✓ Expected binary found: $EXPECTED_BINARY"
           ls -lh "../frontend/src-tauri/binaries/$EXPECTED_BINARY"
@@ -842,11 +841,10 @@ release:linux:
     - echo ""
     - echo "Verifying binary exists before Tauri build..."
     - |
-      EXPECTED_BINARY="activity_browser_backend-x86_64-unknown-linux-gnu"
+      EXPECTED_BINARY="brightway_firefly_backend-x86_64-unknown-linux-gnu"
       if [ -f "src-tauri/binaries/$EXPECTED_BINARY" ]; then
         echo "✓ Binary confirmed present: src-tauri/binaries/$EXPECTED_BINARY"
         ls -lh "src-tauri/binaries/$EXPECTED_BINARY"
-        file "src-tauri/binaries/$EXPECTED_BINARY"
       else
         echo "✗ CRITICAL ERROR: Binary missing after npm ci!"
         echo "Contents of src-tauri/binaries/:"

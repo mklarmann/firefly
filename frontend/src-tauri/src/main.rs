@@ -10,6 +10,7 @@ use std::fs;
 use std::path::PathBuf;
 
 // State to hold the backend process
+#[allow(dead_code)]
 struct BackendProcess(Mutex<Option<Child>>);
 
 // Backend configuration
@@ -166,7 +167,7 @@ fn main() {
                 match event.id().as_ref() {
                     "toggle-devtools" => {
                         println!("[Menu] Toggle devtools requested");
-                        if let Some(window) = app.get_webview_window("main") {
+                        if let Some(_window) = app.get_webview_window("main") {
                             // Use webview introspection to show console logs in terminal
                             println!("[Menu] Devtools toggle - console logs will appear in terminal");
                             println!("[Menu] Devtools not available in Tauri v2 production builds");
@@ -363,7 +364,7 @@ fn main() {
                         println!("[Tauri] Spawning backend sidecar...");
 
                         match sidecar_command.spawn() {
-                            Ok((mut rx, mut child)) => {
+                            Ok((mut rx, _child)) => {
                                 println!("[Tauri] Backend sidecar started successfully");
 
                                 // Spawn a task to handle backend output
