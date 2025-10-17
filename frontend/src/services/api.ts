@@ -261,7 +261,11 @@ export const api = {
 
   async backupProject(projectName: string): Promise<ProjectBackupResponse> {
     const response = await apiClient.post<ProjectBackupResponse>(
-      `/projects/${projectName}/backup`
+      `/projects/${projectName}/backup`,
+      {},
+      {
+        timeout: 300000, // 5 minutes for large projects
+      }
     )
     return response.data
   },
@@ -269,6 +273,7 @@ export const api = {
   async downloadBackup(projectName: string): Promise<Blob> {
     const response = await apiClient.get(`/projects/${projectName}/backup/download`, {
       responseType: 'blob',
+      timeout: 300000, // 5 minutes for downloading large backup files
     })
     return response.data
   },
@@ -291,7 +296,7 @@ export const api = {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
-      timeout: 120000, // 2 minutes for large backup files
+      timeout: 300000, // 5 minutes for large backup files
     })
     return response.data
   },
