@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
-import { ChevronRight, Database, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield, Plus, Download } from 'lucide-react'
+import { ChevronRight, Database, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield, Plus, Download, List } from 'lucide-react'
 import { NewProjectDialog } from '@/components/NewProjectDialog'
 import {
   Sidebar,
@@ -264,8 +264,8 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                               isActive={location.pathname === '/browser/v1'}
                             >
                               <Link to="/browser/v1">
-                                <LayoutGrid className="h-4 w-4" />
-                                <span>Browser v1</span>
+                                <List className="h-4 w-4" />
+                                <span>Activities</span>
                               </Link>
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
@@ -287,18 +287,7 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                             >
                               <Link to="/browser/v4">
                                 <Network className="h-4 w-4" />
-                                <span>Browser v4: Designer</span>
-                              </Link>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                          <SidebarMenuSubItem>
-                            <SidebarMenuSubButton
-                              asChild
-                              isActive={location.pathname === '/browser/fwe-simple'}
-                            >
-                              <Link to="/browser/fwe-simple">
-                                <LayoutGrid className="h-4 w-4" />
-                                <span>Browser FWe Simple</span>
+                                <span>Composer</span>
                               </Link>
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>

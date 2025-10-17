@@ -168,16 +168,14 @@ export function AddActivityDialog({
       );
       
       console.log('Activity copied successfully:', result);
-      
+
       // Show success message and close dialog
       toast.success('Activity copied successfully');
       onOpenChange(false);
-      
-      // Wait a moment before triggering the reload
-      setTimeout(() => {
-        console.log('Calling onActivityAdded callback after successful copy');
-        onActivityAdded();
-      }, 300);
+
+      // Trigger reload immediately - cache is cleared by API call
+      console.log('Calling onActivityAdded callback after successful copy');
+      onActivityAdded();
     } catch (error) {
       console.error('Failed to copy activity:', error);
       toast.error('Failed to copy activity. Please try again.');
