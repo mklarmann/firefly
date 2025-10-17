@@ -38,6 +38,39 @@ export function BackendSettings() {
   // Render check - this should appear immediately when component mounts
   console.log('[BackendSettings] Component rendered, open:', open)
 
+  // Load config on mount so dialog is ready
+  useEffect(() => {
+    const loadInitialConfig = async () => {
+      // Check if we're running in Tauri
+      if (typeof window !== 'undefined' && '__TAURI__' in window) {
+        try {
+          const currentConfig = await invoke<BackendConfig>('get_backend_config')
+          console.log('[BackendSettings] Initial config loaded:', currentConfig)
+          setConfig(currentConfig)
+          setRemoteUrl(currentConfig.remote_url || '')
+        } catch (err) {
+          console.error('[BackendSettings] Failed to load initial config:', err)
+          // Set a default config so dialog can render
+          setConfig({
+            mode: 'bundled',
+            remote_url: '',
+            local_port: 8000,
+          })
+        }
+      } else {
+        // In browser mode, use default config
+        console.log('[BackendSettings] Running in browser mode, using default config')
+        setConfig({
+          mode: 'bundled',
+          remote_url: '',
+          local_port: 8000,
+        })
+      }
+    }
+
+    loadInitialConfig()
+  }, [])
+
   // Listen for settings dialog open event from native menu
   // Only available in Tauri desktop app, not in browser
   useEffect(() => {
@@ -48,25 +81,20 @@ export function BackendSettings() {
       const unlisten = listen('open-backend-settings', async () => {
         console.log('[BackendSettings] Received open-backend-settings event!')
         try {
-          // Load current config when dialog opens
+          // Reload config when dialog opens to ensure it's current
           const currentConfig = await invoke<BackendConfig>('get_backend_config')
-          console.log('[BackendSettings] Loaded config:', currentConfig)
+          console.log('[BackendSettings] Reloaded config:', currentConfig)
           setConfig(currentConfig)
           setRemoteUrl(currentConfig.remote_url || '')
           setError(null)
           setOpen(true)
           console.log('[BackendSettings] Dialog opened')
         } catch (err) {
-          console.error('[BackendSettings] Failed to load backend config:', err)
-          // Set a default config and show error, but still open the dialog
-          setConfig({
-            mode: 'bundled',
-            remote_url: '',
-            local_port: 8000,
-          })
+          console.error('[BackendSettings] Failed to reload backend config:', err)
+          // Use existing config or default, show error
           setError(`Failed to load backend configuration: ${err}`)
           setOpen(true)
-          console.log('[BackendSettings] Dialog opened with default config due to error')
+          console.log('[BackendSettings] Dialog opened with existing/default config due to error')
         }
       })
 
