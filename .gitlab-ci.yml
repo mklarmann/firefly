@@ -888,18 +888,18 @@ release:upload:
     - export VERSION=$(cat package.json | jq -r '.version')
     - export TAG="v${VERSION}"
     - cd ..
-    - echo "Version: ${VERSION}"
-    - echo "Tag: ${TAG}"
+    - echo "Version - ${VERSION}"
+    - echo "Tag - ${TAG}"
 
     # Find artifact files
     - export MACOS_DMG=$(find frontend/src-tauri/target/release/bundle/dmg/ -name "*.dmg" | head -1)
     - export WINDOWS_MSI=$(find frontend/src-tauri/target/release/bundle/msi/ -name "*.msi" | head -1)
     - export LINUX_DEB=$(find frontend/src-tauri/target/release/bundle/deb/ -name "*.deb" | head -1)
 
-    - echo "Found artifacts:"
-    - echo "  macOS: ${MACOS_DMG}"
-    - echo "  Windows: ${WINDOWS_MSI}"
-    - echo "  Linux: ${LINUX_DEB}"
+    - echo "Found artifacts -"
+    - echo "  macOS - ${MACOS_DMG}"
+    - echo "  Windows - ${WINDOWS_MSI}"
+    - echo "  Linux - ${LINUX_DEB}"
 
     # Upload macOS .dmg
     - |
@@ -959,8 +959,8 @@ release:publish:
     - export VERSION=$(cat package.json | jq -r '.version')
     - export TAG="v${VERSION}"
     - cd ..
-    - echo "Version: ${VERSION}"
-    - echo "Tag: ${TAG}"
+    - echo "Version - ${VERSION}"
+    - echo "Tag - ${TAG}"
 
     # Construct permanent package URLs
     - export BASE_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}"
