@@ -36,7 +36,28 @@ if (Test-Path ".venv") {
 
 # Install dependencies
 Write-Host "Installing dependencies with uv..."
-uv sync
+try {
+    uv sync
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "uv sync failed with exit code $LASTEXITCODE"
+        exit 1
+    }
+} catch {
+    Write-Error "Failed to install dependencies: $_"
+    exit 1
+}
+
+# Verify critical packages are installed
+Write-Host "Verifying Python environment..."
+try {
+    uv run python -c "import fastapi; print('FastAPI version:', fastapi.__version__)"
+    uv run python -c "import bw2data; print('Brightway2 installed')"
+    uv run python -c "import numpy; print('NumPy version:', numpy.__version__)"
+    uv run python -c "import PyInstaller; print('PyInstaller version:', PyInstaller.__version__)"
+} catch {
+    Write-Error "Failed to verify Python environment: $_"
+    exit 1
+}
 
 # Clean previous builds
 Write-Host "Cleaning previous builds..."
@@ -45,7 +66,19 @@ if (Test-Path "dist") { Remove-Item -Recurse -Force "dist" }
 
 # Build with PyInstaller using the spec file
 Write-Host "Running PyInstaller..."
-uv run pyinstaller activity_browser_backend.spec --clean
+Write-Host "Note: NumPy warnings about MINGW-W64 are expected on Windows and can be ignored."
+try {
+    uv run pyinstaller activity_browser_backend.spec --clean 2>&1 | Tee-Object -Variable pyinstallerOutput
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "PyInstaller failed with exit code $LASTEXITCODE"
+        Write-Host "PyInstaller output:"
+        Write-Host $pyinstallerOutput
+        exit 1
+    }
+} catch {
+    Write-Error "PyInstaller execution failed: $_"
+    exit 1
+}
 
 # Verify the binary was created
 if (-not (Test-Path "dist/activity_browser_backend.exe")) {
