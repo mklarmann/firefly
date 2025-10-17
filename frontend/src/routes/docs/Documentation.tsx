@@ -79,9 +79,11 @@ export function Documentation() {
       <div className="w-72 bg-card border rounded-lg p-6 space-y-6 shadow-sm">
         <div className="space-y-2">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-primary/10 rounded-lg">
-              <Book className="h-5 w-5 text-primary" />
-            </div>
+            <img
+              src="/src-tauri/icons/firefly-3.webp"
+              alt="Brightway Firefly Logo"
+              className="h-12 w-12 rounded-lg"
+            />
             <div>
               <h2 className="font-bold text-lg">Documentation</h2>
               <p className="text-xs text-muted-foreground">Brightway Firefly</p>
@@ -142,6 +144,15 @@ export function Documentation() {
         {/* Quick Links */}
         <div className="border-t pt-4 space-y-2">
           <a
+            href="http://brightway.eaternity.ch"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 text-xs font-medium text-primary hover:text-primary/80 transition-colors"
+          >
+            <Globe className="h-3 w-3" />
+            Production App
+          </a>
+          <a
             href="http://localhost:8000/docs"
             target="_blank"
             rel="noopener noreferrer"
@@ -164,7 +175,7 @@ export function Documentation() {
 
       {/* Content Area */}
       <div className="flex-1 bg-card border rounded-lg shadow-sm">
-        <ScrollArea className="h-[calc(100vh-8rem)]">
+        <ScrollArea className="h-[calc(100vh-2rem)]">
           <div className="p-8 max-w-5xl">
             {activeSection === 'introduction' && <IntroductionSection />}
             {activeSection === 'motivation' && <MotivationSection />}
@@ -190,10 +201,12 @@ function IntroductionSection() {
   return (
     <div className="space-y-6">
       <div>
-        <div className="flex items-center gap-3 mb-4">
-          <div className="p-3 bg-primary/10 rounded-xl">
-            <Home className="h-7 w-7 text-primary" />
-          </div>
+        <div className="flex items-center gap-4 mb-4">
+          <img
+            src="/src-tauri/icons/firefly-3.webp"
+            alt="Brightway Firefly Logo"
+            className="h-20 w-20 rounded-xl"
+          />
           <div>
             <h1 className="text-4xl font-bold mb-1">Introduction</h1>
             <p className="text-muted-foreground">Welcome to Brightway Firefly</p>
@@ -904,23 +917,97 @@ function GettingStartedSection() {
               <CardDescription>Pre-built installers for all platforms</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <p>Download the appropriate installer for your platform:</p>
+              <p>Download the latest installer for your platform:</p>
               <div className="grid gap-3">
                 {[
-                  { platform: 'macOS', file: '.dmg installer', desc: 'Apple Silicon + Intel' },
-                  { platform: 'Windows', file: '.msi installer', desc: 'Windows 10/11' },
-                  { platform: 'Linux', file: '.deb package', desc: 'Debian/Ubuntu' },
+                  {
+                    platform: 'macOS',
+                    file: 'Latest macOS Installer (.dmg)',
+                    desc: 'Apple Silicon + Intel universal binary',
+                    url: 'https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/permalink/latest/downloads/binaries/Activity-Browser-macos-universal.dmg',
+                    note: 'Right-click → Open first time to bypass Gatekeeper'
+                  },
+                  {
+                    platform: 'Windows',
+                    file: 'Latest Windows Installer (.msi)',
+                    desc: 'Windows 10/11 (x64)',
+                    url: 'https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/permalink/latest/downloads/binaries/Activity-Browser-windows-x64.msi',
+                    note: null
+                  },
+                  {
+                    platform: 'Linux',
+                    file: 'Latest Linux Package (.deb)',
+                    desc: 'Debian/Ubuntu (x64)',
+                    url: 'https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/permalink/latest/downloads/binaries/activity-browser_amd64.deb',
+                    note: 'Install with: sudo dpkg -i activity-browser_*_amd64.deb'
+                  },
                 ].map((item, i) => (
-                  <div key={i} className="p-4 bg-muted/30 rounded-lg">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <div className="font-medium">{item.platform}</div>
-                        <div className="text-sm text-muted-foreground">{item.file} • {item.desc}</div>
+                  <div key={i} className="p-4 bg-muted/30 rounded-lg hover:bg-muted/50 transition-colors">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1">
+                        <div className="font-medium text-lg mb-1">{item.platform}</div>
+                        <div className="text-sm text-muted-foreground mb-2">{item.desc}</div>
+                        <code className="text-xs bg-muted px-2 py-1 rounded">{item.file}</code>
+                        {item.note && (
+                          <div className="flex items-start gap-2 mt-3 p-2 bg-blue-500/10 border border-blue-500/30 rounded">
+                            <AlertCircle className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
+                            <p className="text-xs text-muted-foreground">{item.note}</p>
+                          </div>
+                        )}
                       </div>
-                      <Badge variant="outline">Download</Badge>
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors whitespace-nowrap"
+                      >
+                        <Download className="h-4 w-4" />
+                        Download
+                      </a>
                     </div>
                   </div>
                 ))}
+              </div>
+
+              <div className="p-4 bg-blue-500/10 border border-blue-500/30 rounded-lg">
+                <div className="flex items-start gap-3">
+                  <AlertCircle className="h-5 w-5 text-blue-500 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <div className="font-medium mb-1 text-sm">Always Up-to-Date</div>
+                    <p className="text-xs text-muted-foreground">
+                      These links automatically point to the latest release. For specific versions or release notes, visit the{' '}
+                      <a
+                        href="https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:text-primary/80 transition-colors underline"
+                      >
+                        Releases page
+                      </a>.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 bg-gradient-to-br from-primary/5 to-transparent border border-primary/20 rounded-lg">
+                <div className="flex items-start gap-3">
+                  <Globe className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
+                  <div>
+                    <div className="font-medium mb-1">Web Application (No Installation)</div>
+                    <p className="text-sm text-muted-foreground mb-2">
+                      Prefer not to install? Access the application directly in your browser:
+                    </p>
+                    <a
+                      href="http://brightway.eaternity.ch"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 text-sm text-primary hover:text-primary/80 transition-colors font-medium"
+                    >
+                      <span>http://brightway.eaternity.ch</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -1020,6 +1107,50 @@ npm run tauri:dev`}</code>
           </Card>
         </TabsContent>
       </Tabs>
+
+      <Card className="border-primary/30 bg-gradient-to-br from-primary/5 to-transparent">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Globe className="h-5 w-5 text-primary" />
+            Access the Production App
+          </CardTitle>
+          <CardDescription>Scan the QR code or visit the URL directly</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col items-center gap-6">
+            <div className="w-full">
+              <img
+                src="/qr-code.svg"
+                alt="QR Code for http://brightway.eaternity.ch"
+                className="w-full aspect-square"
+              />
+            </div>
+            <div className="w-full space-y-4 text-center">
+              <div>
+                <p className="text-sm text-muted-foreground mb-3">
+                  The production application is hosted at:
+                </p>
+                <a
+                  href="http://brightway.eaternity.ch"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium text-lg"
+                >
+                  <Globe className="h-5 w-5" />
+                  http://brightway.eaternity.ch
+                  <ExternalLink className="h-5 w-5" />
+                </a>
+              </div>
+              <div className="p-4 bg-muted/30 rounded-lg max-w-2xl mx-auto">
+                <p className="text-sm text-muted-foreground">
+                  <strong>Note:</strong> The production deployment includes all features from this documentation.
+                  Simply scan the QR code with your mobile device or visit the URL on any device.
+                </p>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card className="border-primary/30">
         <CardHeader>

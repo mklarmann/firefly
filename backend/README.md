@@ -13,6 +13,12 @@ FastAPI backend for Brightway LCA web interface.
   - Or via pip: `pip install uv`
   - Docs: https://docs.astral.sh/uv/
 
+## Production Deployment
+
+**The application is live at:** [http://brightway.eaternity.ch](http://brightway.eaternity.ch)
+
+The API documentation for the production deployment is available at: [http://brightway.eaternity.ch/docs](http://brightway.eaternity.ch/docs)
+
 ## Quick Start
 
 ### 1. Install Dependencies with uv

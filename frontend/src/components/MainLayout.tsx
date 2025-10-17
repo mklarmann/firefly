@@ -144,9 +144,11 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" asChild>
                 <Link to="/">
-                  <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                    <Database className="size-4" />
-                  </div>
+                  <img
+                    src="/src-tauri/icons/firefly-3.webp"
+                    alt="Brightway Firefly Logo"
+                    className="size-8 rounded-lg"
+                  />
                   <div className="grid flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-semibold">Brightway Firefly</span>
                     <span className="truncate text-xs">LCA Navigator</span>

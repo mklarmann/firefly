@@ -51,7 +51,14 @@ export function LoginForm({
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
       <Card>
-        <CardHeader>
+        <CardHeader className="text-center">
+          <div className="flex justify-center mb-4">
+            <img
+              src="/src-tauri/icons/firefly-3.webp"
+              alt="Brightway Firefly Logo"
+              className="h-24 w-24 rounded-2xl"
+            />
+          </div>
           <CardTitle className="text-2xl">Brightway Firefly</CardTitle>
           <CardDescription>
             Login to your account or create a new one
