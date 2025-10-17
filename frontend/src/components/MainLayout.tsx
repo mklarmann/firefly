@@ -481,19 +481,21 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                 </>
               )}
             </DialogTitle>
-            <DialogDescription className="space-y-2 pt-4">
+            <div className="space-y-2 pt-4">
               {backupError ? (
                 <>
-                  <p className="text-destructive font-medium">{backupError}</p>
+                  <DialogDescription className="text-destructive font-medium">
+                    {backupError}
+                  </DialogDescription>
                   <p className="text-sm text-muted-foreground">
                     Please check the error message above and try again. If the problem persists, contact your administrator.
                   </p>
                 </>
               ) : (
                 <>
-                  <p>
+                  <DialogDescription>
                     Creating backup of <span className="font-semibold">{currentProject?.name}</span>...
-                  </p>
+                  </DialogDescription>
                   <p className="text-sm text-muted-foreground">
                     This process may take up to 5 minutes for large projects. Your download will start momentarily once the backup is complete.
                   </p>
@@ -502,7 +504,7 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                   </p>
                 </>
               )}
-            </DialogDescription>
+            </div>
           </DialogHeader>
           {backupError ? (
             <div className="flex justify-end gap-2 pt-4">
