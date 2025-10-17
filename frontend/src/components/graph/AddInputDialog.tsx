@@ -291,14 +291,16 @@ export function AddInputDialog({
                         <Loader2 className="h-4 w-4 animate-spin" />
                         Loading activities...
                       </div>
+                    ) : activitySearchQuery.length < 2 && allActivities.length > 50 ? (
+                      <div className="p-4 text-center text-sm text-slate-500">
+                        Type at least 2 characters to search ({allActivities.length} activities)
+                      </div>
                     ) : searchedActivities.length === 0 ? (
                       <div className="p-4 text-center text-sm text-slate-500">
-                        {activitySearchQuery.length >= 2
-                          ? 'No activities found.'
-                          : 'Type at least 2 characters to search'}
+                        No activities found.
                       </div>
                     ) : (
-                      searchedActivities.slice(0, 10000).map((activity) => (
+                      searchedActivities.slice(0, 50).map((activity) => (
                         <div
                           key={`${activity.database}-${activity.code}`}
                           className={`flex items-center justify-between rounded-lg border p-3 hover:bg-slate-50 cursor-pointer transition-colors ${
@@ -438,14 +440,16 @@ export function AddInputDialog({
                         <Loader2 className="h-4 w-4 animate-spin" />
                         Loading flows...
                       </div>
+                    ) : biosphereSearchQuery.length < 2 && allBiosphereFlows.length > 50 ? (
+                      <div className="p-4 text-center text-sm text-slate-500">
+                        Type at least 2 characters to search ({allBiosphereFlows.length} flows)
+                      </div>
                     ) : searchedBiosphereFlows.length === 0 ? (
                       <div className="p-4 text-center text-sm text-slate-500">
-                        {biosphereSearchQuery.length >= 2
-                          ? 'No elementary flows found.'
-                          : 'Type at least 2 characters to search'}
+                        No elementary flows found.
                       </div>
                     ) : (
-                      searchedBiosphereFlows.slice(0, 10000).map((flow) => (
+                      searchedBiosphereFlows.slice(0, 50).map((flow) => (
                         <div
                           key={`${flow.database}-${flow.code}`}
                           className={`flex items-center justify-between rounded-lg border p-3 hover:bg-slate-50 cursor-pointer transition-colors ${
@@ -461,6 +465,11 @@ export function AddInputDialog({
                               <span>•</span>
                               <span>{flow.unit}</span>
                             </div>
+                            {flow.categories && flow.categories.length > 0 && (
+                              <div className="text-xs text-emerald-600 italic mt-1">
+                                {flow.categories.join(' / ')}
+                              </div>
+                            )}
                           </div>
                           {selectedBiosphereFlow?.code === flow.code && (
                             <div className="ml-3 text-xs font-medium text-primary">Selected</div>
