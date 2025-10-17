@@ -936,10 +936,10 @@ release:upload:
 
     - echo ""
     - echo "All artifacts uploaded to Generic Package Registry!"
-    - echo "Permanent download URLs:"
-    - echo "  macOS: ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/Activity-Browser-${VERSION}-macos-universal.dmg"
-    - echo "  Windows: ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/Activity-Browser-${VERSION}-windows-x64.msi"
-    - echo "  Linux: ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/activity-browser_${VERSION}_amd64.deb"
+    - echo "Permanent download URLs -"
+    - echo "  macOS - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/Activity-Browser-${VERSION}-macos-universal.dmg"
+    - echo "  Windows - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/Activity-Browser-${VERSION}-windows-x64.msi"
+    - echo "  Linux - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/activity-browser_${VERSION}_amd64.deb"
 
 # Publish GitLab Release with permanent download links
 # Uses GitLab release-cli to create releases with proper asset links
@@ -968,10 +968,10 @@ release:publish:
     - export WINDOWS_URL="${BASE_URL}/Activity-Browser-${VERSION}-windows-x64.msi"
     - export LINUX_URL="${BASE_URL}/activity-browser_${VERSION}_amd64.deb"
 
-    - echo "Release assets will link to:"
-    - echo "  macOS: ${MACOS_URL}"
-    - echo "  Windows: ${WINDOWS_URL}"
-    - echo "  Linux: ${LINUX_URL}"
+    - echo "Release assets will link to -"
+    - echo "  macOS - ${MACOS_URL}"
+    - echo "  Windows - ${WINDOWS_URL}"
+    - echo "  Linux - ${LINUX_URL}"
   release:
     tag_name: '${TAG}'
     name: 'Brightway Firefly ${TAG}'
