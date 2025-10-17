@@ -29,7 +29,7 @@ app = FastAPI(
 # Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.BACKEND_CORS_ORIGINS,
+    allow_origins=[settings.BACKEND_CORS_ORIGINS],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -99,6 +99,16 @@ async def shutdown_event():
 async def health_check():
     """Health check endpoint."""
     return {"status": "healthy", "version": settings.VERSION, "project": settings.PROJECT_NAME}
+
+
+@app.get(f"{settings.API_V1_STR}/config")
+async def get_config():
+    """Get application configuration."""
+    return {
+        "version": settings.VERSION,
+        "project_name": settings.PROJECT_NAME,
+        "multi_user_mode": settings.MULTI_USER,
+    }
 
 
 @app.get("/")

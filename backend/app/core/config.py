@@ -34,13 +34,8 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "Brightway Firefly"
     VERSION: str = "0.1.0"
 
-    # CORS
-    BACKEND_CORS_ORIGINS: list = [
-        "http://localhost:5173",
-        "http://localhost:5174",
-        "http://localhost:5175",
-        "http://localhost:3000",
-    ]
+    # CORS - Single origin string
+    BACKEND_CORS_ORIGINS: str = "http://localhost:5173"
 
     # Brightway Settings - SINGLE SHARED DIRECTORY
     # Automatically detect platform-specific default location

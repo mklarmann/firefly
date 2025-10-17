@@ -82,7 +82,7 @@ export function AddInputDialog({
     filteredActivities: searchedActivities,
   } = useActivitySearch({
     activities: allActivities,
-    threshold: 0.3,
+    threshold: 0.5,
   })
 
   // New activity creation
@@ -112,7 +112,7 @@ export function AddInputDialog({
     filteredActivities: searchedBiosphereFlows,
   } = useActivitySearch({
     activities: allBiosphereFlows,
-    threshold: 0.3,
+    threshold: 0.5,
   })
 
   // Fetch activities when database changes

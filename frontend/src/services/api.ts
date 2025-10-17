@@ -6,6 +6,10 @@ import { invoke } from '@tauri-apps/api/core'
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
 import { useAppStore } from '@/stores/appStore'
 import type {
+  AppConfig,
+  LoginRequest,
+  RegisterRequest,
+  AuthResponse,
   Project,
   Database,
   ActivityList,
@@ -91,11 +95,12 @@ async function getBackendUrl(): Promise<string> {
       return url
     } catch (error) {
       console.error('[API] Failed to get Tauri backend config, using default:', error)
-      return import.meta.env.VITE_API_URL || 'http://localhost:8000'
+      return import.meta.env.VITE_API_URL || window.location.origin
     }
   }
   // In browser (dev mode with Vite), use proxy or env variable
-  return import.meta.env.VITE_API_URL || 'http://localhost:8000'
+  // If VITE_API_URL is not set, use the same origin as the frontend
+  return import.meta.env.VITE_API_URL || window.location.origin
 }
 
 // Initialize backend URL once at app startup
@@ -194,6 +199,30 @@ export function clearActivityCache(): void {
 }
 
 export const api = {
+  /**
+   * Configuration API
+   */
+  async getConfig(): Promise<AppConfig> {
+    const backendUrl = await initializeBackendUrl()
+    const response = await apiClient.get<AppConfig>('/config', {
+      baseURL: backendUrl,
+    })
+    return response.data
+  },
+
+  /**
+   * Authentication API
+   */
+  async login(data: LoginRequest): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>('/auth/login', data)
+    return response.data
+  },
+
+  async register(data: RegisterRequest): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>('/auth/register', data)
+    return response.data
+  },
+
   /**
    * Projects API
    */

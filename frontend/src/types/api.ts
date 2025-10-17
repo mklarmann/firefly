@@ -2,6 +2,30 @@
  * TypeScript types matching backend Pydantic models
  */
 
+export interface AppConfig {
+  version: string
+  project_name: string
+  multi_user_mode: boolean
+}
+
+export interface LoginRequest {
+  username: string
+  password: string
+}
+
+export interface RegisterRequest {
+  username: string
+  email: string
+  password: string
+}
+
+export interface AuthResponse {
+  access_token: string
+  token_type: string
+  user_id: number
+  username: string
+}
+
 export interface Project {
   name: string
   current: boolean

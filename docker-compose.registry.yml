@@ -1,0 +1,109 @@
+# Docker Compose configuration using pre-built images from GitLab Container Registry
+# Use this for production deployments with CI/CD built images
+
+services:
+  # Backend API service (Production - from GitLab Registry)
+  backend:
+    image: ${BACKEND_IMAGE:-registry.gitlab.com/eaternity/brightcon/web-activity-browser/backend:deployment}
+    container_name: web-activity-browser-backend-prod
+    # No external port exposure - only accessible via nginx proxy
+    expose:
+      - "8000"
+    volumes:
+      # Only mount data directory in production
+      - brightway-data:/root/.local/share/Brightway3
+    environment:
+      - PYTHONUNBUFFERED=1
+      - BRIGHTWAY2_DIR=/root/.local/share/Brightway3
+      - API_V1_STR=/api/v1
+      - BACKEND_CORS_ORIGINS=${CORS_ORIGINS:-http://localhost}
+      # Set these via .env file in production
+      - SECRET_KEY=${SECRET_KEY:-CHANGE_THIS_IN_PRODUCTION}
+      - MULTI_USER=${MULTI_USER:-true}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-CHANGE_THIS}
+    # CRITICAL: Must use 1 worker only - multiprocessing queues don't work across workers!
+    command: ["gunicorn", "app.main:app", "-w", "1", "-k", "uvicorn.workers.UvicornWorker", "-b", "0.0.0.0:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+    networks:
+      - app-network
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  # Frontend production service with Nginx (from GitLab Registry)
+  frontend:
+    image: ${FRONTEND_IMAGE:-registry.gitlab.com/eaternity/brightcon/web-activity-browser/frontend:deployment}
+    container_name: web-activity-browser-frontend-prod
+    # No external port exposure - only accessible via nginx proxy
+    expose:
+      - "80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+    networks:
+      - app-network
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+  # Nginx reverse proxy with SSL termination
+  nginx:
+    image: nginx:alpine
+    container_name: web-activity-browser-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # Nginx configuration
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      # SSL certificates (optional - mount Cloudflare origin certs here)
+      - ${SSL_CERT_PATH:-./nginx/ssl}:/etc/nginx/ssl:ro
+      # Logs
+      - nginx-logs:/var/log/nginx
+    depends_on:
+      - frontend
+      - backend
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+    networks:
+      - app-network
+    restart: always
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  brightway-data:
+    driver: local
+  nginx-logs:
+    driver: local

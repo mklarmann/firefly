@@ -5,6 +5,7 @@
  */
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { api } from '@/services/api'
 
 export interface User {
   user_id: number
@@ -61,20 +62,7 @@ export const useAuthStore = create<AuthState>()(
         set({ isLoading: true, error: null })
 
         try {
-          const response = await fetch('http://localhost:8000/api/v1/auth/login', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ username, password }),
-          })
-
-          if (!response.ok) {
-            const error = await response.json()
-            throw new Error(error.detail || 'Login failed')
-          }
-
-          const data = await response.json()
+          const data = await api.login({ username, password })
 
           // Store token and user
           set({
@@ -101,20 +89,7 @@ export const useAuthStore = create<AuthState>()(
         set({ isLoading: true, error: null })
 
         try {
-          const response = await fetch('http://localhost:8000/api/v1/auth/register', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ username, email, password }),
-          })
-
-          if (!response.ok) {
-            const error = await response.json()
-            throw new Error(error.detail || 'Registration failed')
-          }
-
-          const data = await response.json()
+          const data = await api.register({ username, email, password })
 
           // Store token and user (auto-login after registration)
           set({
