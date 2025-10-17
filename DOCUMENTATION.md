@@ -365,12 +365,24 @@ The multi-user architecture is fully implemented and uses:
 
 #### Option 1: Desktop Application (Easiest)
 
-Download pre-built installers from the [Releases page](../../releases):
+Download pre-built installers from the [GitLab Releases page](https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases):
 
-- **macOS**: `.dmg` installer (Apple Silicon + Intel)
-  - See [MACOS_INSTALLATION.md](MACOS_INSTALLATION.md) for security workaround
-- **Windows**: `.msi` installer
-- **Linux**: `.deb` package (Debian/Ubuntu)
+**Official Download Links:**
+
+- **macOS** (Apple Silicon + Intel universal binary):
+  - [Activity-Browser-0.1.0-macos-universal.dmg](https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/v0.1.0/downloads/Activity-Browser-0.1.0-macos-universal.dmg)
+  - **Important**: See [MACOS_INSTALLATION.md](MACOS_INSTALLATION.md) for security workaround (right-click → Open first time)
+
+- **Windows** (x64):
+  - [Activity-Browser-0.1.0-windows-x64.msi](https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/v0.1.0/downloads/Activity-Browser-0.1.0-windows-x64.msi)
+
+- **Linux** (Debian/Ubuntu x64):
+  - [activity-browser_0.1.0_amd64.deb](https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/v0.1.0/downloads/activity-browser_0.1.0_amd64.deb)
+  - Install with: `sudo dpkg -i activity-browser_0.1.0_amd64.deb`
+
+**Web Application** (No installation required):
+
+Alternatively, access the application directly in your browser at: **[http://brightway.eaternity.ch](http://brightway.eaternity.ch)**
 
 #### Option 2: Docker (Recommended for Development)
 

@@ -869,42 +869,88 @@ release:linux:
     expire_in: 7 days
 
 # Publish GitLab Release with all platform builds
+# Uses GitLab release-cli to create releases with proper asset links
 release:publish:
   stage: release
-  image: alpine:latest
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
   needs:
     - release:macos
     - release:windows
     - release:linux
   when: manual
-  before_script:
-    - apk add --no-cache curl jq
   script:
-    - echo "Creating GitLab Release..."
+    - echo "Creating GitLab Release with asset links..."
 
     # Get version from package.json (stored in artifacts)
     - cd frontend
     - export VERSION=$(cat package.json | grep '"version"' | head -1 | cut -d'"' -f4)
     - export TAG="v${VERSION}"
     - cd ..
-    - echo "Release version - ${TAG}"
-    - |
-      curl --request POST \
-        --header "PRIVATE-TOKEN: ${CI_JOB_TOKEN}" \
-        --header "Content-Type: application/json" \
-        --data "{
-          \"name\": \"Activity Browser ${TAG}\",
-          \"tag_name\": \"${TAG}\",
-          \"description\": \"## Activity Browser ${TAG}\\n\\nDesktop application for Brightway Life Cycle Assessment.\\n\\n### Downloads\\n\\n- **macOS**: Activity-Browser-${VERSION}-macos-universal.dmg (Apple Silicon + Intel)\\n- **Windows**: Activity-Browser-${VERSION}-windows-x64.msi\\n- **Linux**: activity-browser_${VERSION}_amd64.deb (Debian/Ubuntu)\\n\\n### Installation\\n\\n#### macOS\\n1. Download the .dmg file\\n2. Open it and drag Activity Browser to Applications\\n3. Right-click the app and select Open (first time only)\\n\\n#### Windows\\n1. Download the .msi file\\n2. Run the installer\\n3. Follow the installation wizard\\n\\n#### Linux (Debian/Ubuntu)\\n\`\`\`bash\\nsudo dpkg -i activity-browser_${VERSION}_amd64.deb\\n\`\`\`\\n\\n### What's New\\n\\nSee CHANGELOG.md for detailed release notes.\\n\\n---\\n\\n*Built with Tauri 2.0, React 19, and Brightway2*\",
-          \"assets\": {
-            \"links\": []
-          }
-        }" \
-        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/releases"
+    - echo "Release version: ${TAG}"
 
-    - echo "Release ${TAG} created successfully!"
-    - echo "View it at - ${CI_PROJECT_URL}/-/releases/${TAG}"
-  artifacts:
-    paths:
-      - frontend/src-tauri/target/release/bundle/**/*
-    expire_in: 30 days
+    # Find artifact files
+    - export MACOS_DMG=$(find frontend/src-tauri/target/release/bundle/dmg/ -name "*.dmg" | head -1)
+    - export WINDOWS_MSI=$(find frontend/src-tauri/target/release/bundle/msi/ -name "*.msi" | head -1)
+    - export LINUX_DEB=$(find frontend/src-tauri/target/release/bundle/deb/ -name "*.deb" | head -1)
+
+    - echo "Found artifacts:"
+    - echo "  macOS: ${MACOS_DMG}"
+    - echo "  Windows: ${WINDOWS_MSI}"
+    - echo "  Linux: ${LINUX_DEB}"
+  release:
+    tag_name: 'v${VERSION}'
+    name: 'Brightway Firefly ${TAG}'
+    description: |
+      ## Brightway Firefly ${TAG}
+
+      Desktop application for Brightway Life Cycle Assessment.
+
+      ### Downloads
+
+      Download the installer for your platform from the Assets section below.
+
+      - **macOS**: `.dmg` installer (Apple Silicon + Intel universal binary)
+      - **Windows**: `.msi` installer (x64)
+      - **Linux**: `.deb` package (Debian/Ubuntu, x64)
+
+      ### Installation
+
+      #### macOS
+      1. Download the `.dmg` file from Assets below
+      2. Open it and drag Brightway Firefly to Applications
+      3. **Important**: Right-click the app and select "Open" (first time only) to bypass Gatekeeper
+      4. See [MACOS_INSTALLATION.md](https://gitlab.com/eaternity/brightcon/web-activity-browser/-/blob/main/MACOS_INSTALLATION.md) for detailed instructions
+
+      #### Windows
+      1. Download the `.msi` file from Assets below
+      2. Run the installer
+      3. Follow the installation wizard
+
+      #### Linux (Debian/Ubuntu)
+      ```bash
+      # Download the .deb file from Assets below, then:
+      sudo dpkg -i activity-browser_${VERSION}_amd64.deb
+      ```
+
+      ### What's New
+
+      See [CHANGELOG.md](https://gitlab.com/eaternity/brightcon/web-activity-browser/-/blob/main/CHANGELOG.md) for detailed release notes.
+
+      ### Production Deployment
+
+      The web application is also available at: [http://brightway.eaternity.ch](http://brightway.eaternity.ch)
+
+      ---
+
+      *Built with Tauri 2.1, React 19, and Brightway2 2.4.7*
+    assets:
+      links:
+        - name: 'Activity-Browser-${VERSION}-macos-universal.dmg'
+          url: '${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/${MACOS_DMG}'
+          link_type: 'package'
+        - name: 'Activity-Browser-${VERSION}-windows-x64.msi'
+          url: '${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/${WINDOWS_MSI}'
+          link_type: 'package'
+        - name: 'activity-browser_${VERSION}_amd64.deb'
+          url: '${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/${LINUX_DEB}'
+          link_type: 'package'

@@ -913,23 +913,77 @@ function GettingStartedSection() {
               <CardDescription>Pre-built installers for all platforms</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <p>Download the appropriate installer for your platform:</p>
+              <p>Download the official installer for your platform:</p>
               <div className="grid gap-3">
                 {[
-                  { platform: 'macOS', file: '.dmg installer', desc: 'Apple Silicon + Intel' },
-                  { platform: 'Windows', file: '.msi installer', desc: 'Windows 10/11' },
-                  { platform: 'Linux', file: '.deb package', desc: 'Debian/Ubuntu' },
+                  {
+                    platform: 'macOS',
+                    file: 'Activity-Browser-0.1.0-macos-universal.dmg',
+                    desc: 'Apple Silicon + Intel universal binary',
+                    url: 'https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/v0.1.0/downloads/Activity-Browser-0.1.0-macos-universal.dmg',
+                    note: 'Right-click → Open first time to bypass Gatekeeper'
+                  },
+                  {
+                    platform: 'Windows',
+                    file: 'Activity-Browser-0.1.0-windows-x64.msi',
+                    desc: 'Windows 10/11 (x64)',
+                    url: 'https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/v0.1.0/downloads/Activity-Browser-0.1.0-windows-x64.msi',
+                    note: null
+                  },
+                  {
+                    platform: 'Linux',
+                    file: 'activity-browser_0.1.0_amd64.deb',
+                    desc: 'Debian/Ubuntu (x64)',
+                    url: 'https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/v0.1.0/downloads/activity-browser_0.1.0_amd64.deb',
+                    note: 'Install with: sudo dpkg -i activity-browser_0.1.0_amd64.deb'
+                  },
                 ].map((item, i) => (
-                  <div key={i} className="p-4 bg-muted/30 rounded-lg">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <div className="font-medium">{item.platform}</div>
-                        <div className="text-sm text-muted-foreground">{item.file} • {item.desc}</div>
+                  <div key={i} className="p-4 bg-muted/30 rounded-lg hover:bg-muted/50 transition-colors">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1">
+                        <div className="font-medium text-lg mb-1">{item.platform}</div>
+                        <div className="text-sm text-muted-foreground mb-2">{item.desc}</div>
+                        <code className="text-xs bg-muted px-2 py-1 rounded">{item.file}</code>
+                        {item.note && (
+                          <div className="flex items-start gap-2 mt-3 p-2 bg-blue-500/10 border border-blue-500/30 rounded">
+                            <AlertCircle className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
+                            <p className="text-xs text-muted-foreground">{item.note}</p>
+                          </div>
+                        )}
                       </div>
-                      <Badge variant="outline">Download</Badge>
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors whitespace-nowrap"
+                      >
+                        <Download className="h-4 w-4" />
+                        Download
+                      </a>
                     </div>
                   </div>
                 ))}
+              </div>
+
+              <div className="p-4 bg-gradient-to-br from-primary/5 to-transparent border border-primary/20 rounded-lg">
+                <div className="flex items-start gap-3">
+                  <Globe className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
+                  <div>
+                    <div className="font-medium mb-1">Web Application (No Installation)</div>
+                    <p className="text-sm text-muted-foreground mb-2">
+                      Prefer not to install? Access the application directly in your browser:
+                    </p>
+                    <a
+                      href="http://brightway.eaternity.ch"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 text-sm text-primary hover:text-primary/80 transition-colors font-medium"
+                    >
+                      <span>http://brightway.eaternity.ch</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                </div>
               </div>
             </CardContent>
           </Card>
