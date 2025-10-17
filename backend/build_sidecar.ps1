@@ -27,24 +27,23 @@ if ($IsWindows -or $env:OS -eq "Windows_NT") {
 
 Write-Host "Target platform: $TARGET_TRIPLE"
 
-# Clean previous virtual environment to avoid Windows symlink permission issues
-Write-Host "Cleaning previous virtual environment..."
-if (Test-Path ".venv") {
-    Write-Host "Removing .venv directory..."
-    Remove-Item -Recurse -Force ".venv" -ErrorAction SilentlyContinue
-}
-
-# Install dependencies
-Write-Host "Installing dependencies with uv..."
-try {
-    uv sync
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error "uv sync failed with exit code $LASTEXITCODE"
+# Note: In CI, .venv is cleaned and uv sync is run before calling this script
+# In local development, we need to ensure dependencies are installed
+if (-not (Test-Path ".venv")) {
+    Write-Host "Virtual environment not found, creating it..."
+    Write-Host "Installing dependencies with uv..."
+    try {
+        uv sync
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "uv sync failed with exit code $LASTEXITCODE"
+            exit 1
+        }
+    } catch {
+        Write-Error "Failed to install dependencies: $_"
         exit 1
     }
-} catch {
-    Write-Error "Failed to install dependencies: $_"
-    exit 1
+} else {
+    Write-Host "Virtual environment found, skipping dependency installation..."
 }
 
 # Verify critical packages are installed

@@ -37,9 +37,15 @@ fi
 
 echo "Target platform: $TARGET_TRIPLE"
 
-# Install dependencies
-echo "Installing dependencies with uv..."
-uv sync
+# Note: In CI, .venv is cleaned and uv sync is run before calling this script
+# In local development, we need to ensure dependencies are installed
+if [ ! -d ".venv" ]; then
+    echo "Virtual environment not found, creating it..."
+    echo "Installing dependencies with uv..."
+    uv sync
+else
+    echo "Virtual environment found, skipping dependency installation..."
+fi
 
 # Clean previous builds
 echo "Cleaning previous builds..."
