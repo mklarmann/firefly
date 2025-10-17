@@ -145,7 +145,7 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
               <SidebarMenuButton size="lg" asChild>
                 <Link to="/">
                   <img
-                    src="/src-tauri/icons/firefly-3.webp"
+                    src="/firefly-3.webp"
                     alt="Brightway Firefly Logo"
                     className="size-8 rounded-lg"
                   />
