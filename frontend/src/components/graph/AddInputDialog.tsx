@@ -100,11 +100,6 @@ export function AddInputDialog({
     threshold: 0.5,
   })
 
-  // Log searched biosphere flows for debugging
-  useEffect(() => {
-    console.log('searchedBiosphereFlows:', searchedBiosphereFlows)
-  }, [searchedBiosphereFlows])
-
   // Fetch activities when database changes
   useEffect(() => {
     const fetchActivities = async () => {
@@ -466,6 +461,11 @@ export function AddInputDialog({
                               <span>•</span>
                               <span>{flow.unit}</span>
                             </div>
+                            {flow.categories && flow.categories.length > 0 && (
+                              <div className="text-xs text-emerald-600 italic mt-1">
+                                {flow.categories.join(' / ')}
+                              </div>
+                            )}
                           </div>
                           {selectedBiosphereFlow?.code === flow.code && (
                             <div className="ml-3 text-xs font-medium text-primary">Selected</div>
