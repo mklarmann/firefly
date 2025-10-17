@@ -1040,11 +1040,11 @@ npm run tauri:dev`}</code>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col items-center gap-6">
-            <div className="flex-shrink-0 flex justify-center w-full">
+            <div className="w-full">
               <img
                 src="/qr-code.svg"
                 alt="QR Code for http://brightway.eaternity.ch"
-                className="w-full max-w-md aspect-square border-4 border-primary/20 rounded-lg shadow-lg"
+                className="w-full aspect-square border-4 border-primary/20 rounded-lg shadow-lg"
               />
             </div>
             <div className="w-full space-y-4 text-center">
