@@ -239,6 +239,12 @@ class BrightwayWorker:
             if limit is not None and count >= limit:
                 break
 
+            # Extract categories for biosphere flows (stored as tuple in brightway)
+            categories = activity.get("categories", None)
+            if categories:
+                # Convert tuple to list for JSON serialization
+                categories = list(categories) if isinstance(categories, tuple) else categories
+
             activities.append(
                 {
                     "key": activity.key,
@@ -247,6 +253,7 @@ class BrightwayWorker:
                     "unit": activity.get("unit", ""),
                     "location": activity.get("location", ""),
                     "database": database_name,
+                    "categories": categories,
                 }
             )
             count += 1
