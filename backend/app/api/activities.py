@@ -70,7 +70,9 @@ async def list_activities(
     database_name: str,
     project_name: str,
     offset: int = Query(0, ge=0, description="Pagination offset"),
-    limit: int = Query(100, ge=1, le=50000, description="Items per page"),
+    limit: Optional[int] = Query(
+        None, ge=1, le=50000, description="Items per page (None = all activities)"
+    ),
     search: Optional[str] = Query(None, description="Search term for name/code"),
     user: Optional[dict] = Depends(get_current_user_optional),
 ):
