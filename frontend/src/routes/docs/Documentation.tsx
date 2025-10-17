@@ -173,7 +173,7 @@ export function Documentation() {
 
       {/* Content Area */}
       <div className="flex-1 bg-card border rounded-lg shadow-sm">
-        <ScrollArea className="h-[calc(100vh-8rem)]">
+        <ScrollArea className="h-[calc(100vh-2rem)]">
           <div className="p-8 max-w-5xl">
             {activeSection === 'introduction' && <IntroductionSection />}
             {activeSection === 'motivation' && <MotivationSection />}
