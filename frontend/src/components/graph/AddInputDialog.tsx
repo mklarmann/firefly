@@ -100,6 +100,11 @@ export function AddInputDialog({
     threshold: 0.5,
   })
 
+  // Log searched biosphere flows for debugging
+  useEffect(() => {
+    console.log('searchedBiosphereFlows:', searchedBiosphereFlows)
+  }, [searchedBiosphereFlows])
+
   // Fetch activities when database changes
   useEffect(() => {
     const fetchActivities = async () => {
