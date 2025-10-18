@@ -223,6 +223,31 @@ npm run tauri:icon
 
 **CRITICAL: ALWAYS format code DURING development, not just before commit!**
 
+### Build Validation (For Build Configuration Changes)
+
+**Before committing any changes to build configuration** (Tauri config, build scripts, PyInstaller spec, CI config):
+
+```bash
+./validate_build.sh
+```
+
+This automated script validates:
+- ✅ Required tools and versions
+- ✅ Tauri configuration correctness
+- ✅ Binary existence and naming
+- ✅ PyInstaller spec file safety
+- ✅ Build script configuration
+- ✅ Dependencies
+- ✅ CI configuration
+
+**Exit codes:** `0` = pass, `1` = errors found
+
+See `BUILD_CHECKLIST.md` for comprehensive troubleshooting guide covering:
+- Common build errors and solutions
+- Platform-specific target triples
+- CI/CD best practices
+- Configuration file reference
+
 ### Backend Pre-Commit Checks
 
 **Run black FREQUENTLY while coding (not just before commit!):**
@@ -643,6 +668,7 @@ cd frontend && npm run tauri:dev
 ## Additional Resources
 
 - **Quick Start Guide**: `QUICKSTART.md` - Step-by-step setup instructions for new developers
+- **Build Validation**: `BUILD_CHECKLIST.md` - Comprehensive build troubleshooting guide and pre-commit validation tool
 - **Implementation Status**: `IMPLEMENTATION_STATUS.md` - Current project status and completed phases
 - **Full Implementation Plan**: `IMPROVED-IMPLEMENTATION-PLAN.md` - Detailed architecture and roadmap
 - **Development Rules**: `rules.md` - Coding standards and testing guidelines
