@@ -924,21 +924,21 @@ function GettingStartedSection() {
                     platform: 'macOS',
                     file: 'Latest macOS Installer (.dmg)',
                     desc: 'Apple Silicon + Intel universal binary',
-                    url: 'https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/permalink/latest/downloads/binaries/Activity-Browser-macos-universal.dmg',
+                    url: 'https://gitlab.com/api/v4/projects/75269675/packages/generic/activity-browser/0.1.0/Activity-Browser-0.1.0-macos-universal.dmg',
                     note: 'Right-click → Open first time to bypass Gatekeeper'
                   },
                   {
                     platform: 'Windows',
                     file: 'Latest Windows Installer (.msi)',
                     desc: 'Windows 10/11 (x64)',
-                    url: 'https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/permalink/latest/downloads/binaries/Activity-Browser-windows-x64.msi',
+                    url: 'https://gitlab.com/api/v4/projects/75269675/packages/generic/activity-browser/0.1.0/Activity-Browser-0.1.0-windows-x64.msi',
                     note: null
                   },
                   {
                     platform: 'Linux',
                     file: 'Latest Linux Package (.deb)',
                     desc: 'Debian/Ubuntu (x64)',
-                    url: 'https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases/permalink/latest/downloads/binaries/activity-browser_amd64.deb',
+                    url: 'https://gitlab.com/api/v4/projects/75269675/packages/generic/activity-browser/0.1.0/activity-browser_0.1.0_amd64.deb',
                     note: 'Install with: sudo dpkg -i activity-browser_*_amd64.deb'
                   },
                 ].map((item, i) => (
