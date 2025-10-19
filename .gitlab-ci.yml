@@ -930,14 +930,14 @@ release:linux:
 # This provides permanent download URLs that don't expire
 release:upload:
   stage: release
-  image: curlimages/curl:latest
+  image: alpine:latest
   needs:
     - release:macos
     - release:windows
     - release:linux
   when: manual
   before_script:
-    - apk add --no-cache jq
+    - apk add --no-cache curl jq
   script:
     - echo "Uploading release artifacts to Generic Package Registry..."
 
