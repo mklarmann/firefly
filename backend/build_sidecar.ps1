@@ -68,13 +68,11 @@ Write-Host "Running PyInstaller..."
 Write-Host "Note: NumPy warnings about MINGW-W64 are expected on Windows and can be ignored."
 # NOTE: The spec file uses module_collection_mode to avoid NumPy MINGW subprocess crashes
 
-# Run PyInstaller and capture all output
-$pyinstallerOutput = & uv run pyinstaller activity_browser_backend.spec --clean 2>&1
+# Run PyInstaller - let output stream directly to console
+# PowerShell has issues capturing PyInstaller output, so we just let it print
+Write-Host "=== PyInstaller Output ==="
+uv run pyinstaller activity_browser_backend.spec --clean
 $pyinstallerExitCode = $LASTEXITCODE
-
-# Always show full output for debugging
-Write-Host "=== PyInstaller Full Output ==="
-Write-Host $pyinstallerOutput
 Write-Host "=== End PyInstaller Output ==="
 
 if ($pyinstallerExitCode -ne 0) {
