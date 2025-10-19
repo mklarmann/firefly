@@ -67,16 +67,18 @@ if (Test-Path "dist") { Remove-Item -Recurse -Force "dist" }
 Write-Host "Running PyInstaller..."
 Write-Host "Note: NumPy warnings about MINGW-W64 are expected on Windows and can be ignored."
 # NOTE: The spec file uses module_collection_mode to avoid NumPy MINGW subprocess crashes
-try {
-    uv run pyinstaller activity_browser_backend.spec --clean 2>&1 | Tee-Object -Variable pyinstallerOutput
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error "PyInstaller failed with exit code $LASTEXITCODE"
-        Write-Host "PyInstaller output:"
-        Write-Host $pyinstallerOutput
-        exit 1
-    }
-} catch {
-    Write-Error "PyInstaller execution failed: $_"
+
+# Run PyInstaller and capture all output
+$pyinstallerOutput = & uv run pyinstaller activity_browser_backend.spec --clean 2>&1
+$pyinstallerExitCode = $LASTEXITCODE
+
+# Always show full output for debugging
+Write-Host "=== PyInstaller Full Output ==="
+Write-Host $pyinstallerOutput
+Write-Host "=== End PyInstaller Output ==="
+
+if ($pyinstallerExitCode -ne 0) {
+    Write-Error "PyInstaller failed with exit code $pyinstallerExitCode"
     exit 1
 }
 
