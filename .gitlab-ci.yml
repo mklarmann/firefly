@@ -959,45 +959,69 @@ release:upload:
     - echo "  Windows - ${WINDOWS_MSI}"
     - echo "  Linux - ${LINUX_DEB}"
 
-    # Upload macOS .dmg
+    # Upload macOS .dmg (both versioned and latest)
     - |
       if [ -f "${MACOS_DMG}" ]; then
         MACOS_FILENAME="Activity-Browser-${VERSION}-macos-universal.dmg"
+        MACOS_LATEST_FILENAME="Activity-Browser-macos-universal.dmg"
         echo "Uploading ${MACOS_FILENAME}..."
+        # Upload to versioned package
         curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
              --upload-file "${MACOS_DMG}" \
              "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/${MACOS_FILENAME}"
-        echo "✓ macOS upload complete"
+        # Upload to 'latest' package with version-free filename (for documentation permalink)
+        curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+             --upload-file "${MACOS_DMG}" \
+             "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/latest/${MACOS_LATEST_FILENAME}"
+        echo "✓ macOS upload complete (version ${VERSION} + latest)"
       fi
 
-    # Upload Windows .msi
+    # Upload Windows .msi (both versioned and latest)
     - |
       if [ -f "${WINDOWS_MSI}" ]; then
         WINDOWS_FILENAME="Activity-Browser-${VERSION}-windows-x64.msi"
+        WINDOWS_LATEST_FILENAME="Activity-Browser-windows-x64.msi"
         echo "Uploading ${WINDOWS_FILENAME}..."
+        # Upload to versioned package
         curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
              --upload-file "${WINDOWS_MSI}" \
              "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/${WINDOWS_FILENAME}"
-        echo "✓ Windows upload complete"
+        # Upload to 'latest' package with version-free filename (for documentation permalink)
+        curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+             --upload-file "${WINDOWS_MSI}" \
+             "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/latest/${WINDOWS_LATEST_FILENAME}"
+        echo "✓ Windows upload complete (version ${VERSION} + latest)"
       fi
 
-    # Upload Linux .deb
+    # Upload Linux .deb (both versioned and latest)
     - |
       if [ -f "${LINUX_DEB}" ]; then
         LINUX_FILENAME="activity-browser_${VERSION}_amd64.deb"
+        LINUX_LATEST_FILENAME="activity-browser_amd64.deb"
         echo "Uploading ${LINUX_FILENAME}..."
+        # Upload to versioned package
         curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
              --upload-file "${LINUX_DEB}" \
              "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/${LINUX_FILENAME}"
-        echo "✓ Linux upload complete"
+        # Upload to 'latest' package with version-free filename (for documentation permalink)
+        curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+             --upload-file "${LINUX_DEB}" \
+             "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/latest/${LINUX_LATEST_FILENAME}"
+        echo "✓ Linux upload complete (version ${VERSION} + latest)"
       fi
 
     - echo ""
     - echo "All artifacts uploaded to Generic Package Registry!"
-    - echo "Permanent download URLs -"
+    - echo ""
+    - echo "Version-specific download URLs (${VERSION}) -"
     - echo "  macOS - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/Activity-Browser-${VERSION}-macos-universal.dmg"
     - echo "  Windows - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/Activity-Browser-${VERSION}-windows-x64.msi"
     - echo "  Linux - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/activity-browser_${VERSION}_amd64.deb"
+    - echo ""
+    - echo "Latest (permalink, always points to newest release) -"
+    - echo "  macOS - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/latest/Activity-Browser-macos-universal.dmg"
+    - echo "  Windows - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/latest/Activity-Browser-windows-x64.msi"
+    - echo "  Linux - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/latest/activity-browser_amd64.deb"
 
 # Publish GitLab Release with permanent download links
 # Uses GitLab release-cli to create releases with proper asset links
