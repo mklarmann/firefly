@@ -427,19 +427,19 @@ smoke:backend-health:
 # ============================================================================
 # TAURI DESKTOP APP RELEASE BUILDS
 # ============================================================================
-# Manual pipeline jobs that build native desktop applications for all platforms
-# and create GitLab releases with downloadable installers.
+# Automated pipeline that builds native desktop applications for all platforms
+# and creates GitLab releases with downloadable installers.
 #
 # Usage:
 #   1. Go to CI/CD > Pipelines in GitLab
 #   2. Click "Run Pipeline" button
-#   3. Select the branch you want to release from (usually main)
+#   3. Select the branch you want to release from (usually 'release')
 #   4. Click "Run Pipeline"
-#   5. The pipeline will show manual jobs: release:macos, release:windows, release:linux
-#   6. Click the play button on the jobs you want to run
-#   7. Wait for builds to complete (15-30 minutes per platform)
-#   8. Once all jobs complete, the release:publish job will create a GitLab Release
-#   9. Download installers from Releases page
+#   5. All platform builds (macOS, Windows, Linux) will run automatically
+#   6. Wait for all builds to complete (15-30 minutes per platform, run in parallel)
+#   7. Once builds complete, manually trigger release:upload to upload artifacts
+#   8. Finally, manually trigger release:publish to create the GitLab Release
+#   9. Download installers from Releases page or documentation permalinks
 #
 # Outputs:
 #   - macOS: .dmg installer (Intel + Apple Silicon universal binary)
@@ -454,7 +454,6 @@ smoke:backend-health:
 release:backend:
   stage: release
   image: python:${PYTHON_VERSION}-slim
-  when: manual
   script:
     - echo "Validating backend structure for PyInstaller build..."
     - ls -la backend/
@@ -476,7 +475,6 @@ release:macos:
     - saas-macos-large-m2pro  # GitLab SaaS macOS runner (Apple Silicon M2 Pro)
   needs:
     - release:backend
-  when: manual
   variables:
     # Prevent Homebrew from auto-updating, which slows down CI
     HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -629,7 +627,6 @@ release:windows:
     - saas-windows-medium-amd64  # GitLab SaaS Windows runner
   needs:
     - release:backend
-  when: manual
   before_script:
     # All commands use PowerShell
     - |
@@ -797,7 +794,6 @@ release:linux:
   image: ubuntu:24.04
   needs:
     - release:backend
-  when: manual
   before_script:
     - echo "Setting up Linux build environment..."
 
