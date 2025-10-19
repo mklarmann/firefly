@@ -91,6 +91,12 @@ a = Analysis(
     win_private_assemblies=False,
     cipher=block_cipher,
     noarchive=False,
+    # Disable subprocess isolation to avoid NumPy MINGW-W64 crashes on Windows
+    module_collection_mode={
+        'numpy': 'py',  # Collect as python files, don't try to analyze in subprocess
+        'scipy': 'py',
+        'pandas': 'py',
+    },
 )
 
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)

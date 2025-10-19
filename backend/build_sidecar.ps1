@@ -66,10 +66,9 @@ if (Test-Path "dist") { Remove-Item -Recurse -Force "dist" }
 # Build with PyInstaller using the spec file
 Write-Host "Running PyInstaller..."
 Write-Host "Note: NumPy warnings about MINGW-W64 are expected on Windows and can be ignored."
-# IMPORTANT: --no-isolation flag prevents subprocess crashes with NumPy MINGW-W64 on Windows
-# This disables isolated subprocesses during analysis, working around the NumPy crash issue
+# NOTE: The spec file uses module_collection_mode to avoid NumPy MINGW subprocess crashes
 try {
-    uv run pyinstaller activity_browser_backend.spec --clean --no-isolation 2>&1 | Tee-Object -Variable pyinstallerOutput
+    uv run pyinstaller activity_browser_backend.spec --clean 2>&1 | Tee-Object -Variable pyinstallerOutput
     if ($LASTEXITCODE -ne 0) {
         Write-Error "PyInstaller failed with exit code $LASTEXITCODE"
         Write-Host "PyInstaller output:"
