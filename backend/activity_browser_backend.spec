@@ -5,6 +5,12 @@ Bundles FastAPI + Brightway2 into a standalone executable for use as Tauri sidec
 """
 
 import sys
+import os
+
+# CRITICAL: Disable PyInstaller's isolated mode to prevent NumPy MINGW-W64 crashes
+# This must be set BEFORE any PyInstaller imports that trigger isolation
+os.environ['PYINSTALLER_ISOLATED'] = '0'
+
 from PyInstaller.utils.hooks import collect_data_files
 # Note: We intentionally avoid collect_submodules() as it causes crashes on Windows
 # with NumPy MINGW-W64 builds. Use manual hidden imports list instead.

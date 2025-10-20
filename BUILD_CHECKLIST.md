@@ -96,16 +96,43 @@ cd backend
 
 **Error:**
 ```
-SubprocessDiedError: Child process died calling _collect_submodules()
-Exit code: 3221225477
+SubprocessDiedError: Child process died calling discover_hook_directories()
+Exit code: 3221225477 (0xC0000005 - Access Violation)
 ```
 
 **Root Cause:**
-NumPy built with MINGW-W64 on Windows is experimental and crashes when PyInstaller tries to analyze it in subprocess isolation via `collect_submodules()`.
+NumPy built with MINGW-W64 on Windows is experimental and crashes when PyInstaller tries to analyze it in isolated subprocesses during hook discovery and module collection.
 
-**Solution:**
+**Solution (TWO fixes required):**
 
-✅ **Use manual imports in `backend/activity_browser_backend.spec`:**
+✅ **1. Disable PyInstaller's isolated mode in `backend/activity_browser_backend.spec`:**
+```python
+# -*- mode: python ; coding: utf-8 -*-
+import sys
+import os
+
+# CRITICAL: Disable PyInstaller's isolated mode to prevent NumPy MINGW-W64 crashes
+# This must be set BEFORE any PyInstaller imports that trigger isolation
+os.environ['PYINSTALLER_ISOLATED'] = '0'
+
+from PyInstaller.utils.hooks import collect_data_files
+# ... rest of spec file
+```
+
+✅ **2. Use `module_collection_mode` for NumPy/SciPy/Pandas:**
+```python
+a = Analysis(
+    ['app/main.py'],
+    # ... other parameters
+    module_collection_mode={
+        'numpy': 'py',   # Collect as python files, don't analyze in subprocess
+        'scipy': 'py',
+        'pandas': 'py',
+    },
+)
+```
+
+✅ **3. Use manual imports instead of `collect_submodules()`:**
 ```python
 # ❌ DON'T DO THIS (causes Windows crash):
 from PyInstaller.utils.hooks import collect_submodules
@@ -124,7 +151,7 @@ hidden_imports = [
 ]
 ```
 
-✅ **Wrap `collect_data_files()` in try-catch:**
+✅ **4. Wrap `collect_data_files()` in try-catch:**
 ```python
 brightway_datas = []
 try:
@@ -132,6 +159,12 @@ try:
 except Exception as e:
     print(f"Warning: Could not collect bw2data data files: {e}")
 ```
+
+**Why all four fixes are needed:**
+1. `PYINSTALLER_ISOLATED=0` prevents subprocess crashes during hook discovery (the earliest phase)
+2. `module_collection_mode` tells PyInstaller to treat NumPy/SciPy/Pandas as pure Python (no binary analysis)
+3. Manual imports avoid triggering subprocess analysis of large packages
+4. Try-catch prevents failures from stopping the build
 
 ---
 
