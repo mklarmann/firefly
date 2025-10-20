@@ -5,44 +5,14 @@ This file is automatically loaded by Python at startup (via PYTHONPATH).
 It monkey-patches PyInstaller to prevent subprocess isolation, which
 crashes with NumPy MINGW-W64 on Windows.
 
-Place this in PYTHONPATH before running PyInstaller.
+IMPORTANT: Only activates when PyInstaller is imported to avoid breaking
+other tools like uv that query Python for JSON output.
 """
 
 import sys
 
 
-def patch_pyinstaller_isolated():
-    """Patch PyInstaller's isolated module to prevent subprocess crashes"""
-    try:
-        # Import the isolated module
-        from PyInstaller.isolated import _parent
-
-        # Save original call function
-        original_call = _parent.call
-
-        # Create non-isolated replacement
-        def non_isolated_call(function, *args, **kwargs):
-            """Execute function directly without subprocess isolation"""
-            # Just call the function in the current process
-            return function(*args, **kwargs)
-
-        # Replace the call function
-        _parent.call = non_isolated_call
-
-        print("[sitecustomize] PyInstaller isolated mode DISABLED (NumPy MINGW-W64 fix)")
-        return True
-    except ImportError:
-        # PyInstaller not imported yet, that's fine
-        pass
-    except Exception as e:
-        print(f"[sitecustomize] WARNING: Could not patch PyInstaller: {e}")
-    return False
-
-
-# Try to patch immediately
-patch_pyinstaller_isolated()
-
-# Also register an import hook to patch when PyInstaller is first imported
+# Register an import hook to patch PyInstaller when it's first imported
 class PyInstallerPatchFinder:
     """Meta path finder that patches PyInstaller when it's imported"""
 
@@ -56,18 +26,17 @@ class PyInstallerPatchFinder:
         import importlib
         module = importlib.import_module(fullname)
 
-        # Patch it
+        # Patch it to disable subprocess isolation
         if hasattr(module, "call"):
-            original_call = module.call
-
             def non_isolated_call(function, *args, **kwargs):
+                """Execute function directly without subprocess isolation"""
                 return function(*args, **kwargs)
 
             module.call = non_isolated_call
-            print(f"[sitecustomize] Patched {fullname}.call")
+            # Note: No print statement here to avoid breaking JSON output from tools like uv
 
         return module
 
 
-# Register the import hook
+# Register the import hook (only activates when PyInstaller is imported)
 sys.meta_path.insert(0, PyInstallerPatchFinder())
