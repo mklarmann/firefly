@@ -5,38 +5,42 @@ This file is automatically loaded by Python at startup (via PYTHONPATH).
 It monkey-patches PyInstaller to prevent subprocess isolation, which
 crashes with NumPy MINGW-W64 on Windows.
 
-IMPORTANT: Only activates when PyInstaller is imported to avoid breaking
-other tools like uv that query Python for JSON output.
+Strategy: Hook into __import__ to patch PyInstaller.isolated._parent
+right after it's imported, before any code uses it.
 """
 
 import sys
+import builtins
+
+# Save the original __import__ function
+_original_import = builtins.__import__
+_patched_modules = set()
 
 
-# Register an import hook to patch PyInstaller when it's first imported
-class PyInstallerPatchFinder:
-    """Meta path finder that patches PyInstaller when it's imported"""
+def _patching_import(name, globals=None, locals=None, fromlist=(), level=0):
+    """Wrapper around __import__ that patches PyInstaller.isolated._parent"""
+    # Call the original import
+    module = _original_import(name, globals, locals, fromlist, level)
 
-    def find_module(self, fullname, path=None):
-        if fullname == "PyInstaller.isolated._parent":
-            return self
-        return None
+    # Check if we're importing PyInstaller.isolated._parent
+    # This catches both "import PyInstaller.isolated._parent" and "from PyInstaller.isolated import _parent"
+    full_name = name
+    if full_name not in _patched_modules and "PyInstaller" in full_name:
+        # Check if _parent module is in sys.modules now
+        if "PyInstaller.isolated._parent" in sys.modules:
+            parent_module = sys.modules["PyInstaller.isolated._parent"]
+            if hasattr(parent_module, "call") and "PyInstaller.isolated._parent" not in _patched_modules:
+                # Replace isolated.call with non-isolated version
+                def non_isolated_call(function, *func_args, **func_kwargs):
+                    """Execute function directly without subprocess isolation"""
+                    return function(*func_args, **func_kwargs)
 
-    def load_module(self, fullname):
-        # Let Python load the module normally
-        import importlib
-        module = importlib.import_module(fullname)
+                parent_module.call = non_isolated_call
+                _patched_modules.add("PyInstaller.isolated._parent")
+                # Note: No print to avoid breaking JSON output from tools like uv
 
-        # Patch it to disable subprocess isolation
-        if hasattr(module, "call"):
-            def non_isolated_call(function, *args, **kwargs):
-                """Execute function directly without subprocess isolation"""
-                return function(*args, **kwargs)
-
-            module.call = non_isolated_call
-            # Note: No print statement here to avoid breaking JSON output from tools like uv
-
-        return module
+    return module
 
 
-# Register the import hook (only activates when PyInstaller is imported)
-sys.meta_path.insert(0, PyInstallerPatchFinder())
+# Replace the built-in __import__ function
+builtins.__import__ = _patching_import
