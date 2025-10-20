@@ -53,6 +53,9 @@ rm -rf build dist
 
 # Build with PyInstaller using the spec file
 echo "Running PyInstaller..."
+# Set PYINSTALLER_ISOLATED=0 to prevent NumPy MINGW-W64 crashes on Windows
+# (harmless on Unix systems where NumPy works fine)
+export PYINSTALLER_ISOLATED=0
 uv run pyinstaller activity_browser_backend.spec --clean
 
 # Create the binaries directory in the Tauri project

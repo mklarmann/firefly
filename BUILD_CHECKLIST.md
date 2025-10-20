@@ -103,21 +103,25 @@ Exit code: 3221225477 (0xC0000005 - Access Violation)
 **Root Cause:**
 NumPy built with MINGW-W64 on Windows is experimental and crashes when PyInstaller tries to analyze it in isolated subprocesses during hook discovery and module collection.
 
-**Solution (TWO fixes required):**
+**Solution (FOUR fixes required):**
 
-✅ **1. Disable PyInstaller's isolated mode in `backend/activity_browser_backend.spec`:**
-```python
-# -*- mode: python ; coding: utf-8 -*-
-import sys
-import os
+✅ **1. Set PYINSTALLER_ISOLATED=0 in build scripts BEFORE running PyInstaller:**
 
-# CRITICAL: Disable PyInstaller's isolated mode to prevent NumPy MINGW-W64 crashes
-# This must be set BEFORE any PyInstaller imports that trigger isolation
-os.environ['PYINSTALLER_ISOLATED'] = '0'
-
-from PyInstaller.utils.hooks import collect_data_files
-# ... rest of spec file
+**PowerShell (`build_sidecar.ps1`):**
+```powershell
+# CRITICAL: Set PYINSTALLER_ISOLATED=0 BEFORE running PyInstaller
+$env:PYINSTALLER_ISOLATED = "0"
+uv run pyinstaller activity_browser_backend.spec --clean
 ```
+
+**Bash (`build_sidecar.sh`):**
+```bash
+# Set PYINSTALLER_ISOLATED=0 to prevent NumPy MINGW-W64 crashes
+export PYINSTALLER_ISOLATED=0
+uv run pyinstaller activity_browser_backend.spec --clean
+```
+
+**IMPORTANT:** Setting this in the spec file doesn't work - it's too late by then!
 
 ✅ **2. Use `module_collection_mode` for NumPy/SciPy/Pandas:**
 ```python

@@ -66,10 +66,14 @@ if (Test-Path "dist") { Remove-Item -Recurse -Force "dist" }
 # Build with PyInstaller using the spec file
 Write-Host "Running PyInstaller..."
 Write-Host "Note: NumPy warnings about MINGW-W64 are expected on Windows and can be ignored."
-# NOTE: NumPy MINGW-W64 crashes are prevented by TWO mitigations in the spec file:
+# NOTE: NumPy MINGW-W64 crashes are prevented by TWO mitigations:
 # 1. PYINSTALLER_ISOLATED=0 environment variable - disables isolated subprocesses entirely
-# 2. module_collection_mode for numpy/scipy/pandas - collects as 'py' files
+#    (must be set BEFORE PyInstaller runs, not in spec file)
+# 2. module_collection_mode in spec file for numpy/scipy/pandas - collects as 'py' files
 # Both are needed to prevent crashes during hook discovery and module analysis on Windows GNU toolchain
+
+# CRITICAL: Set PYINSTALLER_ISOLATED=0 BEFORE running PyInstaller
+$env:PYINSTALLER_ISOLATED = "0"
 
 # Run PyInstaller - let output stream directly to console
 # PowerShell has issues capturing PyInstaller output, so we just let it print
