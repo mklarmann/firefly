@@ -105,23 +105,38 @@ NumPy built with MINGW-W64 on Windows is experimental and crashes when PyInstall
 
 **Solution (FOUR fixes required):**
 
-✅ **1. Set PYINSTALLER_ISOLATED=0 in build scripts BEFORE running PyInstaller:**
+✅ **1. Use sitecustomize.py to patch PyInstaller BEFORE it starts:**
+
+Create `backend/sitecustomize.py` that monkey-patches PyInstaller's isolated mode:
+
+```python
+# sitecustomize.py - automatically loaded by Python at startup
+from PyInstaller.isolated import _parent
+
+def non_isolated_call(function, *args, **kwargs):
+    """Execute function directly without subprocess isolation"""
+    return function(*args, **kwargs)
+
+_parent.call = non_isolated_call
+print("[sitecustomize] PyInstaller isolated mode DISABLED")
+```
+
+Then add it to PYTHONPATH in build scripts:
 
 **PowerShell (`build_sidecar.ps1`):**
 ```powershell
-# CRITICAL: Set PYINSTALLER_ISOLATED=0 BEFORE running PyInstaller
-$env:PYINSTALLER_ISOLATED = "0"
+$env:PYTHONPATH = "$PWD" + [IO.Path]::PathSeparator + $env:PYTHONPATH
 uv run pyinstaller activity_browser_backend.spec --clean
 ```
 
 **Bash (`build_sidecar.sh`):**
 ```bash
-# Set PYINSTALLER_ISOLATED=0 to prevent NumPy MINGW-W64 crashes
-export PYINSTALLER_ISOLATED=0
+export PYTHONPATH="$(pwd):$PYTHONPATH"
 uv run pyinstaller activity_browser_backend.spec --clean
 ```
 
-**IMPORTANT:** Setting this in the spec file doesn't work - it's too late by then!
+**Why this works:** Python automatically loads `sitecustomize.py` from PYTHONPATH at startup,
+BEFORE PyInstaller runs. This patches the isolated module early enough to prevent crashes.
 
 ✅ **2. Use `module_collection_mode` for NumPy/SciPy/Pandas:**
 ```python

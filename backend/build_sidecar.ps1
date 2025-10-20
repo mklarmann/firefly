@@ -72,8 +72,9 @@ Write-Host "Note: NumPy warnings about MINGW-W64 are expected on Windows and can
 # 2. module_collection_mode in spec file for numpy/scipy/pandas - collects as 'py' files
 # Both are needed to prevent crashes during hook discovery and module analysis on Windows GNU toolchain
 
-# CRITICAL: Set PYINSTALLER_ISOLATED=0 BEFORE running PyInstaller
-$env:PYINSTALLER_ISOLATED = "0"
+# CRITICAL: Add current directory to PYTHONPATH so sitecustomize.py is loaded
+# This patches PyInstaller BEFORE it starts to disable subprocess isolation
+$env:PYTHONPATH = "$PWD" + [IO.Path]::PathSeparator + $env:PYTHONPATH
 
 # Run PyInstaller - let output stream directly to console
 # PowerShell has issues capturing PyInstaller output, so we just let it print

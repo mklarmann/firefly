@@ -53,9 +53,9 @@ rm -rf build dist
 
 # Build with PyInstaller using the spec file
 echo "Running PyInstaller..."
-# Set PYINSTALLER_ISOLATED=0 to prevent NumPy MINGW-W64 crashes on Windows
-# (harmless on Unix systems where NumPy works fine)
-export PYINSTALLER_ISOLATED=0
+# Add current directory to PYTHONPATH so sitecustomize.py is loaded
+# This patches PyInstaller BEFORE it starts to disable subprocess isolation
+export PYTHONPATH="$(pwd):$PYTHONPATH"
 uv run pyinstaller activity_browser_backend.spec --clean
 
 # Create the binaries directory in the Tauri project

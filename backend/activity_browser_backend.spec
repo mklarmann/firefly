@@ -3,9 +3,10 @@
 PyInstaller spec file for Activity Browser Backend
 Bundles FastAPI + Brightway2 into a standalone executable for use as Tauri sidecar
 
-NOTE: To prevent NumPy MINGW-W64 crashes on Windows, the build scripts set
-PYINSTALLER_ISOLATED=0 environment variable BEFORE running PyInstaller.
-Setting it here in the spec file is too late - PyInstaller has already started.
+NOTE: Windows NumPy MINGW-W64 Fix:
+NumPy built with MINGW-W64 crashes in PyInstaller's subprocess isolation.
+The build scripts add sitecustomize.py to PYTHONPATH to patch PyInstaller
+before it starts. See backend/sitecustomize.py for implementation.
 """
 
 import sys
