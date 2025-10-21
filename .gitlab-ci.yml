@@ -697,10 +697,16 @@ release:windows:
       $env:UV_HTTP_TIMEOUT = "120"
 
       # Clean any existing .venv to avoid Windows symlink permission issues
+      # Also clean uv cache to prevent reusing MINGW-W64 built packages
       if (Test-Path ".venv") {
         Write-Host "Removing existing .venv directory..."
         Remove-Item -Recurse -Force ".venv" -ErrorAction SilentlyContinue
       }
+
+      # CRITICAL: Clear uv cache to force fresh download of MSVC wheels
+      # Without this, uv may reuse cached MINGW-W64 built packages
+      Write-Host "Clearing uv cache to force fresh package downloads..."
+      uv cache clean
 
       # CRITICAL FIX for MINGW-W64 NumPy incompatibility:
       # Force download of MSVC-compatible binary wheels instead of building from source
