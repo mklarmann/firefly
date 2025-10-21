@@ -702,7 +702,13 @@ release:windows:
         Remove-Item -Recurse -Force ".venv" -ErrorAction SilentlyContinue
       }
 
-      uv sync
+      # CRITICAL FIX for MINGW-W64 NumPy incompatibility:
+      # Force download of MSVC-compatible binary wheels instead of building from source
+      # The runner uses x86_64-pc-windows-gnu (MINGW-W64) but NumPy wheels are only
+      # available for x86_64-pc-windows-msvc. Using --python-platform forces uv to
+      # download the MSVC wheels which are compatible.
+      Write-Host "Installing dependencies with MSVC-compatible wheels..."
+      uv sync --python-platform windows
 
       # Run the PowerShell build script (which will also run uv sync, but that's okay - it's cached)
       .\build_sidecar.ps1
