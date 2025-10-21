@@ -31,12 +31,16 @@ Write-Host "Target platform: $TARGET_TRIPLE"
 # In local development, we need to ensure dependencies are installed
 if (-not (Test-Path ".venv")) {
     Write-Host "Virtual environment not found, creating it..."
-    Write-Host "Installing dependencies with uv (forcing binary wheel for NumPy)..."
+    Write-Host "Installing dependencies with uv..."
     try {
-        # CRITICAL: Use --no-build-package numpy to prevent building NumPy from source
-        # NumPy built with MINGW-W64 crashes on Windows - must use prebuilt MSVC wheel
-        # Other packages like brightway2 (pure Python) can safely build from source
-        uv sync --no-build-package numpy
+        # CRITICAL: Pre-install NumPy with pip (correctly uses MSVC wheels on MINGW-W64)
+        # Then uv sync will skip NumPy (already installed)
+        # This works around uv bugs with --python-platform and --no-build-package
+        Write-Host "Pre-installing NumPy with pip (MSVC wheel for MINGW-W64 compatibility)..."
+        python -m pip install --only-binary :all: "numpy>=1.26.0,<2.0.0"
+
+        Write-Host "Installing remaining dependencies with uv..."
+        uv sync
         if ($LASTEXITCODE -ne 0) {
             Write-Error "uv sync failed with exit code $LASTEXITCODE"
             exit 1
