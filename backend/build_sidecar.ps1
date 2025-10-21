@@ -35,8 +35,8 @@ if (-not (Test-Path ".venv")) {
     try {
         # CRITICAL: Use --python-platform to force MSVC-compatible binary wheels
         # NumPy built with MINGW-W64 crashes on Windows - must use prebuilt MSVC wheel
-        # The --python-platform windows flag forces uv to download MSVC wheels even on MINGW-W64 runners
-        uv sync --python-platform windows
+        # The --python-platform flag with MSVC target triple forces uv to download MSVC wheels
+        uv sync --python-platform x86_64-pc-windows-msvc
         if ($LASTEXITCODE -ne 0) {
             Write-Error "uv sync failed with exit code $LASTEXITCODE"
             exit 1
