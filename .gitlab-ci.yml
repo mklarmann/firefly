@@ -711,10 +711,10 @@ release:windows:
       # CRITICAL FIX for MINGW-W64 NumPy incompatibility:
       # Force binary-only installation to prevent building NumPy from source with MINGW-W64
       # NOTE: --python-platform has a known bug (uv#12727) that causes builds from source
-      # Using --only-binary :all: instead to force download of prebuilt wheels
+      # Using --no-build to prevent building source distributions (uv native flag)
       # The MSVC wheels from PyPI are compatible with MINGW-W64 runtime
       Write-Host "Installing dependencies with binary wheels only (no source builds)..."
-      uv sync --only-binary :all:
+      uv sync --no-build
 
       # Run the PowerShell build script (which will also run uv sync, but that's okay - it's cached)
       .\build_sidecar.ps1

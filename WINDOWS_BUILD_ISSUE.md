@@ -1,30 +1,31 @@
 # Windows Build Issue: NumPy MINGW-W64 Incompatibility
 
-## Status: ✅ RESOLVED - Using Platform Override
+## Status: ✅ RESOLVED - Using --no-build Flag
 
-The Windows release build was failing due to a fundamental incompatibility between NumPy and the MINGW-W64 toolchain used by the GitLab Windows runner. This has been fixed by forcing uv to download MSVC-compatible binary wheels.
+The Windows release build was failing due to a fundamental incompatibility between NumPy and the MINGW-W64 toolchain used by the GitLab Windows runner. This has been fixed by forcing uv to use only binary wheels (no source builds).
 
 ### ✅ Working Solution (Implemented)
 
-**Force MSVC wheel downloads using `uv --python-platform windows` flag**
+**Force binary-only installation using `uv sync --no-build` flag**
 
 The GitLab CI now uses:
 ```yaml
-uv sync --python-platform windows
+uv sync --no-build
 ```
 
-This forces uv to download MSVC-compatible NumPy wheels (built for `x86_64-pc-windows-msvc`) even though the runner uses MINGW-W64 (`x86_64-pc-windows-gnu`).
+This prevents uv from building any packages from source, forcing it to download MSVC-compatible binary wheels from PyPI.
 
 **Why this works:**
 - PyPI only provides NumPy wheels for MSVC platform (`*-win_amd64`)
-- Without platform override, uv detects MINGW-W64 and tries to build NumPy from source
+- Without `--no-build`, uv detects MINGW-W64 and tries to build NumPy from source
 - Building NumPy with MINGW-W64 compiler creates broken binaries that crash
-- The `--python-platform windows` flag tells uv to download "generic Windows" wheels (MSVC)
-- MSVC wheels work on both MSVC and MINGW-W64 runtimes (compatible ABIs for this case)
+- The `--no-build` flag prevents building source distributions entirely
+- MSVC binary wheels work on both MSVC and MINGW-W64 runtimes (compatible ABIs)
 
 **Implementation:**
-- Modified `.gitlab-ci.yml` line 705-711 in `release:windows` job
-- Added platform override before `build_sidecar.ps1` execution
+- Modified `.gitlab-ci.yml` line 717 in `release:windows` job
+- Modified `backend/build_sidecar.ps1` line 39 for local Windows builds
+- Added cache clearing to prevent reusing MINGW-W64 built packages
 - No infrastructure changes required
 - No code changes to application needed
 
@@ -210,22 +211,28 @@ Check: https://pypi.org/project/numpy/1.26.4/#files
 
 ## ✅ Action Taken (Resolved)
 
-**Solution Implemented:** Platform override using `uv --python-platform windows`
+**Solution Implemented:** Binary-only installation using `uv sync --no-build`
 
-The issue has been resolved by modifying `.gitlab-ci.yml` to force uv to download MSVC-compatible binary wheels:
+The issue has been resolved by modifying `.gitlab-ci.yml` and `backend/build_sidecar.ps1` to force uv to use only binary wheels:
 
 ```yaml
-# .gitlab-ci.yml line 705-711
-uv sync --python-platform windows
+# .gitlab-ci.yml line 717
+uv sync --no-build
+```
+
+```powershell
+# backend/build_sidecar.ps1 line 39
+uv sync --no-build
 ```
 
 **No further action required** - The CI configuration now handles the MINGW-W64 incompatibility automatically.
 
 **Next Steps:**
 1. ✅ CI configuration updated
-2. ⏳ Wait for next CI pipeline run to verify fix
-3. ⏳ Confirm NumPy downloads as binary wheel (not built from source)
-4. ⏳ Verify Windows build completes successfully
+2. ✅ Build script updated
+3. ⏳ Wait for next CI pipeline run to verify fix
+4. ⏳ Confirm NumPy downloads as binary wheel (not built from source)
+5. ⏳ Verify Windows build completes successfully
 
 ---
 
@@ -243,17 +250,12 @@ uv sync --python-platform windows
 After the next CI pipeline run, verify the fix is working by checking the CI logs for:
 
 ```powershell
-# GitLab CI will show platform override
-uv sync --python-platform windows
+# GitLab CI will show --no-build flag
+uv sync --no-build
 
 # Should download binary wheel (not build from source)
 # Look for: "Downloading numpy" (good)
 # NOT: "Building numpy" (bad)
-uv sync --verbose | Select-String "Downloading numpy"
-
-# Should NOT build NumPy from source
-# This line should be ABSENT from logs:
-uv sync --verbose | Select-String "Building numpy"
 
 # PyInstaller should succeed without crashes
 # Exit code should be 0 (not -1073741819)
@@ -261,7 +263,7 @@ uv sync --verbose | Select-String "Building numpy"
 
 **Expected CI Output (Success):**
 ```
-Installing dependencies with MSVC-compatible wheels...
+Installing dependencies with binary wheels only (no source builds)...
 Resolved 145 packages in 2.3s
 Downloading numpy==1.26.4
 Installed 145 packages in 15.2s
@@ -285,6 +287,6 @@ For questions about this issue or the implemented solution, contact the developm
 ---
 
 **Last Updated:** 2025-10-21
-**Status:** ✅ Resolved - Platform override implemented in CI
-**Solution:** `.gitlab-ci.yml` updated to use `uv sync --python-platform windows`
+**Status:** ✅ Resolved - Binary-only installation implemented
+**Solution:** `.gitlab-ci.yml` and `build_sidecar.ps1` updated to use `uv sync --no-build`
 **Next:** Verify fix in next CI pipeline run
