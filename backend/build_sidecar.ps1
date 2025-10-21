@@ -33,10 +33,10 @@ if (-not (Test-Path ".venv")) {
     Write-Host "Virtual environment not found, creating it..."
     Write-Host "Installing dependencies with uv (binary wheels only)..."
     try {
-        # CRITICAL: Use --python-platform to force MSVC-compatible binary wheels
+        # CRITICAL: Use --only-binary to force binary-only installation
         # NumPy built with MINGW-W64 crashes on Windows - must use prebuilt MSVC wheel
-        # The --python-platform flag with MSVC target triple forces uv to download MSVC wheels
-        uv sync --python-platform x86_64-pc-windows-msvc
+        # NOTE: --python-platform has a known bug (uv#12727) that causes builds from source
+        uv sync --only-binary :all:
         if ($LASTEXITCODE -ne 0) {
             Write-Error "uv sync failed with exit code $LASTEXITCODE"
             exit 1
