@@ -34,13 +34,24 @@ if (-not (Test-Path ".venv")) {
     Write-Host "Installing dependencies with uv..."
     try {
         # CRITICAL: Pre-install NumPy with pip (correctly uses MSVC wheels on MINGW-W64)
+        # Force use of Python 3.12 if available (Python 3.13 doesn't have NumPy 1.26.x wheels)
         # Then uv sync will skip NumPy (already installed)
         # This works around uv bugs with --python-platform and --no-build-package
         Write-Host "Pre-installing NumPy with pip (MSVC wheel for MINGW-W64 compatibility)..."
-        python -m pip install --only-binary :all: "numpy>=1.26.0,<2.0.0"
 
-        Write-Host "Installing remaining dependencies with uv..."
-        uv sync
+        # Try Python 3.12 first, fall back to default python if not found
+        $python312 = "C:\Python312\python.exe"
+        if (Test-Path $python312) {
+            Write-Host "Using Python 3.12: $python312"
+            & $python312 -m pip install --only-binary :all: "numpy>=1.26.0,<2.0.0"
+            Write-Host "Installing remaining dependencies with uv (forcing Python 3.12)..."
+            uv sync --python $python312
+        } else {
+            Write-Host "Python 3.12 not found at $python312, using default python"
+            python -m pip install --only-binary :all: "numpy>=1.26.0,<2.0.0"
+            Write-Host "Installing remaining dependencies with uv..."
+            uv sync
+        }
         if ($LASTEXITCODE -ne 0) {
             Write-Error "uv sync failed with exit code $LASTEXITCODE"
             exit 1

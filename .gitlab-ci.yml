@@ -713,14 +713,15 @@ release:windows:
       uv cache clean
 
       # CRITICAL FIX for MINGW-W64 NumPy incompatibility:
+      # Force uv to use Python 3.12 (not 3.13 which may be on PATH)
       # Pre-install NumPy with pip (which correctly uses MSVC wheels on MINGW-W64)
       # Then use uv sync which will skip NumPy (already installed)
       # This works around uv bugs with --python-platform and --no-build-package
-      Write-Host "Pre-installing NumPy with pip (MSVC wheel for MINGW-W64 compatibility)..."
-      python -m pip install --only-binary :all: "numpy>=1.26.0,<2.0.0"
+      Write-Host "Pre-installing NumPy with pip using Python 3.12 (MSVC wheel for MINGW-W64 compatibility)..."
+      C:\Python312\python.exe -m pip install --only-binary :all: "numpy>=1.26.0,<2.0.0"
 
-      Write-Host "Installing remaining dependencies with uv..."
-      uv sync
+      Write-Host "Installing remaining dependencies with uv (forcing Python 3.12)..."
+      uv sync --python C:\Python312\python.exe
 
       # Run the PowerShell build script (which will also run uv sync, but that's okay - it's cached)
       .\build_sidecar.ps1
