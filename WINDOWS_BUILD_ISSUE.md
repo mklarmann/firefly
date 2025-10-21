@@ -220,23 +220,54 @@ Check: https://pypi.org/project/numpy/1.26.4/#files
 
 ## ✅ Action Taken (Resolved)
 
-**Solution Implemented:** Pre-install NumPy with pip before uv sync
+**Solution Implemented:** Use Python 3.12 + create both MSVC and GNU binary names
 
-The issue has been resolved by modifying `.gitlab-ci.yml` and `backend/build_sidecar.ps1` to pre-install NumPy:
+The issue has been resolved with TWO fixes:
+
+### Fix 1: Use Python 3.12 (not 3.13)
+
+Modified `.gitlab-ci.yml` and `backend/build_sidecar.ps1` to use Python 3.12:
 
 ```powershell
-# .gitlab-ci.yml lines 716-719
-python -m pip install --only-binary :all: "numpy>=1.26.0,<2.0.0"
-uv sync
+# .gitlab-ci.yml lines 671, 721, 724
+choco install python312 -y --force
+C:\Python312\python.exe -m pip install --only-binary :all: "numpy>=1.26.0,<2.0.0"
+uv sync --python C:\Python312\python.exe
 ```
 
 ```powershell
-# backend/build_sidecar.ps1 lines 40-43
-python -m pip install --only-binary :all: "numpy>=1.26.0,<2.0.0"
-uv sync
+# backend/build_sidecar.ps1 lines 43-48
+$python312 = "C:\Python312\python.exe"
+if (Test-Path $python312) {
+    & $python312 -m pip install --only-binary :all: "numpy>=1.26.0,<2.0.0"
+    uv sync --python $python312
+}
 ```
 
-**No further action required** - The CI configuration now handles the MINGW-W64 incompatibility automatically.
+**Why this works:** Python 3.13 only has NumPy 2.x wheels; Python 3.12 has NumPy 1.26.x wheels.
+
+### Fix 2: Create both GNU and MSVC binary names
+
+Modified `backend/build_sidecar.ps1` to create BOTH binary naming conventions:
+
+```powershell
+# backend/build_sidecar.ps1 lines 131-141
+# WORKAROUND: Create both GNU and MSVC named binaries
+# This handles cases where rustc reports GNU target but Tauri expects MSVC (or vice versa)
+if ($TARGET_TRIPLE -eq "x86_64-pc-windows-gnu") {
+    $MSVC_BINARY = "brightway_firefly_backend-x86_64-pc-windows-msvc.exe"
+    Copy-Item "dist\activity_browser_backend.exe" "$BINARIES_DIR\$MSVC_BINARY" -Force
+    Write-Host "Also created MSVC-named binary: $MSVC_BINARY"
+} elseif ($TARGET_TRIPLE -eq "x86_64-pc-windows-msvc") {
+    $GNU_BINARY = "brightway_firefly_backend-x86_64-pc-windows-gnu.exe"
+    Copy-Item "dist\activity_browser_backend.exe" "$BINARIES_DIR\$GNU_BINARY" -Force
+    Write-Host "Also created GNU-named binary: $GNU_BINARY"
+}
+```
+
+**Why this is needed:** GitLab Windows runner installs Rust via Chocolatey, which may detect as GNU (`x86_64-pc-windows-gnu`) via `rustc -vV`, but Tauri's bundler might expect the MSVC binary name. Creating both ensures Tauri finds what it needs.
+
+**No further action required** - The CI configuration now handles both the NumPy incompatibility and the Rust target naming mismatch automatically.
 
 **Next Steps:**
 1. ✅ CI configuration updated to use Python 3.12

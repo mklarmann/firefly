@@ -123,8 +123,22 @@ if (-not (Test-Path $BINARIES_DIR)) {
 
 # Copy the binary with the platform-specific name that Tauri expects
 # Note: Tauri expects the binary name from tauri.conf.json externalBin field
+# On Windows, create BOTH MSVC and GNU named binaries to handle mismatches
+# between detected Rust target and what Tauri expects
 $BINARY_NAME = "brightway_firefly_backend-$TARGET_TRIPLE.exe"
 Copy-Item "dist\activity_browser_backend.exe" "$BINARIES_DIR\$BINARY_NAME" -Force
+
+# WORKAROUND: Create both GNU and MSVC named binaries
+# This handles cases where rustc reports GNU target but Tauri expects MSVC (or vice versa)
+if ($TARGET_TRIPLE -eq "x86_64-pc-windows-gnu") {
+    $MSVC_BINARY = "brightway_firefly_backend-x86_64-pc-windows-msvc.exe"
+    Copy-Item "dist\activity_browser_backend.exe" "$BINARIES_DIR\$MSVC_BINARY" -Force
+    Write-Host "Also created MSVC-named binary: $MSVC_BINARY"
+} elseif ($TARGET_TRIPLE -eq "x86_64-pc-windows-msvc") {
+    $GNU_BINARY = "brightway_firefly_backend-x86_64-pc-windows-gnu.exe"
+    Copy-Item "dist\activity_browser_backend.exe" "$BINARIES_DIR\$GNU_BINARY" -Force
+    Write-Host "Also created GNU-named binary: $GNU_BINARY"
+}
 
 # Get binary size for reporting
 $binarySize = (Get-Item "$BINARIES_DIR\$BINARY_NAME").Length
