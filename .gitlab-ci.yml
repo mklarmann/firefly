@@ -709,12 +709,12 @@ release:windows:
       uv cache clean
 
       # CRITICAL FIX for MINGW-W64 NumPy incompatibility:
-      # Force binary-only installation to prevent building NumPy from source with MINGW-W64
-      # NOTE: --python-platform has a known bug (uv#12727) that causes builds from source
-      # Using --no-build to prevent building source distributions (uv native flag)
-      # The MSVC wheels from PyPI are compatible with MINGW-W64 runtime
-      Write-Host "Installing dependencies with binary wheels only (no source builds)..."
-      uv sync --no-build
+      # Prevent building NumPy from source (crashes with MINGW-W64 compiler)
+      # Use --no-build-package to selectively block NumPy source builds while allowing
+      # other packages like brightway2 (pure Python) to build from source
+      # The MSVC NumPy wheels from PyPI are compatible with MINGW-W64 runtime
+      Write-Host "Installing dependencies (forcing binary wheel for NumPy)..."
+      uv sync --no-build-package numpy
 
       # Run the PowerShell build script (which will also run uv sync, but that's okay - it's cached)
       .\build_sidecar.ps1

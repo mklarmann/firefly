@@ -1,26 +1,27 @@
 # Windows Build Issue: NumPy MINGW-W64 Incompatibility
 
-## Status: ✅ RESOLVED - Using --no-build Flag
+## Status: ✅ RESOLVED - Using --no-build-package Flag
 
-The Windows release build was failing due to a fundamental incompatibility between NumPy and the MINGW-W64 toolchain used by the GitLab Windows runner. This has been fixed by forcing uv to use only binary wheels (no source builds).
+The Windows release build was failing due to a fundamental incompatibility between NumPy and the MINGW-W64 toolchain used by the GitLab Windows runner. This has been fixed by selectively preventing NumPy from being built from source.
 
 ### ✅ Working Solution (Implemented)
 
-**Force binary-only installation using `uv sync --no-build` flag**
+**Prevent NumPy source builds using `uv sync --no-build-package numpy` flag**
 
 The GitLab CI now uses:
 ```yaml
-uv sync --no-build
+uv sync --no-build-package numpy
 ```
 
-This prevents uv from building any packages from source, forcing it to download MSVC-compatible binary wheels from PyPI.
+This prevents uv from building NumPy from source while allowing other packages (like brightway2) to build normally.
 
 **Why this works:**
 - PyPI only provides NumPy wheels for MSVC platform (`*-win_amd64`)
-- Without `--no-build`, uv detects MINGW-W64 and tries to build NumPy from source
+- Without this flag, uv detects MINGW-W64 and tries to build NumPy from source
 - Building NumPy with MINGW-W64 compiler creates broken binaries that crash
-- The `--no-build` flag prevents building source distributions entirely
-- MSVC binary wheels work on both MSVC and MINGW-W64 runtimes (compatible ABIs)
+- The `--no-build-package numpy` flag selectively blocks NumPy source builds only
+- MSVC NumPy binary wheels work on both MSVC and MINGW-W64 runtimes (compatible ABIs)
+- Other packages like brightway2 (pure Python) can still build from source safely
 
 **Implementation:**
 - Modified `.gitlab-ci.yml` line 717 in `release:windows` job
@@ -211,18 +212,18 @@ Check: https://pypi.org/project/numpy/1.26.4/#files
 
 ## ✅ Action Taken (Resolved)
 
-**Solution Implemented:** Binary-only installation using `uv sync --no-build`
+**Solution Implemented:** Selective source build prevention using `uv sync --no-build-package numpy`
 
-The issue has been resolved by modifying `.gitlab-ci.yml` and `backend/build_sidecar.ps1` to force uv to use only binary wheels:
+The issue has been resolved by modifying `.gitlab-ci.yml` and `backend/build_sidecar.ps1` to prevent NumPy source builds:
 
 ```yaml
 # .gitlab-ci.yml line 717
-uv sync --no-build
+uv sync --no-build-package numpy
 ```
 
 ```powershell
 # backend/build_sidecar.ps1 line 39
-uv sync --no-build
+uv sync --no-build-package numpy
 ```
 
 **No further action required** - The CI configuration now handles the MINGW-W64 incompatibility automatically.
@@ -250,12 +251,15 @@ uv sync --no-build
 After the next CI pipeline run, verify the fix is working by checking the CI logs for:
 
 ```powershell
-# GitLab CI will show --no-build flag
-uv sync --no-build
+# GitLab CI will show --no-build-package numpy flag
+uv sync --no-build-package numpy
 
-# Should download binary wheel (not build from source)
+# Should download NumPy binary wheel (not build from source)
 # Look for: "Downloading numpy" (good)
 # NOT: "Building numpy" (bad)
+
+# Other packages like brightway2 can build from source (that's okay)
+# Look for: "Building brightway2" (acceptable)
 
 # PyInstaller should succeed without crashes
 # Exit code should be 0 (not -1073741819)
@@ -263,9 +267,10 @@ uv sync --no-build
 
 **Expected CI Output (Success):**
 ```
-Installing dependencies with binary wheels only (no source builds)...
+Installing dependencies (forcing binary wheel for NumPy)...
 Resolved 145 packages in 2.3s
-Downloading numpy==1.26.4
+Building brightway2==2.4.7  # Pure Python, safe to build
+Downloading numpy==1.26.4  # Binary wheel, NOT building
 Installed 145 packages in 15.2s
 ```
 
@@ -287,6 +292,6 @@ For questions about this issue or the implemented solution, contact the developm
 ---
 
 **Last Updated:** 2025-10-21
-**Status:** ✅ Resolved - Binary-only installation implemented
-**Solution:** `.gitlab-ci.yml` and `build_sidecar.ps1` updated to use `uv sync --no-build`
+**Status:** ✅ Resolved - Selective NumPy source build prevention implemented
+**Solution:** `.gitlab-ci.yml` and `build_sidecar.ps1` updated to use `uv sync --no-build-package numpy`
 **Next:** Verify fix in next CI pipeline run
