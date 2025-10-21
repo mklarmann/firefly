@@ -65,12 +65,14 @@ if (-not (Test-Path ".venv")) {
 }
 
 # Verify critical packages are installed
+# IMPORTANT: Use .venv\Scripts\python.exe directly, not 'uv run python'
+# uv run python searches for Python and may find the wrong version (3.13 instead of 3.12)
 Write-Host "Verifying Python environment..."
 try {
-    uv run python -c "import fastapi; print('FastAPI version:', fastapi.__version__)"
-    uv run python -c "import bw2data; print('Brightway2 installed')"
-    uv run python -c "import numpy; print('NumPy version:', numpy.__version__)"
-    uv run python -c "import PyInstaller; print('PyInstaller version:', PyInstaller.__version__)"
+    .\.venv\Scripts\python.exe -c "import fastapi; print('FastAPI version:', fastapi.__version__)"
+    .\.venv\Scripts\python.exe -c "import bw2data; print('Brightway2 installed')"
+    .\.venv\Scripts\python.exe -c "import numpy; print('NumPy version:', numpy.__version__)"
+    .\.venv\Scripts\python.exe -c "import PyInstaller; print('PyInstaller version:', PyInstaller.__version__)"
 } catch {
     Write-Error "Failed to verify Python environment: $_"
     exit 1
@@ -96,8 +98,9 @@ $env:PYTHONPATH = "$PWD" + [IO.Path]::PathSeparator + $env:PYTHONPATH
 
 # Run PyInstaller - let output stream directly to console
 # PowerShell has issues capturing PyInstaller output, so we just let it print
+# IMPORTANT: Use .venv\Scripts\pyinstaller.exe directly to ensure we use the correct Python
 Write-Host "=== PyInstaller Output ==="
-uv run pyinstaller activity_browser_backend.spec --clean
+.\.venv\Scripts\pyinstaller.exe activity_browser_backend.spec --clean
 $pyinstallerExitCode = $LASTEXITCODE
 Write-Host "=== End PyInstaller Output ==="
 
