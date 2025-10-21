@@ -25,6 +25,10 @@ dependencies = [
     "bw2data",
     "bw2io",
     "bw2calc",
+
+    # IMPORTANT: Force binary wheel for NumPy on Windows to avoid MINGW-W64 build
+    # NumPy built with MINGW-W64 crashes on Windows - use prebuilt MSVC wheel
+    "numpy>=1.26.0,<2.0.0",
 ]
 
 [dependency-groups]

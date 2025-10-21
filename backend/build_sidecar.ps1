@@ -31,9 +31,11 @@ Write-Host "Target platform: $TARGET_TRIPLE"
 # In local development, we need to ensure dependencies are installed
 if (-not (Test-Path ".venv")) {
     Write-Host "Virtual environment not found, creating it..."
-    Write-Host "Installing dependencies with uv..."
+    Write-Host "Installing dependencies with uv (binary wheels only)..."
     try {
-        uv sync
+        # CRITICAL: Use --only-binary to force binary wheels instead of building from source
+        # NumPy built with MINGW-W64 crashes on Windows - must use prebuilt MSVC wheel
+        uv sync --only-binary :all:
         if ($LASTEXITCODE -ne 0) {
             Write-Error "uv sync failed with exit code $LASTEXITCODE"
             exit 1
