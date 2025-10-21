@@ -498,8 +498,10 @@ release:macos:
     - npm --version
 
     # Install Python and uv (required for building backend with PyInstaller)
-    - echo "Installing Python and uv..."
-    - brew install python@3.13
+    # CRITICAL: Use Python 3.12 (not 3.13) because NumPy 1.26.x has no wheels for Python 3.13
+    # Python 3.13 only has NumPy 2.x wheels, which is incompatible with project requirement "numpy>=1.26.0,<2.0.0"
+    - echo "Installing Python 3.12 and uv..."
+    - brew install python@3.12
     - curl -LsSf https://astral.sh/uv/install.sh | sh
     - export PATH="$HOME/.local/bin:$PATH"
     - uv --version
@@ -663,8 +665,10 @@ release:windows:
       if ($LASTEXITCODE -ne 0) { Write-Host "VS Build Tools already installed or installation skipped" }
 
       # Install Python and uv (required for building backend with PyInstaller)
-      Write-Host "Installing Python and uv..."
-      choco install python313 -y --force
+      # CRITICAL: Use Python 3.12 (not 3.13) because NumPy 1.26.x has no wheels for Python 3.13
+      # Python 3.13 only has NumPy 2.x wheels, which is incompatible with project requirement "numpy>=1.26.0,<2.0.0"
+      Write-Host "Installing Python 3.12 and uv..."
+      choco install python312 -y --force
       $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
       python --version
 

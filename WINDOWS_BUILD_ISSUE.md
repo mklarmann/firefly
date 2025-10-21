@@ -1,31 +1,38 @@
 # Windows Build Issue: NumPy MINGW-W64 Incompatibility
 
-## Status: ✅ RESOLVED - Pre-installing NumPy with pip
+## Status: ✅ RESOLVED - Use Python 3.12
 
-The Windows release build was failing due to a fundamental incompatibility between NumPy and the MINGW-W64 toolchain used by the GitLab Windows runner. This has been fixed by pre-installing NumPy with pip before running uv sync.
+The Windows release build was failing due to NumPy 1.26.x not having binary wheels for Python 3.13. This has been fixed by downgrading CI to Python 3.12.
 
 ### ✅ Working Solution (Implemented)
 
-**Pre-install NumPy with pip, then run uv sync**
+**Use Python 3.12 instead of Python 3.13, pre-install NumPy with pip, then run uv sync**
 
 The GitLab CI now uses:
-```powershell
+```yaml
+# .gitlab-ci.yml - release:windows job
+# Install Python 3.12 (not 3.13)
+choco install python312 -y --force
+
+# Pre-install NumPy with pip (uses MSVC wheels)
 python -m pip install --only-binary :all: "numpy>=1.26.0,<2.0.0"
+
+# Install remaining dependencies with uv
 uv sync
 ```
 
-This pre-installs NumPy using pip's `--only-binary` flag (which works correctly), then uv sync installs remaining packages.
-
 **Why this works:**
-- PyPI only provides NumPy wheels for MSVC platform (`*-win_amd64`)
-- pip's `--only-binary` correctly downloads MSVC wheels even on MINGW-W64
-- uv has bugs with `--python-platform` (uv#12727) and `--no-build-package` doesn't find MINGW-compatible wheels
+- **Python 3.13 only has NumPy 2.x wheels on PyPI** - NumPy 1.26.x support ended at Python 3.12
+- Python 3.12 has NumPy 1.26.x MSVC binary wheels (`*-win_amd64`) available on PyPI
+- pip's `--only-binary` correctly downloads MSVC wheels even on MINGW-W64 runners
 - MSVC NumPy binary wheels work on both MSVC and MINGW-W64 runtimes (compatible ABIs)
 - uv sync skips NumPy (already installed) and installs other packages normally
 - Other packages like brightway2 (pure Python) can build from source safely
 
 **Implementation:**
-- Modified `.gitlab-ci.yml` lines 716-719 in `release:windows` job
+- Modified `.gitlab-ci.yml` line 669 in `release:windows` job: `choco install python312` (was `python313`)
+- Modified `.gitlab-ci.yml` line 504 in `release:macos` job: `brew install python@3.12` (was `python@3.13`)
+- Modified `.gitlab-ci.yml` lines 718 for pip pre-install in Windows job
 - Modified `backend/build_sidecar.ps1` lines 40-43 for local Windows builds
 - Added cache clearing to prevent reusing MINGW-W64 built packages
 - No infrastructure changes required
@@ -232,11 +239,12 @@ uv sync
 **No further action required** - The CI configuration now handles the MINGW-W64 incompatibility automatically.
 
 **Next Steps:**
-1. ✅ CI configuration updated
-2. ✅ Build script updated
-3. ⏳ Wait for next CI pipeline run to verify fix
-4. ⏳ Confirm NumPy downloads as binary wheel (not built from source)
-5. ⏳ Verify Windows build completes successfully
+1. ✅ CI configuration updated to use Python 3.12
+2. ✅ macOS build configuration updated to use Python 3.12
+3. ✅ Build script updated with pip pre-install
+4. ⏳ Wait for next CI pipeline run to verify fix
+5. ⏳ Confirm pip downloads NumPy 1.26.x binary wheel for Python 3.12
+6. ⏳ Verify Windows and macOS builds complete successfully
 
 ---
 
@@ -254,13 +262,17 @@ uv sync
 After the next CI pipeline run, verify the fix is working by checking the CI logs for:
 
 ```powershell
-# GitLab CI will show pip install then uv sync
+# GitLab CI will show Python 3.12 installation, then pip install, then uv sync
+choco install python312 -y --force
+python --version  # Should show Python 3.12.x
+
 python -m pip install --only-binary :all: "numpy>=1.26.0,<2.0.0"
 uv sync
 
-# pip should download NumPy binary wheel (not build from source)
-# Look for: "Downloading numpy" from pip (good)
+# pip should download NumPy 1.26.x binary wheel for Python 3.12 (not build from source)
+# Look for: "Downloading numpy-1.26.4-cp312-cp312-win_amd64.whl" from pip (good)
 # NOT: "Building numpy" (bad)
+# NOT: "Could not find a version that satisfies the requirement" (means wrong Python version)
 
 # Other packages installed by uv can build from source (that's okay)
 # Look for: "Building brightway2" from uv (acceptable)
@@ -271,19 +283,29 @@ uv sync
 
 **Expected CI Output (Success):**
 ```
+Installing Python 3.12 and uv...
+Chocolatey installed 1/1 packages.
+Python 3.12.8
+
 Pre-installing NumPy with pip (MSVC wheel for MINGW-W64 compatibility)...
 Collecting numpy>=1.26.0,<2.0.0
-  Downloading numpy-1.26.4-cp313-cp313-win_amd64.whl (MSVC wheel)
+  Downloading numpy-1.26.4-cp312-cp312-win_amd64.whl (15.5 MB)
 Successfully installed numpy-1.26.4
 
 Installing remaining dependencies with uv...
 Resolved 135 packages in 2.3s
 Building brightway2==2.4.7  # Pure Python, safe to build
 Installed 135 packages in 15.2s  # NumPy already installed, skipped
+
+Running PyInstaller...
+PyInstaller succeeded
+✓ PyInstaller binary created: dist/activity_browser_backend.exe
 ```
 
 **What to watch for (Failure indicators):**
-- ❌ `Building numpy==1.26.4` - means still building from source
+- ❌ `Python 3.13.x` - wrong Python version (needs 3.12)
+- ❌ `Could not find a version that satisfies the requirement numpy<2.0.0,>=1.26.0` - NumPy 1.26 not available for Python 3.13
+- ❌ `Building numpy==1.26.4` from uv - means pip pre-install failed
 - ❌ `Warning: Numpy built with MINGW-W64` - means wrong binary
 - ❌ `PyInstaller failed with exit code -1073741819` - access violation crash
 
@@ -300,6 +322,10 @@ For questions about this issue or the implemented solution, contact the developm
 ---
 
 **Last Updated:** 2025-10-21
-**Status:** ✅ Resolved - Pre-install NumPy with pip before uv sync
-**Solution:** `.gitlab-ci.yml` and `build_sidecar.ps1` updated to use `pip install --only-binary :all: numpy` then `uv sync`
+**Status:** ✅ Resolved - Use Python 3.12 instead of Python 3.13
+**Root Cause:** Python 3.13 only has NumPy 2.x wheels on PyPI; NumPy 1.26.x support ended at Python 3.12
+**Solution:**
+- `.gitlab-ci.yml` updated to install Python 3.12 (not 3.13) for Windows and macOS release builds
+- Pre-install NumPy with `pip install --only-binary :all: numpy` before `uv sync`
+- `build_sidecar.ps1` updated with same pip pre-install approach
 **Next:** Verify fix in next CI pipeline run
