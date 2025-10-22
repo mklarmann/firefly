@@ -198,6 +198,14 @@ export function clearActivityCache(): void {
   console.log('[API Cache] Activity cache cleared')
 }
 
+/**
+ * Clear the activity cache for a specific database
+ */
+function clearDatabaseCache(databaseName: string): void {
+  activityCache.delete(databaseName)
+  console.log(`[API Cache] Cleared cache for database: ${databaseName}`)
+}
+
 export const api = {
   /**
    * Configuration API
@@ -253,7 +261,11 @@ export const api = {
 
   async backupProject(projectName: string): Promise<ProjectBackupResponse> {
     const response = await apiClient.post<ProjectBackupResponse>(
-      `/projects/${projectName}/backup`
+      `/projects/${projectName}/backup`,
+      {},
+      {
+        timeout: 300000, // 5 minutes for large projects
+      }
     )
     return response.data
   },
@@ -261,6 +273,7 @@ export const api = {
   async downloadBackup(projectName: string): Promise<Blob> {
     const response = await apiClient.get(`/projects/${projectName}/backup/download`, {
       responseType: 'blob',
+      timeout: 300000, // 5 minutes for downloading large backup files
     })
     return response.data
   },
@@ -283,7 +296,7 @@ export const api = {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
-      timeout: 120000, // 2 minutes for large backup files
+      timeout: 300000, // 5 minutes for large backup files
     })
     return response.data
   },
@@ -318,6 +331,12 @@ export const api = {
       new_code: newCode,
       new_name: newName,
     })
+
+    // Clear cache for target database so next fetch gets fresh data
+    if (response.data.success) {
+      clearDatabaseCache(targetDatabase)
+    }
+
     return response.data
   },
 
@@ -384,6 +403,12 @@ export const api = {
       location,
       comment,
     })
+
+    // Clear cache for database so next fetch gets fresh data
+    if (response.data.success) {
+      clearDatabaseCache(database)
+    }
+
     return response.data
   },
 
@@ -402,6 +427,12 @@ export const api = {
       unit,
       components,
     })
+
+    // Clear cache for database so next fetch gets fresh data
+    if (response.data.success) {
+      clearDatabaseCache(database)
+    }
+
     return response.data
   },
 

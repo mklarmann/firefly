@@ -60,7 +60,7 @@ BINARIES_DIR="../frontend/src-tauri/binaries"
 mkdir -p "$BINARIES_DIR"
 
 # Copy the binary with the platform-specific name that Tauri expects
-# Note: Tauri expects the binary name from tauri.conf.json externalBin field
+# Tauri expects the binary name to match the externalBin config in tauri.conf.json
 BINARY_NAME="brightway_firefly_backend-$TARGET_TRIPLE"
 if [[ "$OSTYPE" == "msys" ]] || [[ "$OSTYPE" == "win32" ]]; then
     BINARY_NAME="$BINARY_NAME.exe"

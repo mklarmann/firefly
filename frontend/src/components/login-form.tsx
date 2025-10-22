@@ -63,7 +63,7 @@ export function LoginForm({
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
             <img
-              src="/src-tauri/icons/firefly-3.webp"
+              src="/firefly-3.webp"
               alt="Brightway Firefly Logo"
               className="h-24 w-24 rounded-2xl"
             />

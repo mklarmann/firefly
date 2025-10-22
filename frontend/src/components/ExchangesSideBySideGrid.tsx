@@ -186,6 +186,11 @@ export function ExchangesSideBySideGrid({
                                   <span>•</span>
                                   <span>{material.location || 'Global'}</span>
                                 </div>
+                                {material.categories && material.categories.length > 0 && (
+                                  <div className="text-xs text-emerald-600 italic mt-1">
+                                    {material.categories.join(' / ')}
+                                  </div>
+                                )}
                               </div>
                               <Button size="sm" className="ml-3 h-8">
                                 Add
@@ -318,6 +323,11 @@ export function ExchangesSideBySideGrid({
                                   <span>•</span>
                                   <span>{material.location || 'Global'}</span>
                                 </div>
+                                {material.categories && material.categories.length > 0 && (
+                                  <div className="text-xs text-emerald-600 italic mt-1">
+                                    {material.categories.join(' / ')}
+                                  </div>
+                                )}
                               </div>
                               <Button size="sm" className="ml-3 h-8">
                                 Add

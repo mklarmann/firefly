@@ -135,6 +135,7 @@ backend/venv.bak/
 
 # Production environment files (contain secrets)
 .env.production
+.env
 frontend/.env.production
 
 # Spyder project settings

@@ -23,22 +23,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Check, ChevronsUpDown, Loader2 } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { Loader2 } from 'lucide-react'
 import { api } from '@/services/api'
 import type { Activity, Database } from '@/types/api'
 import { useActivitySearch } from '@/hooks/useActivitySearch'
@@ -71,7 +58,6 @@ export function AddInputDialog({
     setSelectedDatabase,
   } = useDatabaseSelection()
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null)
-  const [activityOpen, setActivityOpen] = useState(false)
   const [allActivities, setAllActivities] = useState<Activity[]>([])
   const [loadingActivities, setLoadingActivities] = useState(false)
 
@@ -101,7 +87,6 @@ export function AddInputDialog({
     setSelectedDatabase: setBiosphereDatabase,
   } = useDatabaseSelection()
   const [selectedBiosphereFlow, setSelectedBiosphereFlow] = useState<Activity | null>(null)
-  const [biosphereFlowOpen, setBiosphereFlowOpen] = useState(false)
   const [allBiosphereFlows, setAllBiosphereFlows] = useState<Activity[]>([])
   const [loadingBiosphereFlows, setLoadingBiosphereFlows] = useState(false)
 
@@ -287,85 +272,59 @@ export function AddInputDialog({
             {/* Activity Selection */}
             {selectedDatabase && (
               <div className="space-y-2">
-                <Label htmlFor="activity-select">Activity</Label>
-                <Popover open={activityOpen} onOpenChange={setActivityOpen}>
-                  <PopoverTrigger asChild>
-                    <Button
-                      id="activity-select"
-                      variant="outline"
-                      role="combobox"
-                      aria-expanded={activityOpen}
-                      className="w-full justify-between"
-                      data-testid="existing-activity-select"
-                      disabled={loadingActivities}
-                    >
-                      {loadingActivities ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                          <span>Loading activities...</span>
-                        </>
-                      ) : selectedActivity ? (
-                        <span className="truncate">{selectedActivity.name}</span>
-                      ) : (
-                        "Select activity..."
-                      )}
-                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-[550px] p-0" align="start">
-                    <Command shouldFilter={false}>
-                      <CommandInput
-                        placeholder="Search activities..."
-                        value={activitySearchQuery}
-                        onValueChange={setActivitySearchQuery}
-                      />
-                      <CommandList>
-                        {loadingActivities ? (
-                          <div className="flex items-center justify-center p-4">
-                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                            <span className="text-sm text-muted-foreground">
-                              Loading activities...
-                            </span>
+                <Label htmlFor="activity-search">Search Activity</Label>
+                <Input
+                  id="activity-search"
+                  type="text"
+                  placeholder="Search activities..."
+                  value={activitySearchQuery}
+                  onChange={(e) => setActivitySearchQuery(e.target.value)}
+                  className="h-9"
+                  autoFocus
+                  data-testid="existing-activity-search"
+                />
+
+                <ScrollArea className="h-[300px] rounded-md border">
+                  <div className="space-y-2 p-2">
+                    {loadingActivities ? (
+                      <div className="p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Loading activities...
+                      </div>
+                    ) : activitySearchQuery.length < 2 && allActivities.length > 50 ? (
+                      <div className="p-4 text-center text-sm text-slate-500">
+                        Type at least 2 characters to search ({allActivities.length} activities)
+                      </div>
+                    ) : searchedActivities.length === 0 ? (
+                      <div className="p-4 text-center text-sm text-slate-500">
+                        No activities found.
+                      </div>
+                    ) : (
+                      searchedActivities.slice(0, 50).map((activity) => (
+                        <div
+                          key={`${activity.database}-${activity.code}`}
+                          className={`flex items-center justify-between rounded-lg border p-3 hover:bg-slate-50 cursor-pointer transition-colors ${
+                            selectedActivity?.code === activity.code ? 'bg-primary/5 border-primary' : ''
+                          }`}
+                          onClick={() => setSelectedActivity(activity)}
+                          data-testid={`activity-option-${activity.code}`}
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium text-sm truncate">{activity.name}</p>
+                            <div className="flex items-center gap-2 text-xs text-slate-500">
+                              <span>{activity.location || 'Global'}</span>
+                              <span>•</span>
+                              <span>{activity.unit}</span>
+                            </div>
                           </div>
-                        ) : (
-                          <>
-                            <CommandEmpty>No activities found.</CommandEmpty>
-                            <CommandGroup>
-                              {searchedActivities.slice(0, 10000).map((activity) => (
-                                <CommandItem
-                                  key={`${activity.database}-${activity.code}`}
-                                  value={`${activity.name} ${activity.location} ${activity.code}`}
-                                  onSelect={() => {
-                                    setSelectedActivity(activity)
-                                    setActivityOpen(false)
-                                  }}
-                                  data-testid={`activity-option-${activity.code}`}
-                                >
-                                  <Check
-                                    className={cn(
-                                      "mr-2 h-4 w-4",
-                                      selectedActivity?.code === activity.code
-                                        ? "opacity-100"
-                                        : "opacity-0"
-                                    )}
-                                  />
-                                  <div className="flex-1 overflow-hidden">
-                                    <div className="font-medium truncate">
-                                      {activity.name}
-                                    </div>
-                                    <div className="text-sm text-muted-foreground truncate">
-                                      {activity.location} • {activity.unit}
-                                    </div>
-                                  </div>
-                                </CommandItem>
-                              ))}
-                            </CommandGroup>
-                          </>
-                        )}
-                      </CommandList>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
+                          {selectedActivity?.code === activity.code && (
+                            <div className="ml-3 text-xs font-medium text-primary">Selected</div>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </ScrollArea>
               </div>
             )}
           </TabsContent>
@@ -462,85 +421,64 @@ export function AddInputDialog({
             {/* Biosphere Flow Selection */}
             {biosphereDatabase && (
               <div className="space-y-2">
-                <Label htmlFor="biosphere-flow-select">Elementary Flow</Label>
-                <Popover open={biosphereFlowOpen} onOpenChange={setBiosphereFlowOpen}>
-                  <PopoverTrigger asChild>
-                    <Button
-                      id="biosphere-flow-select"
-                      variant="outline"
-                      role="combobox"
-                      aria-expanded={biosphereFlowOpen}
-                      className="w-full justify-between"
-                      data-testid="biosphere-flow-select"
-                      disabled={loadingBiosphereFlows}
-                    >
-                      {loadingBiosphereFlows ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                          <span>Loading flows...</span>
-                        </>
-                      ) : selectedBiosphereFlow ? (
-                        <span className="truncate">{selectedBiosphereFlow.name}</span>
-                      ) : (
-                        "Select elementary flow..."
-                      )}
-                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-[550px] p-0" align="start">
-                    <Command shouldFilter={false}>
-                      <CommandInput
-                        placeholder="Search flows..."
-                        value={biosphereSearchQuery}
-                        onValueChange={setBiosphereSearchQuery}
-                      />
-                      <CommandList>
-                        {loadingBiosphereFlows ? (
-                          <div className="flex items-center justify-center p-4">
-                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                            <span className="text-sm text-muted-foreground">
-                              Loading flows...
-                            </span>
+                <Label htmlFor="biosphere-flow-search">Search Elementary Flow</Label>
+                <Input
+                  id="biosphere-flow-search"
+                  type="text"
+                  placeholder="Search flows..."
+                  value={biosphereSearchQuery}
+                  onChange={(e) => setBiosphereSearchQuery(e.target.value)}
+                  className="h-9"
+                  autoFocus
+                  data-testid="biosphere-flow-search"
+                />
+
+                <ScrollArea className="h-[300px] rounded-md border">
+                  <div className="space-y-2 p-2">
+                    {loadingBiosphereFlows ? (
+                      <div className="p-4 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Loading flows...
+                      </div>
+                    ) : biosphereSearchQuery.length < 2 && allBiosphereFlows.length > 50 ? (
+                      <div className="p-4 text-center text-sm text-slate-500">
+                        Type at least 2 characters to search ({allBiosphereFlows.length} flows)
+                      </div>
+                    ) : searchedBiosphereFlows.length === 0 ? (
+                      <div className="p-4 text-center text-sm text-slate-500">
+                        No elementary flows found.
+                      </div>
+                    ) : (
+                      searchedBiosphereFlows.slice(0, 50).map((flow) => (
+                        <div
+                          key={`${flow.database}-${flow.code}`}
+                          className={`flex items-center justify-between rounded-lg border p-3 hover:bg-slate-50 cursor-pointer transition-colors ${
+                            selectedBiosphereFlow?.code === flow.code ? 'bg-primary/5 border-primary' : ''
+                          }`}
+                          onClick={() => setSelectedBiosphereFlow(flow)}
+                          data-testid={`biosphere-flow-option-${flow.code}`}
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium text-sm truncate">{flow.name}</p>
+                            <div className="flex items-center gap-2 text-xs text-slate-500">
+                              <span>{flow.location || 'Global'}</span>
+                              <span>•</span>
+                              <span>{flow.unit}</span>
+                            </div>
+                            {flow.categories && flow.categories.length > 0 && (
+                              <div className="text-xs text-emerald-600 italic mt-1">
+                                {flow.categories.join(' / ')}
+                              </div>
+                            )}
                           </div>
-                        ) : (
-                          <>
-                            <CommandEmpty>No elementary flows found.</CommandEmpty>
-                            <CommandGroup>
-                              {searchedBiosphereFlows.slice(0, 10000).map((flow) => (
-                                <CommandItem
-                                  key={`${flow.database}-${flow.code}`}
-                                  value={`${flow.name} ${flow.location} ${flow.code}`}
-                                  onSelect={() => {
-                                    setSelectedBiosphereFlow(flow)
-                                    setBiosphereFlowOpen(false)
-                                  }}
-                                  data-testid={`biosphere-flow-option-${flow.code}`}
-                                >
-                                  <Check
-                                    className={cn(
-                                      "mr-2 h-4 w-4",
-                                      selectedBiosphereFlow?.code === flow.code
-                                        ? "opacity-100"
-                                        : "opacity-0"
-                                    )}
-                                  />
-                                  <div className="flex-1 overflow-hidden">
-                                    <div className="font-medium truncate">
-                                      {flow.name}
-                                    </div>
-                                    <div className="text-sm text-muted-foreground truncate">
-                                      {flow.location} • {flow.unit}
-                                    </div>
-                                  </div>
-                                </CommandItem>
-                              ))}
-                            </CommandGroup>
-                          </>
-                        )}
-                      </CommandList>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
+                          {selectedBiosphereFlow?.code === flow.code && (
+                            <div className="ml-3 text-xs font-medium text-primary">Selected</div>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </ScrollArea>
               </div>
             )}
           </TabsContent>
