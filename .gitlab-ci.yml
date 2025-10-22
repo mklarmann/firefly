@@ -451,9 +451,12 @@ smoke:backend-health:
 # Build backend sidecar with PyInstaller for each platform
 # This creates standalone executables that Tauri will bundle
 # Each platform job builds its own sidecar to ensure compatibility
+# Only runs on main branch for production releases
 release:backend:
   stage: release
   image: python:${PYTHON_VERSION}-slim
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
   script:
     - echo "Validating backend structure for PyInstaller build..."
     - ls -la backend/
@@ -469,12 +472,15 @@ release:backend:
 
 # macOS build (runs on GitLab SaaS macOS runners)
 # Note: Uses saas-macos-large-m2pro for Apple Silicon builds
+# Only runs on main branch for production releases
 release:macos:
   stage: release
   tags:
     - saas-macos-large-m2pro  # GitLab SaaS macOS runner (Apple Silicon M2 Pro)
   needs:
     - release:backend
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
   variables:
     # Prevent Homebrew from auto-updating, which slows down CI
     HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -623,12 +629,15 @@ release:macos:
     expire_in: 7 days
 
 # Windows build (runs on GitLab SaaS Windows runners)
+# Only runs on main branch for production releases
 release:windows:
   stage: release
   tags:
     - saas-windows-medium-amd64  # GitLab SaaS Windows runner
   needs:
     - release:backend
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
   before_script:
     # All commands use PowerShell
     - |
@@ -808,11 +817,14 @@ release:windows:
 
 # Linux build (runs on Ubuntu with necessary build tools)
 # Note: Using Ubuntu 24.04 for native webkit2gtk-4.1 support (Tauri 2.0 requirement)
+# Only runs on main branch for production releases
 release:linux:
   stage: release
   image: ubuntu:24.04
   needs:
     - release:backend
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
   before_script:
     - echo "Setting up Linux build environment..."
 
@@ -943,6 +955,7 @@ release:linux:
 
 # Upload release artifacts to GitLab Generic Package Registry
 # This provides permanent download URLs that don't expire
+# Only runs on main branch for production releases
 release:upload:
   stage: release
   image: alpine:latest
@@ -950,7 +963,9 @@ release:upload:
     - release:macos
     - release:windows
     - release:linux
-  when: manual
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
   before_script:
     - apk add --no-cache curl jq
   script:
@@ -1041,13 +1056,16 @@ release:upload:
 # Publish GitLab Release with permanent download links
 # Uses GitLab release-cli to create releases with proper asset links
 # Automatically runs after release:upload completes
+# Only runs on main branch for production releases
 release:publish:
   stage: release
   image: registry.gitlab.com/gitlab-org/release-cli:latest
   needs:
     - release:upload
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
   before_script:
-    - apk add --no-cache jq
+    - apk add --no-cache jq curl git
   script:
     - echo "Creating GitLab Release..."
 
@@ -1062,17 +1080,20 @@ release:publish:
     # Construct permanent package URLs
     - export BASE_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}"
     - export MACOS_URL="${BASE_URL}/Activity-Browser-${VERSION}-macos-universal.dmg"
+    - export MACOS_NAME="Activity-Browser-${VERSION}-macos-universal.dmg"
     - export WINDOWS_URL="${BASE_URL}/Activity-Browser-${VERSION}-windows-x64.msi"
+    - export WINDOWS_NAME="Activity-Browser-${VERSION}-windows-x64.msi"
     - export LINUX_URL="${BASE_URL}/activity-browser_${VERSION}_amd64.deb"
+    - export LINUX_NAME="activity-browser_${VERSION}_amd64.deb"
 
     - echo "Release assets will link to -"
     - echo "  macOS - ${MACOS_URL}"
     - echo "  Windows - ${WINDOWS_URL}"
     - echo "  Linux - ${LINUX_URL}"
-  release:
-    tag_name: '${TAG}'
-    name: 'Brightway Firefly ${TAG}'
-    description: |
+
+    # Create release description file
+    - |
+      cat > release_description.md <<EOF
       ## Brightway Firefly ${TAG}
 
       Desktop application for Brightway Life Cycle Assessment.
@@ -1081,28 +1102,28 @@ release:publish:
 
       Download the installer for your platform from the Assets section below.
 
-      - **macOS**: `.dmg` installer (Apple Silicon + Intel universal binary)
-      - **Windows**: `.msi` installer (x64)
-      - **Linux**: `.deb` package (Debian/Ubuntu, x64)
+      - **macOS**: \`.dmg\` installer (Apple Silicon + Intel universal binary)
+      - **Windows**: \`.msi\` installer (x64)
+      - **Linux**: \`.deb\` package (Debian/Ubuntu, x64)
 
       ### Installation
 
       #### macOS
-      1. Download the `.dmg` file from Assets below
+      1. Download the \`.dmg\` file from Assets below
       2. Open it and drag Brightway Firefly to Applications
       3. **Important**: Right-click the app and select "Open" (first time only) to bypass Gatekeeper
       4. See [MACOS_INSTALLATION.md](https://gitlab.com/eaternity/brightcon/web-activity-browser/-/blob/main/MACOS_INSTALLATION.md) for detailed instructions
 
       #### Windows
-      1. Download the `.msi` file from Assets below
+      1. Download the \`.msi\` file from Assets below
       2. Run the installer
       3. Follow the installation wizard
 
       #### Linux (Debian/Ubuntu)
-      ```bash
+      \`\`\`bash
       # Download the .deb file from Assets below, then:
-      sudo dpkg -i activity-browser_${VERSION}_amd64.deb
-      ```
+      sudo dpkg -i ${LINUX_NAME}
+      \`\`\`
 
       ### What's New
 
@@ -1115,14 +1136,14 @@ release:publish:
       ---
 
       *Built with Tauri 2.1, React 19, and Brightway2 2.4.7*
-    assets:
-      links:
-        - name: 'Activity-Browser-${VERSION}-macos-universal.dmg'
-          url: '${MACOS_URL}'
-          link_type: 'package'
-        - name: 'Activity-Browser-${VERSION}-windows-x64.msi'
-          url: '${WINDOWS_URL}'
-          link_type: 'package'
-        - name: 'activity-browser_${VERSION}_amd64.deb'
-          url: '${LINUX_URL}'
-          link_type: 'package'
+      EOF
+
+    # Use release-cli to create the release
+    - |
+      release-cli create \
+        --name "Brightway Firefly ${TAG}" \
+        --tag-name "${TAG}" \
+        --description "$(cat release_description.md)" \
+        --assets-link "{\"name\":\"${MACOS_NAME}\",\"url\":\"${MACOS_URL}\",\"link_type\":\"package\"}" \
+        --assets-link "{\"name\":\"${WINDOWS_NAME}\",\"url\":\"${WINDOWS_URL}\",\"link_type\":\"package\"}" \
+        --assets-link "{\"name\":\"${LINUX_NAME}\",\"url\":\"${LINUX_URL}\",\"link_type\":\"package\"}"
