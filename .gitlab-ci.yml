@@ -451,12 +451,9 @@ smoke:backend-health:
 # Build backend sidecar with PyInstaller for each platform
 # This creates standalone executables that Tauri will bundle
 # Each platform job builds its own sidecar to ensure compatibility
-# Only runs on main branch for production releases
 release:backend:
   stage: release
   image: python:${PYTHON_VERSION}-slim
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
   script:
     - echo "Validating backend structure for PyInstaller build..."
     - ls -la backend/
@@ -472,15 +469,12 @@ release:backend:
 
 # macOS build (runs on GitLab SaaS macOS runners)
 # Note: Uses saas-macos-large-m2pro for Apple Silicon builds
-# Only runs on main branch for production releases
 release:macos:
   stage: release
   tags:
     - saas-macos-large-m2pro  # GitLab SaaS macOS runner (Apple Silicon M2 Pro)
   needs:
     - release:backend
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
   variables:
     # Prevent Homebrew from auto-updating, which slows down CI
     HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -629,15 +623,12 @@ release:macos:
     expire_in: 7 days
 
 # Windows build (runs on GitLab SaaS Windows runners)
-# Only runs on main branch for production releases
 release:windows:
   stage: release
   tags:
     - saas-windows-medium-amd64  # GitLab SaaS Windows runner
   needs:
     - release:backend
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
   before_script:
     # All commands use PowerShell
     - |
@@ -817,14 +808,11 @@ release:windows:
 
 # Linux build (runs on Ubuntu with necessary build tools)
 # Note: Using Ubuntu 24.04 for native webkit2gtk-4.1 support (Tauri 2.0 requirement)
-# Only runs on main branch for production releases
 release:linux:
   stage: release
   image: ubuntu:24.04
   needs:
     - release:backend
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
   before_script:
     - echo "Setting up Linux build environment..."
 
