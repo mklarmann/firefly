@@ -2,6 +2,11 @@
 """
 PyInstaller spec file for Activity Browser Backend
 Bundles FastAPI + Brightway2 into a standalone executable for use as Tauri sidecar
+
+NOTE: Windows NumPy MINGW-W64 Fix:
+NumPy built with MINGW-W64 crashes in PyInstaller's subprocess isolation.
+The build scripts add sitecustomize.py to PYTHONPATH to patch PyInstaller
+before it starts. See backend/sitecustomize.py for implementation.
 """
 
 import sys

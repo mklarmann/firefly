@@ -53,6 +53,9 @@ rm -rf build dist
 
 # Build with PyInstaller using the spec file
 echo "Running PyInstaller..."
+# Add current directory to PYTHONPATH so sitecustomize.py is loaded
+# This patches PyInstaller BEFORE it starts to disable subprocess isolation
+export PYTHONPATH="$(pwd):$PYTHONPATH"
 uv run pyinstaller activity_browser_backend.spec --clean
 
 # Create the binaries directory in the Tauri project
