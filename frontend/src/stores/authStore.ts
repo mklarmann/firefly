@@ -75,9 +75,19 @@ export const useAuthStore = create<AuthState>()(
             isLoading: false,
             error: null,
           })
-        } catch (error) {
+        } catch (error: any) {
+          // Extract user-friendly error message from API response
+          let errorMessage = 'Login failed'
+
+          if (error?.response?.data?.detail) {
+            // FastAPI returns errors in response.data.detail
+            errorMessage = error.response.data.detail
+          } else if (error instanceof Error) {
+            errorMessage = error.message
+          }
+
           set({
-            error: error instanceof Error ? error.message : 'Login failed',
+            error: errorMessage,
             isLoading: false,
           })
           throw error
@@ -103,9 +113,19 @@ export const useAuthStore = create<AuthState>()(
             isLoading: false,
             error: null,
           })
-        } catch (error) {
+        } catch (error: any) {
+          // Extract user-friendly error message from API response
+          let errorMessage = 'Registration failed'
+
+          if (error?.response?.data?.detail) {
+            // FastAPI returns errors in response.data.detail
+            errorMessage = error.response.data.detail
+          } else if (error instanceof Error) {
+            errorMessage = error.message
+          }
+
           set({
-            error: error instanceof Error ? error.message : 'Registration failed',
+            error: errorMessage,
             isLoading: false,
           })
           throw error
