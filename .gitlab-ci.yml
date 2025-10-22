@@ -427,19 +427,19 @@ smoke:backend-health:
 # ============================================================================
 # TAURI DESKTOP APP RELEASE BUILDS
 # ============================================================================
-# Manual pipeline jobs that build native desktop applications for all platforms
-# and create GitLab releases with downloadable installers.
+# Automated pipeline that builds native desktop applications for all platforms
+# and creates GitLab releases with downloadable installers.
 #
 # Usage:
 #   1. Go to CI/CD > Pipelines in GitLab
 #   2. Click "Run Pipeline" button
-#   3. Select the branch you want to release from (usually main)
+#   3. Select the branch you want to release from (usually 'release')
 #   4. Click "Run Pipeline"
-#   5. The pipeline will show manual jobs: release:macos, release:windows, release:linux
-#   6. Click the play button on the jobs you want to run
-#   7. Wait for builds to complete (15-30 minutes per platform)
-#   8. Once all jobs complete, the release:publish job will create a GitLab Release
-#   9. Download installers from Releases page
+#   5. All platform builds (macOS, Windows, Linux) will run automatically
+#   6. Wait for all builds to complete (15-30 minutes per platform, run in parallel)
+#   7. Once builds complete, manually trigger release:upload to upload artifacts
+#   8. Finally, manually trigger release:publish to create the GitLab Release
+#   9. Download installers from Releases page or documentation permalinks
 #
 # Outputs:
 #   - macOS: .dmg installer (Intel + Apple Silicon universal binary)
@@ -454,7 +454,6 @@ smoke:backend-health:
 release:backend:
   stage: release
   image: python:${PYTHON_VERSION}-slim
-  when: manual
   script:
     - echo "Validating backend structure for PyInstaller build..."
     - ls -la backend/
@@ -476,7 +475,6 @@ release:macos:
     - saas-macos-large-m2pro  # GitLab SaaS macOS runner (Apple Silicon M2 Pro)
   needs:
     - release:backend
-  when: manual
   variables:
     # Prevent Homebrew from auto-updating, which slows down CI
     HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -507,7 +505,12 @@ release:macos:
     - uv --version
     - python3 --version
   script:
-    # Step 1: Build backend sidecar with PyInstaller
+    # Step 1: Install frontend dependencies first
+    - cd frontend
+    - npm ci
+    - cd ..
+
+    # Step 2: Build backend sidecar with PyInstaller
     - echo "Building backend sidecar for macOS..."
     - cd backend
 
@@ -575,13 +578,13 @@ release:macos:
 
     - cd ..
 
-    # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
+    # Step 3: Build Tauri app (which will bundle the PyInstaller executable)
+    # Note: npm ci was already run above, so we go straight to building
     - cd frontend
-    - npm ci
 
-    # CRITICAL: Verify binary still exists after npm ci
+    # Final verification before Tauri build
     - echo ""
-    - echo "Verifying binary exists before Tauri build..."
+    - echo "Final verification - binary exists before Tauri build..."
     - |
       EXPECTED_ARCH=$(uname -m)
       if [[ "$EXPECTED_ARCH" == "arm64" ]]; then
@@ -594,13 +597,9 @@ release:macos:
         echo "✓ Binary confirmed present: src-tauri/binaries/$EXPECTED_BINARY"
         ls -lh "src-tauri/binaries/$EXPECTED_BINARY"
       else
-        echo "✗ CRITICAL ERROR: Binary missing after npm ci!"
+        echo "✗ CRITICAL ERROR: Binary missing before Tauri build!"
         echo "Contents of src-tauri/binaries/:"
         ls -la src-tauri/binaries/ || echo "Directory doesn't exist"
-        echo ""
-        echo "This suggests npm ci cleared the binaries directory."
-        echo "Checking if .gitignore is preventing npm from seeing it..."
-        git check-ignore -v "src-tauri/binaries/$EXPECTED_BINARY" || echo "Not git-ignored"
         exit 1
       fi
 
@@ -627,7 +626,6 @@ release:windows:
     - saas-windows-medium-amd64  # GitLab SaaS Windows runner
   needs:
     - release:backend
-  when: manual
   before_script:
     # All commands use PowerShell
     - |
@@ -675,7 +673,12 @@ release:windows:
       uv --version
   script:
     - |
-      # Step 1: Build backend sidecar with PyInstaller
+      # Step 1: Install frontend dependencies first
+      cd frontend
+      npm ci
+      cd ..
+
+      # Step 2: Build backend sidecar with PyInstaller
       Write-Host "Building backend sidecar for Windows..."
       cd backend
 
@@ -726,9 +729,9 @@ release:windows:
         # Detect which Rust toolchain target (MSVC or GNU)
         $rustcOutput = rustc -vV | Select-String "host:"
         if ($rustcOutput -match "msvc") {
-          $EXPECTED_BINARY = "activity_browser_backend-x86_64-pc-windows-msvc.exe"
+          $EXPECTED_BINARY = "brightway_firefly_backend-x86_64-pc-windows-msvc.exe"
         } else {
-          $EXPECTED_BINARY = "activity_browser_backend-x86_64-pc-windows-gnu.exe"
+          $EXPECTED_BINARY = "brightway_firefly_backend-x86_64-pc-windows-gnu.exe"
         }
         Write-Host "Expected binary: $EXPECTED_BINARY"
 
@@ -746,17 +749,17 @@ release:windows:
         exit 1
       }
 
-      # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
+      # Step 3: Build Tauri app (which will bundle the PyInstaller executable)
+      # Note: npm ci was already run above, so we go straight to building
       cd ../frontend
-      npm ci
 
-      # CRITICAL: Verify binary still exists after npm ci
+      # Final verification before Tauri build
       Write-Host "`nVerifying binary exists before Tauri build..."
       $rustcOutput = rustc -vV | Select-String "host:"
       if ($rustcOutput -match "msvc") {
-        $EXPECTED_BINARY = "activity_browser_backend-x86_64-pc-windows-msvc.exe"
+        $EXPECTED_BINARY = "brightway_firefly_backend-x86_64-pc-windows-msvc.exe"
       } else {
-        $EXPECTED_BINARY = "activity_browser_backend-x86_64-pc-windows-gnu.exe"
+        $EXPECTED_BINARY = "brightway_firefly_backend-x86_64-pc-windows-gnu.exe"
       }
 
       if (Test-Path "src-tauri/binaries/$EXPECTED_BINARY") {
@@ -790,7 +793,6 @@ release:linux:
   image: ubuntu:24.04
   needs:
     - release:backend
-  when: manual
   before_script:
     - echo "Setting up Linux build environment..."
 
@@ -818,7 +820,12 @@ release:linux:
     - export PATH="$HOME/.local/bin:$PATH"
     - uv --version
   script:
-    # Step 1: Build backend sidecar with PyInstaller
+    # Step 1: Install frontend dependencies first
+    - cd frontend
+    - npm ci
+    - cd ..
+
+    # Step 2: Build backend sidecar with PyInstaller
     - echo "Building backend sidecar for Linux..."
     - cd backend
 
@@ -880,11 +887,11 @@ release:linux:
 
     - cd ..
 
-    # Step 2: Build Tauri app (which will bundle the PyInstaller executable)
+    # Step 3: Build Tauri app (which will bundle the PyInstaller executable)
+    # Note: npm ci was already run above, so we go straight to building
     - cd frontend
-    - npm ci
 
-    # CRITICAL: Verify binary still exists after npm ci
+    # Final verification before Tauri build
     - echo ""
     - echo "Verifying binary exists before Tauri build..."
     - |
@@ -917,14 +924,14 @@ release:linux:
 # This provides permanent download URLs that don't expire
 release:upload:
   stage: release
-  image: curlimages/curl:latest
+  image: alpine:latest
   needs:
     - release:macos
     - release:windows
     - release:linux
   when: manual
   before_script:
-    - apk add --no-cache jq
+    - apk add --no-cache curl jq
   script:
     - echo "Uploading release artifacts to Generic Package Registry..."
 
@@ -946,45 +953,69 @@ release:upload:
     - echo "  Windows - ${WINDOWS_MSI}"
     - echo "  Linux - ${LINUX_DEB}"
 
-    # Upload macOS .dmg
+    # Upload macOS .dmg (both versioned and latest)
     - |
       if [ -f "${MACOS_DMG}" ]; then
         MACOS_FILENAME="Activity-Browser-${VERSION}-macos-universal.dmg"
+        MACOS_LATEST_FILENAME="Activity-Browser-macos-universal.dmg"
         echo "Uploading ${MACOS_FILENAME}..."
+        # Upload to versioned package
         curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
              --upload-file "${MACOS_DMG}" \
              "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/${MACOS_FILENAME}"
-        echo "✓ macOS upload complete"
+        # Upload to 'latest' package with version-free filename (for documentation permalink)
+        curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+             --upload-file "${MACOS_DMG}" \
+             "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/latest/${MACOS_LATEST_FILENAME}"
+        echo "✓ macOS upload complete (version ${VERSION} + latest)"
       fi
 
-    # Upload Windows .msi
+    # Upload Windows .msi (both versioned and latest)
     - |
       if [ -f "${WINDOWS_MSI}" ]; then
         WINDOWS_FILENAME="Activity-Browser-${VERSION}-windows-x64.msi"
+        WINDOWS_LATEST_FILENAME="Activity-Browser-windows-x64.msi"
         echo "Uploading ${WINDOWS_FILENAME}..."
+        # Upload to versioned package
         curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
              --upload-file "${WINDOWS_MSI}" \
              "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/${WINDOWS_FILENAME}"
-        echo "✓ Windows upload complete"
+        # Upload to 'latest' package with version-free filename (for documentation permalink)
+        curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+             --upload-file "${WINDOWS_MSI}" \
+             "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/latest/${WINDOWS_LATEST_FILENAME}"
+        echo "✓ Windows upload complete (version ${VERSION} + latest)"
       fi
 
-    # Upload Linux .deb
+    # Upload Linux .deb (both versioned and latest)
     - |
       if [ -f "${LINUX_DEB}" ]; then
         LINUX_FILENAME="activity-browser_${VERSION}_amd64.deb"
+        LINUX_LATEST_FILENAME="activity-browser_amd64.deb"
         echo "Uploading ${LINUX_FILENAME}..."
+        # Upload to versioned package
         curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
              --upload-file "${LINUX_DEB}" \
              "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/${LINUX_FILENAME}"
-        echo "✓ Linux upload complete"
+        # Upload to 'latest' package with version-free filename (for documentation permalink)
+        curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+             --upload-file "${LINUX_DEB}" \
+             "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/latest/${LINUX_LATEST_FILENAME}"
+        echo "✓ Linux upload complete (version ${VERSION} + latest)"
       fi
 
     - echo ""
     - echo "All artifacts uploaded to Generic Package Registry!"
-    - echo "Permanent download URLs -"
+    - echo ""
+    - echo "Version-specific download URLs (${VERSION}) -"
     - echo "  macOS - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/Activity-Browser-${VERSION}-macos-universal.dmg"
     - echo "  Windows - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/Activity-Browser-${VERSION}-windows-x64.msi"
     - echo "  Linux - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}/activity-browser_${VERSION}_amd64.deb"
+    - echo ""
+    - echo "Latest (permalink, always points to newest release) -"
+    - echo "  macOS - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/latest/Activity-Browser-macos-universal.dmg"
+    - echo "  Windows - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/latest/Activity-Browser-windows-x64.msi"
+    - echo "  Linux - ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/latest/activity-browser_amd64.deb"
 
 # Publish GitLab Release with permanent download links
 # Uses GitLab release-cli to create releases with proper asset links
