@@ -1154,3 +1154,42 @@ release:publish:
         --assets-link "{\"name\":\"${MACOS_NAME}\",\"url\":\"${MACOS_URL}\",\"link_type\":\"package\"}" \
         --assets-link "{\"name\":\"${WINDOWS_NAME}\",\"url\":\"${WINDOWS_URL}\",\"link_type\":\"package\"}" \
         --assets-link "{\"name\":\"${LINUX_NAME}\",\"url\":\"${LINUX_URL}\",\"link_type\":\"package\"}"
+
+deploy:production:
+  stage: release
+  image: alpine:latest
+  rules:
+    # Allow manual deployment from main branch (production)
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+    # Allow manual deployment from feature branches (testing)
+    # TODO: Remove this rule after testing deployment setup
+    - if: $CI_COMMIT_BRANCH =~ /^feature\//
+      when: manual
+  before_script:
+    - echo "Setting up SSH client..."
+    - apk add --no-cache openssh-client
+
+    # Set up SSH key from CI variable (DEPLOY_SSH_KEY is a File variable)
+    # The key file is automatically written by GitLab to $DEPLOY_SSH_KEY path
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - cp "${DEPLOY_SSH_KEY}" ~/.ssh/id_ed25519
+    - chmod 600 ~/.ssh/id_ed25519
+
+    # Disable strict host key checking for deployment
+    # (server host key is not in known_hosts, but deploy user is locked down)
+    - echo "Host ${DEPLOY_SERVER}" >> ~/.ssh/config
+    - echo "  StrictHostKeyChecking no" >> ~/.ssh/config
+    - echo "  UserKnownHostsFile /dev/null" >> ~/.ssh/config
+  script:
+    - echo "Deploying to production server ${DEPLOY_SERVER}..."
+    - echo "Connecting as user ${DEPLOY_USER}..."
+
+    # SSH to server - the forced command will automatically run update.sh
+    - ssh -i ~/.ssh/id_ed25519 "${DEPLOY_USER}@${DEPLOY_SERVER}"
+
+    - echo "Deployment completed successfully!"
+  after_script:
+    # Clean up SSH key
+    - rm -f ~/.ssh/id_ed25519
