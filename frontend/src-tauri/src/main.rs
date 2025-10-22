@@ -3,7 +3,7 @@
 
 use tauri::{Emitter, Manager, menu::*};
 use tauri_plugin_shell::ShellExt;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::process::Child;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -12,6 +12,9 @@ use std::path::PathBuf;
 // State to hold the backend process
 #[allow(dead_code)]
 struct BackendProcess(Mutex<Option<Child>>);
+
+// State to hold the async sidecar child process
+struct SidecarProcess(Arc<Mutex<Option<tauri_plugin_shell::process::Child>>>);
 
 // Backend configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -331,6 +334,7 @@ fn main() {
 
                                         // Store the child process for cleanup
                                         app.manage(BackendProcess(Mutex::new(Some(child))));
+                                        app.manage(SidecarProcess(Arc::new(Mutex::new(None))));
 
                                         println!("[Tauri Dev] Backend will be available at http://localhost:{}", config.local_port);
                                         println!("[Tauri Dev] Waiting 3 seconds for backend to start...");
@@ -339,6 +343,8 @@ fn main() {
                                     Err(e) => {
                                         eprintln!("[Tauri Dev] Failed to spawn backend: {}", e);
                                         eprintln!("[Tauri Dev] Make sure 'uv' is installed and the backend directory exists");
+                                        app.manage(BackendProcess(Mutex::new(None)));
+                                        app.manage(SidecarProcess(Arc::new(Mutex::new(None))));
                                     }
                                 }
                             }
@@ -346,6 +352,8 @@ fn main() {
                                 eprintln!("[Tauri Dev] 'uv' command not found!");
                                 eprintln!("[Tauri Dev] Please install uv: https://github.com/astral-sh/uv");
                                 eprintln!("[Tauri Dev] Or start backend manually: cd backend && uv run python app/main.py");
+                                app.manage(BackendProcess(Mutex::new(None)));
+                                app.manage(SidecarProcess(Arc::new(Mutex::new(None))));
                             }
                         }
                     }
@@ -364,8 +372,13 @@ fn main() {
                         println!("[Tauri] Spawning backend sidecar...");
 
                         match sidecar_command.spawn() {
-                            Ok((mut rx, _child)) => {
-                                println!("[Tauri] Backend sidecar started successfully");
+                            Ok((mut rx, child)) => {
+                                println!("[Tauri] Backend sidecar started successfully (PID: {:?})", child.pid());
+
+                                // Store the child process for cleanup
+                                let sidecar_process = Arc::new(Mutex::new(Some(child)));
+                                app.manage(SidecarProcess(sidecar_process.clone()));
+                                app.manage(BackendProcess(Mutex::new(None)));
 
                                 // Spawn a task to handle backend output
                                 tauri::async_runtime::spawn(async move {
@@ -387,11 +400,6 @@ fn main() {
                                     }
                                 });
 
-                                // Note: We can't store the sidecar child in BackendProcess
-                                // because it's a different type (async::Child vs std::process::Child)
-                                // The sidecar will be automatically cleaned up when the app closes
-                                app.manage(BackendProcess(Mutex::new(None)));
-
                                 println!("[Tauri] Backend will be available at http://localhost:{}", config.local_port);
                                 println!("[Tauri] Waiting 5 seconds for backend to start...");
                                 std::thread::sleep(std::time::Duration::from_secs(5));
@@ -399,6 +407,7 @@ fn main() {
                             Err(e) => {
                                 eprintln!("[Tauri] Failed to spawn backend sidecar: {}", e);
                                 eprintln!("[Tauri] The backend may not have been bundled correctly.");
+                                app.manage(SidecarProcess(Arc::new(Mutex::new(None))));
                                 app.manage(BackendProcess(Mutex::new(None)));
                             }
                         }
@@ -407,22 +416,47 @@ fn main() {
                 "localhost" => {
                     println!("[Tauri] Using localhost backend at http://localhost:{}", config.local_port);
                     println!("[Tauri] Make sure the backend is running: cd backend && uv run python app/main.py");
-                    // Initialize empty BackendProcess state
+                    // Initialize empty process states
                     app.manage(BackendProcess(Mutex::new(None)));
+                    app.manage(SidecarProcess(Arc::new(Mutex::new(None))));
                 }
                 "remote" => {
                     println!("[Tauri] Using remote backend: {}", config.remote_url);
-                    // Initialize empty BackendProcess state
+                    // Initialize empty process states
                     app.manage(BackendProcess(Mutex::new(None)));
+                    app.manage(SidecarProcess(Arc::new(Mutex::new(None))));
                 }
                 _ => {
                     println!("[Tauri] Unknown backend mode: {}. Defaulting to localhost:8000", config.mode);
-                    // Initialize empty BackendProcess state
+                    // Initialize empty process states
                     app.manage(BackendProcess(Mutex::new(None)));
+                    app.manage(SidecarProcess(Arc::new(Mutex::new(None))));
                 }
             }
 
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Destroyed = event {
+                // Cleanup backend processes on window close
+                println!("[Cleanup] Window destroyed, cleaning up backend processes...");
+
+                // Kill sidecar process (production)
+                if let Ok(mut sidecar) = window.state::<SidecarProcess>().0.lock() {
+                    if let Some(mut child) = sidecar.take() {
+                        println!("[Cleanup] Killing sidecar backend process (PID: {:?})", child.pid());
+                        let _ = child.kill();
+                    }
+                }
+
+                // Kill standard process (development)
+                if let Ok(mut backend) = window.state::<BackendProcess>().0.lock() {
+                    if let Some(mut child) = backend.take() {
+                        println!("[Cleanup] Killing dev backend process (PID: {:?})", child.id());
+                        let _ = child.kill();
+                    }
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             backend_status,
