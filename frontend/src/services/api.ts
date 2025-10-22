@@ -1,7 +1,8 @@
 /**
  * API client for backend communication
  */
-import axios, { AxiosError, InternalAxiosRequestConfig, AxiosResponse } from 'axios'
+import axios, { AxiosError } from 'axios'
+import type { InternalAxiosRequestConfig, AxiosResponse } from 'axios'
 import { invoke } from '@tauri-apps/api/core'
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
 import { useAppStore } from '@/stores/appStore'
