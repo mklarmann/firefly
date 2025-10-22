@@ -475,6 +475,13 @@ release:macos:
     - saas-macos-large-m2pro  # GitLab SaaS macOS runner (Apple Silicon M2 Pro)
   needs:
     - release:backend
+  timeout: 2h  # Extended timeout for Rust compilation
+  cache:
+    - key: cargo-macos
+      paths:
+        - frontend/src-tauri/target/
+        - $HOME/.cargo/
+      policy: pull-push
   variables:
     # Prevent Homebrew from auto-updating, which slows down CI
     HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -628,6 +635,13 @@ release:windows:
     - saas-windows-medium-amd64  # GitLab SaaS Windows runner
   needs:
     - release:backend
+  timeout: 2h  # Extended timeout for Rust compilation (default 1h is insufficient)
+  cache:
+    - key: cargo-windows
+      paths:
+        - frontend/src-tauri/target/
+        - $HOME/.cargo/
+      policy: pull-push
   before_script:
     # All commands use PowerShell
     - |
@@ -812,6 +826,13 @@ release:linux:
   image: ubuntu:24.04
   needs:
     - release:backend
+  timeout: 2h  # Extended timeout for Rust compilation
+  cache:
+    - key: cargo-linux
+      paths:
+        - frontend/src-tauri/target/
+        - $HOME/.cargo/
+      policy: pull-push
   before_script:
     - echo "Setting up Linux build environment..."
 
