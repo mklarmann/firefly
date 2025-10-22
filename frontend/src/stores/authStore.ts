@@ -75,13 +75,24 @@ export const useAuthStore = create<AuthState>()(
             isLoading: false,
             error: null,
           })
-        } catch (error: any) {
+        } catch (error: unknown) {
           // Extract user-friendly error message from API response
           let errorMessage = 'Login failed'
 
-          if (error?.response?.data?.detail) {
+          // Check if it's an axios error with response data
+          if (
+            error &&
+            typeof error === 'object' &&
+            'response' in error &&
+            error.response &&
+            typeof error.response === 'object' &&
+            'data' in error.response &&
+            error.response.data &&
+            typeof error.response.data === 'object' &&
+            'detail' in error.response.data
+          ) {
             // FastAPI returns errors in response.data.detail
-            errorMessage = error.response.data.detail
+            errorMessage = String(error.response.data.detail)
           } else if (error instanceof Error) {
             errorMessage = error.message
           }
@@ -113,13 +124,24 @@ export const useAuthStore = create<AuthState>()(
             isLoading: false,
             error: null,
           })
-        } catch (error: any) {
+        } catch (error: unknown) {
           // Extract user-friendly error message from API response
           let errorMessage = 'Registration failed'
 
-          if (error?.response?.data?.detail) {
+          // Check if it's an axios error with response data
+          if (
+            error &&
+            typeof error === 'object' &&
+            'response' in error &&
+            error.response &&
+            typeof error.response === 'object' &&
+            'data' in error.response &&
+            error.response.data &&
+            typeof error.response.data === 'object' &&
+            'detail' in error.response.data
+          ) {
             // FastAPI returns errors in response.data.detail
-            errorMessage = error.response.data.detail
+            errorMessage = String(error.response.data.detail)
           } else if (error instanceof Error) {
             errorMessage = error.message
           }
