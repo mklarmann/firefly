@@ -1,7 +1,7 @@
 /**
  * API client for backend communication
  */
-import axios, { AxiosError } from 'axios'
+import axios, { AxiosError, InternalAxiosRequestConfig, AxiosResponse } from 'axios'
 import { invoke } from '@tauri-apps/api/core'
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
 import { useAppStore } from '@/stores/appStore'
@@ -72,7 +72,7 @@ function initializeBackendUrl(): Promise<string> {
 }
 
 // Create Tauri HTTP adapter for axios
-async function tauriHttpAdapter(config: any) {
+async function tauriHttpAdapter(config: InternalAxiosRequestConfig): Promise<AxiosResponse> {
   const url = config.url?.startsWith('http') ? config.url : `${config.baseURL}${config.url || ''}`
 
   console.log('[Tauri HTTP] Request:', {
@@ -102,7 +102,15 @@ async function tauriHttpAdapter(config: any) {
     })
 
     if (!response.ok) {
-      const error: any = new Error(`HTTP Error: ${response.status}`)
+      const error = new Error(`HTTP Error: ${response.status}`) as Error & {
+        response: {
+          status: number
+          statusText: string
+          data: unknown
+          headers: Record<string, string>
+        }
+        config: InternalAxiosRequestConfig
+      }
       error.response = {
         status: response.status,
         statusText: response.statusText,
