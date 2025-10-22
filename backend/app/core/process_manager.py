@@ -197,6 +197,22 @@ class ProcessManager:
             return response["data"]
 
         except Exception as e:
+            # Check if this is a timeout exception (queue.Empty from response queue)
+            import queue
+
+            if isinstance(e, queue.Empty):
+                logger.warning(
+                    f"Request {request_id} ({operation_type}) timed out after {timeout}s "
+                    f"for project '{project_name}'. Worker may still be processing in background. "
+                    f"For backup operations, orphaned files will be cleaned up automatically."
+                )
+
+                raise HTTPException(
+                    408,
+                    f"Operation timed out after {timeout}s. "
+                    f"Background processing may continue.",
+                )
+
             logger.error(f"Operation failed for project {project_name}: {e}")
 
             # Restart dead worker

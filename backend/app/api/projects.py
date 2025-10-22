@@ -23,14 +23,20 @@ router = APIRouter(prefix="/projects", tags=["projects"])
 settings = get_settings()
 
 
-def _cleanup_backup_file(backup_path: str):
+def _create_cleanup_task(backup_path: str):
     """
-    Background task to clean up temporary backup files and directories.
+    Create a background cleanup task for a backup file.
 
     Args:
         backup_path: Path to the backup file to clean up
+
+    Returns:
+        Callable that performs cleanup
     """
     import shutil
+    import logging
+
+    logger = logging.getLogger(__name__)
 
     def cleanup():
         try:
@@ -39,9 +45,10 @@ def _cleanup_backup_file(backup_path: str):
                 temp_dir = os.path.dirname(backup_path)
                 if "brightway_backup_" in temp_dir:
                     shutil.rmtree(temp_dir, ignore_errors=True)
+                    logger.info(f"Cleaned up backup file: {backup_path}")
         except Exception as e:
             # Log but don't raise - cleanup failures shouldn't break the response
-            print(f"Warning: Failed to clean up backup file {backup_path}: {e}")
+            logger.warning(f"Failed to clean up backup file {backup_path}: {e}")
 
     return cleanup
 
@@ -290,7 +297,7 @@ async def download_backup(
                 path=backup_path,
                 filename=os.path.basename(backup_path),
                 media_type="application/gzip",
-                background=_cleanup_backup_file(backup_path),
+                background=_create_cleanup_task(backup_path),
             )
         else:
             # Single-user mode: create backup and return file
@@ -304,7 +311,7 @@ async def download_backup(
                 path=backup_path,
                 filename=os.path.basename(backup_path),
                 media_type="application/gzip",
-                background=_cleanup_backup_file(backup_path),
+                background=_create_cleanup_task(backup_path),
             )
     except HTTPException:
         raise

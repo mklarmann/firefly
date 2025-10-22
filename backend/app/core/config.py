@@ -79,6 +79,7 @@ class Settings(BaseSettings):
     class Config:
         case_sensitive = True
         env_file = ".env"
+        extra = "ignore"  # Ignore extra env vars (e.g., VITE_* from frontend)
 
     def validate_config(self):
         """Validate configuration settings."""

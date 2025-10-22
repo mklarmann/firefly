@@ -60,7 +60,21 @@ def worker_main(project_name: str, request_queue: Queue, response_queue: Queue):
                     logger.error(f"Operation error in {project_name}: {e}")
                     traceback.print_exc()
 
-                response_queue.put(response)
+                # Try to send response with timeout to avoid blocking if client disconnected
+                try:
+                    response_queue.put(response, timeout=10)
+                except Exception as put_error:
+                    logger.warning(
+                        f"Failed to send response for request {request['id']} "
+                        f"(operation: {request['operation']}). "
+                        f"Client likely disconnected. Error: {put_error}"
+                    )
+
+                    # Cleanup temporary files for operations that create them
+                    if request["operation"] == "backup_project" and response["status"] == "success":
+                        backup_path = response["data"].get("backup_path")
+                        if backup_path:
+                            worker._cleanup_orphaned_backup(backup_path)
 
             except Empty:
                 # Idle timeout - just continue
@@ -86,6 +100,23 @@ class BrightwayWorker:
         """
         self.project = project_name
         logger.info(f"BrightwayWorker initialized for project: {project_name}")
+
+    def _cleanup_orphaned_backup(self, backup_path: str):
+        """Clean up backup file when client disconnected before receiving response.
+
+        Args:
+            backup_path: Path to the backup file to clean up
+        """
+        import shutil
+
+        try:
+            if os.path.exists(backup_path):
+                temp_dir = os.path.dirname(backup_path)
+                if "brightway_backup_" in temp_dir:
+                    shutil.rmtree(temp_dir, ignore_errors=True)
+                    logger.info(f"Cleaned up orphaned backup: {backup_path}")
+        except Exception as e:
+            logger.warning(f"Failed to clean up orphaned backup {backup_path}: {e}")
 
     def handle_operation(self, operation: str, params: dict) -> Any:
         """Route operations to handlers.
