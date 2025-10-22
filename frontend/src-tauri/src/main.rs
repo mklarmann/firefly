@@ -161,6 +161,7 @@ fn create_menu(app: &tauri::AppHandle) -> Result<Menu<tauri::Wry>, tauri::Error>
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_localhost::Builder::new(3000).build())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_http::init())
