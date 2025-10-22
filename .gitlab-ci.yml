@@ -1159,26 +1159,15 @@ deploy:production:
   stage: release
   image: alpine:latest
   rules:
-    # Allow manual deployment from main branch (production)
     - if: $CI_COMMIT_BRANCH == "main"
-      when: manual
-    # Allow manual deployment from feature branches (testing)
-    # TODO: Remove this rule after testing deployment setup
-    - if: $CI_COMMIT_BRANCH =~ /^feature\//
       when: manual
   before_script:
     - echo "Setting up SSH client..."
     - apk add --no-cache openssh-client
-
-    # Set up SSH key from CI variable (DEPLOY_SSH_KEY is a File variable)
-    # The key file is automatically written by GitLab to $DEPLOY_SSH_KEY path
     - mkdir -p ~/.ssh
     - chmod 700 ~/.ssh
     - cp "${DEPLOY_SSH_KEY}" ~/.ssh/id_ed25519
     - chmod 600 ~/.ssh/id_ed25519
-
-    # Disable strict host key checking for deployment
-    # (server host key is not in known_hosts, but deploy user is locked down)
     - echo "Host ${DEPLOY_SERVER}" >> ~/.ssh/config
     - echo "  StrictHostKeyChecking no" >> ~/.ssh/config
     - echo "  UserKnownHostsFile /dev/null" >> ~/.ssh/config
@@ -1191,5 +1180,4 @@ deploy:production:
 
     - echo "Deployment completed successfully!"
   after_script:
-    # Clean up SSH key
     - rm -f ~/.ssh/id_ed25519
