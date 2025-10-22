@@ -33,7 +33,25 @@ if (-not (Test-Path ".venv")) {
     Write-Host "Virtual environment not found, creating it..."
     Write-Host "Installing dependencies with uv..."
     try {
-        uv sync
+        # CRITICAL: Pre-install NumPy with pip (correctly uses MSVC wheels on MINGW-W64)
+        # Force use of Python 3.12 if available (Python 3.13 doesn't have NumPy 1.26.x wheels)
+        # Then uv sync will skip NumPy (already installed)
+        # This works around uv bugs with --python-platform and --no-build-package
+        Write-Host "Pre-installing NumPy with pip (MSVC wheel for MINGW-W64 compatibility)..."
+
+        # Try Python 3.12 first, fall back to default python if not found
+        $python312 = "C:\Python312\python.exe"
+        if (Test-Path $python312) {
+            Write-Host "Using Python 3.12: $python312"
+            & $python312 -m pip install --only-binary :all: "numpy>=1.26.0,<2.0.0"
+            Write-Host "Installing remaining dependencies with uv (forcing Python 3.12)..."
+            uv sync --python $python312
+        } else {
+            Write-Host "Python 3.12 not found at $python312, using default python"
+            python -m pip install --only-binary :all: "numpy>=1.26.0,<2.0.0"
+            Write-Host "Installing remaining dependencies with uv..."
+            uv sync
+        }
         if ($LASTEXITCODE -ne 0) {
             Write-Error "uv sync failed with exit code $LASTEXITCODE"
             exit 1
@@ -47,12 +65,14 @@ if (-not (Test-Path ".venv")) {
 }
 
 # Verify critical packages are installed
+# IMPORTANT: Use .venv\Scripts\python.exe directly, not 'uv run python'
+# uv run python searches for Python and may find the wrong version (3.13 instead of 3.12)
 Write-Host "Verifying Python environment..."
 try {
-    uv run python -c "import fastapi; print('FastAPI version:', fastapi.__version__)"
-    uv run python -c "import bw2data; print('Brightway2 installed')"
-    uv run python -c "import numpy; print('NumPy version:', numpy.__version__)"
-    uv run python -c "import PyInstaller; print('PyInstaller version:', PyInstaller.__version__)"
+    .\.venv\Scripts\python.exe -c "import fastapi; print('FastAPI version:', fastapi.__version__)"
+    .\.venv\Scripts\python.exe -c "import bw2data; print('Brightway2 installed')"
+    .\.venv\Scripts\python.exe -c "import numpy; print('NumPy version:', numpy.__version__)"
+    .\.venv\Scripts\python.exe -c "import PyInstaller; print('PyInstaller version:', PyInstaller.__version__)"
 } catch {
     Write-Error "Failed to verify Python environment: $_"
     exit 1
@@ -66,14 +86,21 @@ if (Test-Path "dist") { Remove-Item -Recurse -Force "dist" }
 # Build with PyInstaller using the spec file
 Write-Host "Running PyInstaller..."
 Write-Host "Note: NumPy warnings about MINGW-W64 are expected on Windows and can be ignored."
-# NOTE: NumPy MINGW-W64 crashes are prevented by module_collection_mode in the spec file
-# The spec file configures numpy/scipy/pandas to be collected as 'py' (Python files)
-# instead of being analyzed in isolated subprocesses which causes crashes on Windows GNU toolchain
+# NOTE: NumPy MINGW-W64 crashes are prevented by TWO mitigations:
+# 1. PYINSTALLER_ISOLATED=0 environment variable - disables isolated subprocesses entirely
+#    (must be set BEFORE PyInstaller runs, not in spec file)
+# 2. module_collection_mode in spec file for numpy/scipy/pandas - collects as 'py' files
+# Both are needed to prevent crashes during hook discovery and module analysis on Windows GNU toolchain
+
+# CRITICAL: Add current directory to PYTHONPATH so sitecustomize.py is loaded
+# This patches PyInstaller BEFORE it starts to disable subprocess isolation
+$env:PYTHONPATH = "$PWD" + [IO.Path]::PathSeparator + $env:PYTHONPATH
 
 # Run PyInstaller - let output stream directly to console
 # PowerShell has issues capturing PyInstaller output, so we just let it print
+# IMPORTANT: Use .venv\Scripts\pyinstaller.exe directly to ensure we use the correct Python
 Write-Host "=== PyInstaller Output ==="
-uv run pyinstaller activity_browser_backend.spec --clean
+.\.venv\Scripts\pyinstaller.exe activity_browser_backend.spec --clean
 $pyinstallerExitCode = $LASTEXITCODE
 Write-Host "=== End PyInstaller Output ==="
 
@@ -95,9 +122,23 @@ if (-not (Test-Path $BINARIES_DIR)) {
 }
 
 # Copy the binary with the platform-specific name that Tauri expects
-# Tauri expects the binary name to match the externalBin config in tauri.conf.json
+# Note: Tauri expects the binary name from tauri.conf.json externalBin field
+# On Windows, create BOTH MSVC and GNU named binaries to handle mismatches
+# between detected Rust target and what Tauri expects
 $BINARY_NAME = "brightway_firefly_backend-$TARGET_TRIPLE.exe"
 Copy-Item "dist\activity_browser_backend.exe" "$BINARIES_DIR\$BINARY_NAME" -Force
+
+# WORKAROUND: Create both GNU and MSVC named binaries
+# This handles cases where rustc reports GNU target but Tauri expects MSVC (or vice versa)
+if ($TARGET_TRIPLE -eq "x86_64-pc-windows-gnu") {
+    $MSVC_BINARY = "brightway_firefly_backend-x86_64-pc-windows-msvc.exe"
+    Copy-Item "dist\activity_browser_backend.exe" "$BINARIES_DIR\$MSVC_BINARY" -Force
+    Write-Host "Also created MSVC-named binary: $MSVC_BINARY"
+} elseif ($TARGET_TRIPLE -eq "x86_64-pc-windows-msvc") {
+    $GNU_BINARY = "brightway_firefly_backend-x86_64-pc-windows-gnu.exe"
+    Copy-Item "dist\activity_browser_backend.exe" "$BINARIES_DIR\$GNU_BINARY" -Force
+    Write-Host "Also created GNU-named binary: $GNU_BINARY"
+}
 
 # Get binary size for reporting
 $binarySize = (Get-Item "$BINARIES_DIR\$BINARY_NAME").Length

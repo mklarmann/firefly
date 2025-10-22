@@ -92,7 +92,8 @@
       "Read(//Users/mklarmann/workspace/activity-browser/**)",
       "Bash(git log:*)",
       "Bash(git branch:*)",
-      "Bash(./validate_build.sh:*)"
+      "Bash(./validate_build.sh:*)",
+      "WebFetch(domain:docs.astral.sh)"
     ],
     "deny": [],
     "ask": []

@@ -96,16 +96,62 @@ cd backend
 
 **Error:**
 ```
-SubprocessDiedError: Child process died calling _collect_submodules()
-Exit code: 3221225477
+SubprocessDiedError: Child process died calling discover_hook_directories()
+Exit code: 3221225477 (0xC0000005 - Access Violation)
 ```
 
 **Root Cause:**
-NumPy built with MINGW-W64 on Windows is experimental and crashes when PyInstaller tries to analyze it in subprocess isolation via `collect_submodules()`.
+NumPy built with MINGW-W64 on Windows is experimental and crashes when PyInstaller tries to analyze it in isolated subprocesses during hook discovery and module collection.
 
-**Solution:**
+**Solution (FOUR fixes required):**
 
-✅ **Use manual imports in `backend/activity_browser_backend.spec`:**
+✅ **1. Use sitecustomize.py to patch PyInstaller BEFORE it starts:**
+
+Create `backend/sitecustomize.py` that monkey-patches PyInstaller's isolated mode:
+
+```python
+# sitecustomize.py - automatically loaded by Python at startup
+from PyInstaller.isolated import _parent
+
+def non_isolated_call(function, *args, **kwargs):
+    """Execute function directly without subprocess isolation"""
+    return function(*args, **kwargs)
+
+_parent.call = non_isolated_call
+print("[sitecustomize] PyInstaller isolated mode DISABLED")
+```
+
+Then add it to PYTHONPATH in build scripts:
+
+**PowerShell (`build_sidecar.ps1`):**
+```powershell
+$env:PYTHONPATH = "$PWD" + [IO.Path]::PathSeparator + $env:PYTHONPATH
+uv run pyinstaller activity_browser_backend.spec --clean
+```
+
+**Bash (`build_sidecar.sh`):**
+```bash
+export PYTHONPATH="$(pwd):$PYTHONPATH"
+uv run pyinstaller activity_browser_backend.spec --clean
+```
+
+**Why this works:** Python automatically loads `sitecustomize.py` from PYTHONPATH at startup,
+BEFORE PyInstaller runs. This patches the isolated module early enough to prevent crashes.
+
+✅ **2. Use `module_collection_mode` for NumPy/SciPy/Pandas:**
+```python
+a = Analysis(
+    ['app/main.py'],
+    # ... other parameters
+    module_collection_mode={
+        'numpy': 'py',   # Collect as python files, don't analyze in subprocess
+        'scipy': 'py',
+        'pandas': 'py',
+    },
+)
+```
+
+✅ **3. Use manual imports instead of `collect_submodules()`:**
 ```python
 # ❌ DON'T DO THIS (causes Windows crash):
 from PyInstaller.utils.hooks import collect_submodules
@@ -124,7 +170,7 @@ hidden_imports = [
 ]
 ```
 
-✅ **Wrap `collect_data_files()` in try-catch:**
+✅ **4. Wrap `collect_data_files()` in try-catch:**
 ```python
 brightway_datas = []
 try:
@@ -132,6 +178,12 @@ try:
 except Exception as e:
     print(f"Warning: Could not collect bw2data data files: {e}")
 ```
+
+**Why all four fixes are needed:**
+1. `PYINSTALLER_ISOLATED=0` prevents subprocess crashes during hook discovery (the earliest phase)
+2. `module_collection_mode` tells PyInstaller to treat NumPy/SciPy/Pandas as pure Python (no binary analysis)
+3. Manual imports avoid triggering subprocess analysis of large packages
+4. Try-catch prevents failures from stopping the build
 
 ---
 

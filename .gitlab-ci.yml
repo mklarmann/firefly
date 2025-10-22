@@ -475,6 +475,13 @@ release:macos:
     - saas-macos-large-m2pro  # GitLab SaaS macOS runner (Apple Silicon M2 Pro)
   needs:
     - release:backend
+  timeout: 2h  # Extended timeout for Rust compilation
+  cache:
+    - key: cargo-macos
+      paths:
+        - frontend/src-tauri/target/
+        - $HOME/.cargo/
+      policy: pull-push
   variables:
     # Prevent Homebrew from auto-updating, which slows down CI
     HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -498,8 +505,10 @@ release:macos:
     - npm --version
 
     # Install Python and uv (required for building backend with PyInstaller)
-    - echo "Installing Python and uv..."
-    - brew install python@3.13
+    # CRITICAL: Use Python 3.12 (not 3.13) because NumPy 1.26.x has no wheels for Python 3.13
+    # Python 3.13 only has NumPy 2.x wheels, which is incompatible with project requirement "numpy>=1.26.0,<2.0.0"
+    - echo "Installing Python 3.12 and uv..."
+    - brew install python@3.12
     - curl -LsSf https://astral.sh/uv/install.sh | sh
     - export PATH="$HOME/.local/bin:$PATH"
     - uv --version
@@ -626,6 +635,13 @@ release:windows:
     - saas-windows-medium-amd64  # GitLab SaaS Windows runner
   needs:
     - release:backend
+  timeout: 2h  # Extended timeout for Rust compilation (default 1h is insufficient)
+  cache:
+    - key: cargo-windows
+      paths:
+        - frontend/src-tauri/target/
+        - $HOME/.cargo/
+      policy: pull-push
   before_script:
     # All commands use PowerShell
     - |
@@ -662,8 +678,10 @@ release:windows:
       if ($LASTEXITCODE -ne 0) { Write-Host "VS Build Tools already installed or installation skipped" }
 
       # Install Python and uv (required for building backend with PyInstaller)
-      Write-Host "Installing Python and uv..."
-      choco install python313 -y --force
+      # CRITICAL: Use Python 3.12 (not 3.13) because NumPy 1.26.x has no wheels for Python 3.13
+      # Python 3.13 only has NumPy 2.x wheels, which is incompatible with project requirement "numpy>=1.26.0,<2.0.0"
+      Write-Host "Installing Python 3.12 and uv..."
+      choco install python312 -y --force
       $env:PATH = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
       python --version
 
@@ -696,12 +714,27 @@ release:windows:
       $env:UV_HTTP_TIMEOUT = "120"
 
       # Clean any existing .venv to avoid Windows symlink permission issues
+      # Also clean uv cache to prevent reusing MINGW-W64 built packages
       if (Test-Path ".venv") {
         Write-Host "Removing existing .venv directory..."
         Remove-Item -Recurse -Force ".venv" -ErrorAction SilentlyContinue
       }
 
-      uv sync
+      # CRITICAL: Clear uv cache to force fresh download of MSVC wheels
+      # Without this, uv may reuse cached MINGW-W64 built packages
+      Write-Host "Clearing uv cache to force fresh package downloads..."
+      uv cache clean
+
+      # CRITICAL FIX for MINGW-W64 NumPy incompatibility:
+      # Force uv to use Python 3.12 (not 3.13 which may be on PATH)
+      # Pre-install NumPy with pip (which correctly uses MSVC wheels on MINGW-W64)
+      # Then use uv sync which will skip NumPy (already installed)
+      # This works around uv bugs with --python-platform and --no-build-package
+      Write-Host "Pre-installing NumPy with pip using Python 3.12 (MSVC wheel for MINGW-W64 compatibility)..."
+      C:\Python312\python.exe -m pip install --only-binary :all: "numpy>=1.26.0,<2.0.0"
+
+      Write-Host "Installing remaining dependencies with uv (forcing Python 3.12)..."
+      uv sync --python C:\Python312\python.exe
 
       # Run the PowerShell build script (which will also run uv sync, but that's okay - it's cached)
       .\build_sidecar.ps1
@@ -793,6 +826,13 @@ release:linux:
   image: ubuntu:24.04
   needs:
     - release:backend
+  timeout: 2h  # Extended timeout for Rust compilation
+  cache:
+    - key: cargo-linux
+      paths:
+        - frontend/src-tauri/target/
+        - $HOME/.cargo/
+      policy: pull-push
   before_script:
     - echo "Setting up Linux build environment..."
 
@@ -922,6 +962,7 @@ release:linux:
 
 # Upload release artifacts to GitLab Generic Package Registry
 # This provides permanent download URLs that don't expire
+# Only runs on main branch for production releases
 release:upload:
   stage: release
   image: alpine:latest
@@ -929,7 +970,9 @@ release:upload:
     - release:macos
     - release:windows
     - release:linux
-  when: manual
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
   before_script:
     - apk add --no-cache curl jq
   script:
@@ -1019,14 +1062,17 @@ release:upload:
 
 # Publish GitLab Release with permanent download links
 # Uses GitLab release-cli to create releases with proper asset links
+# Automatically runs after release:upload completes
+# Only runs on main branch for production releases
 release:publish:
   stage: release
   image: registry.gitlab.com/gitlab-org/release-cli:latest
   needs:
     - release:upload
-  when: manual
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
   before_script:
-    - apk add --no-cache jq
+    - apk add --no-cache jq curl git
   script:
     - echo "Creating GitLab Release..."
 
@@ -1041,17 +1087,20 @@ release:publish:
     # Construct permanent package URLs
     - export BASE_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/activity-browser/${VERSION}"
     - export MACOS_URL="${BASE_URL}/Activity-Browser-${VERSION}-macos-universal.dmg"
+    - export MACOS_NAME="Activity-Browser-${VERSION}-macos-universal.dmg"
     - export WINDOWS_URL="${BASE_URL}/Activity-Browser-${VERSION}-windows-x64.msi"
+    - export WINDOWS_NAME="Activity-Browser-${VERSION}-windows-x64.msi"
     - export LINUX_URL="${BASE_URL}/activity-browser_${VERSION}_amd64.deb"
+    - export LINUX_NAME="activity-browser_${VERSION}_amd64.deb"
 
     - echo "Release assets will link to -"
     - echo "  macOS - ${MACOS_URL}"
     - echo "  Windows - ${WINDOWS_URL}"
     - echo "  Linux - ${LINUX_URL}"
-  release:
-    tag_name: '${TAG}'
-    name: 'Brightway Firefly ${TAG}'
-    description: |
+
+    # Create release description file
+    - |
+      cat > release_description.md <<EOF
       ## Brightway Firefly ${TAG}
 
       Desktop application for Brightway Life Cycle Assessment.
@@ -1060,28 +1109,28 @@ release:publish:
 
       Download the installer for your platform from the Assets section below.
 
-      - **macOS**: `.dmg` installer (Apple Silicon + Intel universal binary)
-      - **Windows**: `.msi` installer (x64)
-      - **Linux**: `.deb` package (Debian/Ubuntu, x64)
+      - **macOS**: \`.dmg\` installer (Apple Silicon + Intel universal binary)
+      - **Windows**: \`.msi\` installer (x64)
+      - **Linux**: \`.deb\` package (Debian/Ubuntu, x64)
 
       ### Installation
 
       #### macOS
-      1. Download the `.dmg` file from Assets below
+      1. Download the \`.dmg\` file from Assets below
       2. Open it and drag Brightway Firefly to Applications
       3. **Important**: Right-click the app and select "Open" (first time only) to bypass Gatekeeper
       4. See [MACOS_INSTALLATION.md](https://gitlab.com/eaternity/brightcon/web-activity-browser/-/blob/main/MACOS_INSTALLATION.md) for detailed instructions
 
       #### Windows
-      1. Download the `.msi` file from Assets below
+      1. Download the \`.msi\` file from Assets below
       2. Run the installer
       3. Follow the installation wizard
 
       #### Linux (Debian/Ubuntu)
-      ```bash
+      \`\`\`bash
       # Download the .deb file from Assets below, then:
-      sudo dpkg -i activity-browser_${VERSION}_amd64.deb
-      ```
+      sudo dpkg -i ${LINUX_NAME}
+      \`\`\`
 
       ### What's New
 
@@ -1094,14 +1143,14 @@ release:publish:
       ---
 
       *Built with Tauri 2.1, React 19, and Brightway2 2.4.7*
-    assets:
-      links:
-        - name: 'Activity-Browser-${VERSION}-macos-universal.dmg'
-          url: '${MACOS_URL}'
-          link_type: 'package'
-        - name: 'Activity-Browser-${VERSION}-windows-x64.msi'
-          url: '${WINDOWS_URL}'
-          link_type: 'package'
-        - name: 'activity-browser_${VERSION}_amd64.deb'
-          url: '${LINUX_URL}'
-          link_type: 'package'
+      EOF
+
+    # Use release-cli to create the release
+    - |
+      release-cli create \
+        --name "Brightway Firefly ${TAG}" \
+        --tag-name "${TAG}" \
+        --description "$(cat release_description.md)" \
+        --assets-link "{\"name\":\"${MACOS_NAME}\",\"url\":\"${MACOS_URL}\",\"link_type\":\"package\"}" \
+        --assets-link "{\"name\":\"${WINDOWS_NAME}\",\"url\":\"${WINDOWS_URL}\",\"link_type\":\"package\"}" \
+        --assets-link "{\"name\":\"${LINUX_NAME}\",\"url\":\"${LINUX_URL}\",\"link_type\":\"package\"}"
