@@ -21,11 +21,11 @@ export function AuthWrapper({ children }: AuthWrapperProps) {
   const [configError, setConfigError] = useState<string | null>(null)
   const [retryCount, setRetryCount] = useState(0)
 
-  // Fetch backend configuration on mount with retry logic
+  // Fetch backend configuration on mount with retry logic and exponential backoff
   useEffect(() => {
-    const MAX_RETRIES = 10 // Try for ~30 seconds total
-    const INITIAL_DELAY = 1000 // Start with 1 second
-    const MAX_DELAY = 3000 // Max 3 seconds between retries
+    const MAX_RETRIES = 8 // Try for ~30 seconds total (500ms + 1s + 2s + 4s + 8s + 8s + 8s + 8s = ~40s)
+    const INITIAL_DELAY = 500 // Start with 500ms
+    const MAX_DELAY = 8000 // Max 8 seconds between retries
 
     async function fetchConfigWithRetry(attempt: number = 0) {
       try {
@@ -38,8 +38,8 @@ export function AuthWrapper({ children }: AuthWrapperProps) {
         console.error(`[AuthWrapper] Failed to fetch backend config (attempt ${attempt + 1}):`, error)
 
         if (attempt < MAX_RETRIES - 1) {
-          // Calculate delay with exponential backoff (but capped at MAX_DELAY)
-          const delay = Math.min(INITIAL_DELAY * Math.pow(1.5, attempt), MAX_DELAY)
+          // Exponential backoff: 500ms, 1s, 2s, 4s, 8s, 8s, 8s, 8s (capped at MAX_DELAY)
+          const delay = Math.min(INITIAL_DELAY * Math.pow(2, attempt), MAX_DELAY)
           console.log(`[AuthWrapper] Retrying in ${delay}ms...`)
 
           setRetryCount(attempt + 1)
@@ -69,7 +69,7 @@ export function AuthWrapper({ children }: AuthWrapperProps) {
           <p className="text-gray-600">Connecting to backend...</p>
           {retryCount > 0 && (
             <p className="text-sm text-gray-500 mt-2">
-              Retry attempt {retryCount}/10
+              Retry attempt {retryCount}/8
             </p>
           )}
         </div>

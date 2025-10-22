@@ -3,6 +3,7 @@
  */
 import axios, { AxiosError } from 'axios'
 import { invoke } from '@tauri-apps/api/core'
+import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
 import { useAppStore } from '@/stores/appStore'
 import type {
   AppConfig,
@@ -70,6 +71,61 @@ function initializeBackendUrl(): Promise<string> {
   return backendUrlPromise
 }
 
+// Create Tauri HTTP adapter for axios
+async function tauriHttpAdapter(config: any) {
+  const url = config.url?.startsWith('http') ? config.url : `${config.baseURL}${config.url || ''}`
+
+  console.log('[Tauri HTTP] Request:', {
+    method: config.method?.toUpperCase(),
+    url,
+    headers: config.headers,
+  })
+
+  try {
+    const response = await tauriFetch(url, {
+      method: config.method?.toUpperCase() || 'GET',
+      headers: config.headers || {},
+      body: config.data ? JSON.stringify(config.data) : undefined,
+    })
+
+    const data = await response.json()
+
+    console.log('[Tauri HTTP] Response:', {
+      status: response.status,
+      ok: response.ok,
+    })
+
+    // Convert Headers to plain object for axios
+    const headersObject: Record<string, string> = {}
+    response.headers.forEach((value: string, key: string) => {
+      headersObject[key] = value
+    })
+
+    if (!response.ok) {
+      const error: any = new Error(`HTTP Error: ${response.status}`)
+      error.response = {
+        status: response.status,
+        statusText: response.statusText,
+        data,
+        headers: headersObject,
+      }
+      error.config = config
+      throw error
+    }
+
+    return {
+      data,
+      status: response.status,
+      statusText: response.statusText,
+      headers: headersObject,
+      config,
+    }
+  } catch (error) {
+    console.error('[Tauri HTTP] Error:', error)
+    throw error
+  }
+}
+
 // Create axios instance with default config
 const apiClient = axios.create({
   baseURL: '/api/v1', // Will be set dynamically by interceptor
@@ -77,9 +133,8 @@ const apiClient = axios.create({
     'Content-Type': 'application/json',
   },
   timeout: 30000, // 30 seconds
-  // Don't use Tauri HTTP adapter - with localhost plugin, we use regular browser fetch
-  // The localhost plugin serves the app over HTTP, allowing HTTP-to-HTTP communication
-  adapter: undefined,
+  // Use Tauri HTTP adapter when running in Tauri to avoid macOS WebKit restrictions
+  adapter: isTauri ? tauriHttpAdapter : undefined,
 })
 
 // Request interceptor to set the backend URL dynamically and add JWT token

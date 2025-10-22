@@ -34,8 +34,8 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "Brightway Firefly"
     VERSION: str = "0.1.0"
 
-    # CORS - Single origin string
-    BACKEND_CORS_ORIGINS: str = "http://localhost:5173"
+    # CORS - Allow both Vite dev server (5173) and Tauri localhost plugin (3000)
+    BACKEND_CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
 
     # Brightway Settings - SINGLE SHARED DIRECTORY
     # Automatically detect platform-specific default location
