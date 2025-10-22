@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation, Outlet } from 'react-router-dom'
-import { ChevronRight, Database, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield, Plus, Download } from 'lucide-react'
+import { ChevronRight, Database, FileText, LayoutGrid, Folder, Check, ChevronsUpDown, Network, LogOut, User, Target, Shield, Plus, Download, List, Loader2, OctagonXIcon } from 'lucide-react'
 import { NewProjectDialog } from '@/components/NewProjectDialog'
 import {
   Sidebar,
@@ -52,12 +52,20 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/stores/appStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useUI } from '@/contexts/UIContext'
 import type { Project } from '@/types/api'
 import { api } from '@/services/api'
+import { toast } from 'sonner'
 
 export function MainLayout() {
   const { projects, currentProject, fetchProjects, switchProject } = useAppStore()
@@ -94,6 +102,7 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
   const [projectDropdownOpen, setProjectDropdownOpen] = useState(false)
   const [newProjectDialogOpen, setNewProjectDialogOpen] = useState(false)
   const [isBackingUp, setIsBackingUp] = useState(false)
+  const [backupError, setBackupError] = useState<string | null>(null)
 
   const handleProjectSelect = (projectName: string) => {
     handleProjectSwitch(projectName)
@@ -109,6 +118,7 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
     if (!currentProject) return
 
     setIsBackingUp(true)
+    setBackupError(null)
     try {
       // Download the backup file directly
       const blob = await api.downloadBackup(currentProject.name)
@@ -122,12 +132,55 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
       link.click()
       document.body.removeChild(link)
       window.URL.revokeObjectURL(url)
-    } catch (error) {
-      console.error('Failed to backup project:', error)
-      // TODO: Show error toast/notification
-    } finally {
+
+      // Show success message
+      toast.success('Backup downloaded successfully')
       setIsBackingUp(false)
+    } catch (error: unknown) {
+      console.error('Failed to backup project:', error)
+
+      // Determine error type and show appropriate message
+      let errorMessage = 'An unexpected error occurred while creating the backup.'
+
+      // Type guard for axios errors
+      const axiosError = error as {
+        code?: string
+        message?: string
+        response?: { status?: number; data?: { detail?: string } }
+      }
+
+      if (
+        axiosError.code === 'ECONNABORTED' ||
+        axiosError.message?.includes('timeout')
+      ) {
+        errorMessage =
+          'Backup operation timed out. Your project may be too large or the server is slow to respond. Please try again later.'
+      } else if (axiosError.response?.status === 500) {
+        errorMessage =
+          'Server error occurred while creating the backup. Please check the server logs for more details.'
+      } else if (axiosError.response?.status === 404) {
+        errorMessage =
+          'Project not found. Please ensure the project exists and try again.'
+      } else if (axiosError.response?.data?.detail) {
+        errorMessage = axiosError.response.data.detail
+      } else if (axiosError.message) {
+        errorMessage = axiosError.message
+      }
+
+      // Set error state and show toast
+      setBackupError(errorMessage)
+      toast.error('Backup failed', {
+        description: errorMessage,
+        duration: 10000, // Show for 10 seconds
+      })
+
+      // Keep dialog open to show error
     }
+  }
+
+  const handleCloseBackupDialog = () => {
+    setIsBackingUp(false)
+    setBackupError(null)
   }
 
   // Generate breadcrumb text from current path
@@ -145,7 +198,7 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
               <SidebarMenuButton size="lg" asChild>
                 <Link to="/">
                   <img
-                    src="/src-tauri/icons/firefly-3.webp"
+                    src="/firefly-3.webp"
                     alt="Brightway Firefly Logo"
                     className="size-8 rounded-lg"
                   />
@@ -264,8 +317,8 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                               isActive={location.pathname === '/browser/v1'}
                             >
                               <Link to="/browser/v1">
-                                <LayoutGrid className="h-4 w-4" />
-                                <span>Browser v1</span>
+                                <List className="h-4 w-4" />
+                                <span>Activities</span>
                               </Link>
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
@@ -287,18 +340,7 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
                             >
                               <Link to="/browser/v4">
                                 <Network className="h-4 w-4" />
-                                <span>Browser v4: Designer</span>
-                              </Link>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                          <SidebarMenuSubItem>
-                            <SidebarMenuSubButton
-                              asChild
-                              isActive={location.pathname === '/browser/fwe-simple'}
-                            >
-                              <Link to="/browser/fwe-simple">
-                                <LayoutGrid className="h-4 w-4" />
-                                <span>Browser FWe Simple</span>
+                                <span>Composer</span>
                               </Link>
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
@@ -413,6 +455,73 @@ function MainLayoutContent({ projects, currentProject, handleProjectSwitch }: Ma
         onOpenChange={setNewProjectDialogOpen}
         onProjectCreated={handleProjectCreated}
       />
+
+      {/* Backup Progress Dialog */}
+      <Dialog open={isBackingUp} onOpenChange={backupError ? handleCloseBackupDialog : () => {}}>
+        <DialogContent
+          className="sm:max-w-md"
+          onEscapeKeyDown={(e) => {
+            if (!backupError) e.preventDefault()
+          }}
+          onPointerDownOutside={(e) => {
+            if (!backupError) e.preventDefault()
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {backupError ? (
+                <>
+                  <OctagonXIcon className="h-5 w-5 text-destructive" />
+                  Backup Failed
+                </>
+              ) : (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  Backing Up Project
+                </>
+              )}
+            </DialogTitle>
+            <div className="space-y-2 pt-4">
+              {backupError ? (
+                <>
+                  <DialogDescription className="text-destructive font-medium">
+                    {backupError}
+                  </DialogDescription>
+                  <p className="text-sm text-muted-foreground">
+                    Please check the error message above and try again. If the problem persists, contact your administrator.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <DialogDescription>
+                    Creating backup of <span className="font-semibold">{currentProject?.name}</span>...
+                  </DialogDescription>
+                  <p className="text-sm text-muted-foreground">
+                    This process may take up to 5 minutes for large projects. Your download will start momentarily once the backup is complete.
+                  </p>
+                  <p className="text-sm text-muted-foreground font-medium">
+                    Please do not navigate away or close this window.
+                  </p>
+                </>
+              )}
+            </div>
+          </DialogHeader>
+          {backupError ? (
+            <div className="flex justify-end gap-2 pt-4">
+              <Button onClick={handleCloseBackupDialog} variant="outline">
+                Close
+              </Button>
+              <Button onClick={handleBackupProject}>
+                Try Again
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-center py-6">
+              <Loader2 className="h-12 w-12 animate-spin text-primary" />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </SidebarProvider>
   )
 }

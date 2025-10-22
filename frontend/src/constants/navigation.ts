@@ -42,7 +42,7 @@ export const navItems: NavItem[] = [
     isActive: false,
     items: [
       {
-        title: 'Browser v1',
+        title: 'Activities',
         url: '/browser/v1',
         icon: 'layoutGrid',
         badge: {
@@ -72,7 +72,7 @@ export const navItems: NavItem[] = [
         }
       },
       {
-        title: 'Browser v4: Designer',
+        title: 'Activity Composer',
         url: '/browser/v4',
         icon: 'network',
         badge: {

@@ -375,7 +375,7 @@ export const BrowserV4: React.FC = () => {
       <div className="bg-white border-b px-4 py-3 flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-gray-900">
-            Browser v4: Activity Composer
+            Activity Composer
           </h1>
           <p className="text-sm text-gray-600 mt-0.5">
             Group activities from biosphere and ecoinvent to create modular processes

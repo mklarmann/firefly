@@ -75,9 +75,30 @@ export const useAuthStore = create<AuthState>()(
             isLoading: false,
             error: null,
           })
-        } catch (error) {
+        } catch (error: unknown) {
+          // Extract user-friendly error message from API response
+          let errorMessage = 'Login failed'
+
+          // Check if it's an axios error with response data
+          if (
+            error &&
+            typeof error === 'object' &&
+            'response' in error &&
+            error.response &&
+            typeof error.response === 'object' &&
+            'data' in error.response &&
+            error.response.data &&
+            typeof error.response.data === 'object' &&
+            'detail' in error.response.data
+          ) {
+            // FastAPI returns errors in response.data.detail
+            errorMessage = String(error.response.data.detail)
+          } else if (error instanceof Error) {
+            errorMessage = error.message
+          }
+
           set({
-            error: error instanceof Error ? error.message : 'Login failed',
+            error: errorMessage,
             isLoading: false,
           })
           throw error
@@ -103,9 +124,30 @@ export const useAuthStore = create<AuthState>()(
             isLoading: false,
             error: null,
           })
-        } catch (error) {
+        } catch (error: unknown) {
+          // Extract user-friendly error message from API response
+          let errorMessage = 'Registration failed'
+
+          // Check if it's an axios error with response data
+          if (
+            error &&
+            typeof error === 'object' &&
+            'response' in error &&
+            error.response &&
+            typeof error.response === 'object' &&
+            'data' in error.response &&
+            error.response.data &&
+            typeof error.response.data === 'object' &&
+            'detail' in error.response.data
+          ) {
+            // FastAPI returns errors in response.data.detail
+            errorMessage = String(error.response.data.detail)
+          } else if (error instanceof Error) {
+            errorMessage = error.message
+          }
+
           set({
-            error: error instanceof Error ? error.message : 'Registration failed',
+            error: errorMessage,
             isLoading: false,
           })
           throw error

@@ -10,7 +10,6 @@ use std::fs;
 use std::path::PathBuf;
 
 // State to hold the backend process
-// Note: Field is intentionally private and accessed through state management
 #[allow(dead_code)]
 struct BackendProcess(Mutex<Option<Child>>);
 

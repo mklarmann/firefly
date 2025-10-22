@@ -80,7 +80,7 @@ export function Documentation() {
         <div className="space-y-2">
           <div className="flex items-center gap-3">
             <img
-              src="/src-tauri/icons/firefly-3.webp"
+              src="/firefly-3.webp"
               alt="Brightway Firefly Logo"
               className="h-12 w-12 rounded-lg"
             />
@@ -203,7 +203,7 @@ function IntroductionSection() {
       <div>
         <div className="flex items-center gap-4 mb-4">
           <img
-            src="/src-tauri/icons/firefly-3.webp"
+            src="/firefly-3.webp"
             alt="Brightway Firefly Logo"
             className="h-20 w-20 rounded-xl"
           />

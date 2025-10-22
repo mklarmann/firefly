@@ -309,7 +309,7 @@ class ProcessManager:
                 project_name,
                 user_id,
                 {"type": "backup_project", "params": {"project_name": project_name}},
-                timeout=120,  # Backup can take longer
+                timeout=360,  # Backup can take up to 6 minutes for large projects
             )
 
             return result["backup_path"]
@@ -367,7 +367,7 @@ class ProcessManager:
                             "overwrite": overwrite,
                         },
                     },
-                    timeout=120,  # Restore can take longer
+                    timeout=360,  # Restore can take up to 6 minutes for large projects
                 )
 
                 restored_name = result["project"]

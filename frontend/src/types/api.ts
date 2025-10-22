@@ -48,6 +48,7 @@ export interface Activity {
   unit: string
   location: string
   database: string
+  categories?: string[]  // For biosphere flows
 }
 
 export interface PaginationMeta {

@@ -8,9 +8,10 @@ services:
     # No external port exposure - only accessible via nginx proxy
     expose:
       - "8000"
+    env_file: ".env"
     volumes:
       # Only mount data directory in production
-      - brightway-data:/root/.local/share/Brightway3
+      - ${BRIGHTWAY2_DIR}:/root/.local/share/Brightway3
     environment:
       - PYTHONUNBUFFERED=1
       - BRIGHTWAY2_DIR=/root/.local/share/Brightway3
@@ -102,7 +103,5 @@ networks:
     driver: bridge
 
 volumes:
-  brightway-data:
-    driver: local
   nginx-logs:
     driver: local

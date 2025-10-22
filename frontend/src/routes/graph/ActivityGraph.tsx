@@ -141,6 +141,7 @@ function ActivityGraphInner() {
   const [pendingConnection, setPendingConnection] = useState<{
     sourceNodeId: string
     targetNodeId: string | null
+    dropPosition?: { x: number; y: number }
   } | null>(null)
 
   // New activity dialog state
@@ -370,7 +371,7 @@ function ActivityGraphInner() {
 
   // Handle connection end (for dragging to empty space)
   const onConnectEnd: OnConnectEnd = useCallback(
-    (_event, connectionState) => {
+    (event, connectionState) => {
       // Only open dialog if we started from a node but didn't connect to anything
       if (connectionState.fromNode && !connectionState.toNode) {
         // Check if the source node is a biosphere node - biosphere nodes cannot have inputs added
@@ -380,15 +381,33 @@ function ActivityGraphInner() {
           return
         }
 
+        // Capture the drop position (mouse/touch coordinates)
+        let clientX = 0
+        let clientY = 0
+
+        if (event instanceof MouseEvent) {
+          clientX = event.clientX
+          clientY = event.clientY
+        } else if (event instanceof TouchEvent && event.changedTouches.length > 0) {
+          clientX = event.changedTouches[0].clientX
+          clientY = event.changedTouches[0].clientY
+        }
+
+        // Convert screen coordinates to flow coordinates
+        const dropPosition = screenToFlowPosition({ x: clientX, y: clientY })
+
         console.log('Connection dragged to empty space from:', connectionState.fromNode.id)
+        console.log('Drop position (flow coordinates):', dropPosition)
+
         setPendingConnection({
           sourceNodeId: connectionState.fromNode.id,
           targetNodeId: null,
+          dropPosition,
         })
         setAddInputDialogOpen(true)
       }
     },
-    [nodes]
+    [nodes, screenToFlowPosition]
   )
 
   // Handle selecting existing activity from dialog
@@ -420,10 +439,21 @@ function ActivityGraphInner() {
             console.log(`Production amount for ${inputNodeId}: ${productionAmount}`)
           }
 
-          // Calculate position for new node (place it to the right of the target)
-          const targetNode = nodes.find(n => n.id === targetNodeId)
-          const newX = targetNode ? targetNode.position.x + HORIZONTAL_SPACING : HORIZONTAL_SPACING
-          const newY = targetNode ? targetNode.position.y : 0
+          // Calculate position for new node
+          // Use drop position if available, otherwise place it to the right of the target
+          let newX: number
+          let newY: number
+
+          if (pendingConnection?.dropPosition) {
+            // Use the drop position where user released the connection
+            newX = pendingConnection.dropPosition.x
+            newY = pendingConnection.dropPosition.y
+          } else {
+            // Fallback: place it to the right of the target node
+            const targetNode = nodes.find(n => n.id === targetNodeId)
+            newX = targetNode ? targetNode.position.x + HORIZONTAL_SPACING : HORIZONTAL_SPACING
+            newY = targetNode ? targetNode.position.y : 0
+          }
 
           // Add node to graph
           const newNode: GraphNode = {
@@ -547,10 +577,21 @@ function ActivityGraphInner() {
           if (!currentProject) return
           const flow = await api.getActivity(database, code)
 
-          // Calculate position for new node (place it to the right of the target)
-          const targetNode = nodes.find((n) => n.id === targetNodeId)
-          const newX = targetNode ? targetNode.position.x + HORIZONTAL_SPACING : HORIZONTAL_SPACING
-          const newY = targetNode ? targetNode.position.y : 0
+          // Calculate position for new node
+          // Use drop position if available, otherwise place it to the right of the target
+          let newX: number
+          let newY: number
+
+          if (pendingConnection?.dropPosition) {
+            // Use the drop position where user released the connection
+            newX = pendingConnection.dropPosition.x
+            newY = pendingConnection.dropPosition.y
+          } else {
+            // Fallback: place it to the right of the target node
+            const targetNode = nodes.find((n) => n.id === targetNodeId)
+            newX = targetNode ? targetNode.position.x + HORIZONTAL_SPACING : HORIZONTAL_SPACING
+            newY = targetNode ? targetNode.position.y : 0
+          }
 
           // Add node to graph (marked as biosphere)
           const newNode: GraphNode = {

@@ -598,7 +598,6 @@ release:macos:
       if [ -f "src-tauri/binaries/$EXPECTED_BINARY" ]; then
         echo "✓ Binary confirmed present: src-tauri/binaries/$EXPECTED_BINARY"
         ls -lh "src-tauri/binaries/$EXPECTED_BINARY"
-        file "src-tauri/binaries/$EXPECTED_BINARY" || true
       else
         echo "✗ CRITICAL ERROR: Binary missing before Tauri build!"
         echo "Contents of src-tauri/binaries/:"
@@ -919,7 +918,6 @@ release:linux:
       if [ -f "src-tauri/binaries/$EXPECTED_BINARY" ]; then
         echo "✓ Binary confirmed present: src-tauri/binaries/$EXPECTED_BINARY"
         ls -lh "src-tauri/binaries/$EXPECTED_BINARY"
-        file "src-tauri/binaries/$EXPECTED_BINARY" 2>/dev/null || true
       else
         echo "✗ CRITICAL ERROR: Binary missing after npm ci!"
         echo "Contents of src-tauri/binaries/:"
