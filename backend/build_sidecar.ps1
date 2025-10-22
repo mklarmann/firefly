@@ -27,16 +27,36 @@ if ($IsWindows -or $env:OS -eq "Windows_NT") {
 
 Write-Host "Target platform: $TARGET_TRIPLE"
 
-# Clean previous virtual environment to avoid Windows symlink permission issues
-Write-Host "Cleaning previous virtual environment..."
-if (Test-Path ".venv") {
-    Write-Host "Removing .venv directory..."
-    Remove-Item -Recurse -Force ".venv" -ErrorAction SilentlyContinue
+# Note: In CI, .venv is cleaned and uv sync is run before calling this script
+# In local development, we need to ensure dependencies are installed
+if (-not (Test-Path ".venv")) {
+    Write-Host "Virtual environment not found, creating it..."
+    Write-Host "Installing dependencies with uv..."
+    try {
+        uv sync
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "uv sync failed with exit code $LASTEXITCODE"
+            exit 1
+        }
+    } catch {
+        Write-Error "Failed to install dependencies: $_"
+        exit 1
+    }
+} else {
+    Write-Host "Virtual environment found, skipping dependency installation..."
 }
 
-# Install dependencies
-Write-Host "Installing dependencies with uv..."
-uv sync
+# Verify critical packages are installed
+Write-Host "Verifying Python environment..."
+try {
+    uv run python -c "import fastapi; print('FastAPI version:', fastapi.__version__)"
+    uv run python -c "import bw2data; print('Brightway2 installed')"
+    uv run python -c "import numpy; print('NumPy version:', numpy.__version__)"
+    uv run python -c "import PyInstaller; print('PyInstaller version:', PyInstaller.__version__)"
+} catch {
+    Write-Error "Failed to verify Python environment: $_"
+    exit 1
+}
 
 # Clean previous builds
 Write-Host "Cleaning previous builds..."
@@ -45,7 +65,22 @@ if (Test-Path "dist") { Remove-Item -Recurse -Force "dist" }
 
 # Build with PyInstaller using the spec file
 Write-Host "Running PyInstaller..."
+Write-Host "Note: NumPy warnings about MINGW-W64 are expected on Windows and can be ignored."
+# NOTE: NumPy MINGW-W64 crashes are prevented by module_collection_mode in the spec file
+# The spec file configures numpy/scipy/pandas to be collected as 'py' (Python files)
+# instead of being analyzed in isolated subprocesses which causes crashes on Windows GNU toolchain
+
+# Run PyInstaller - let output stream directly to console
+# PowerShell has issues capturing PyInstaller output, so we just let it print
+Write-Host "=== PyInstaller Output ==="
 uv run pyinstaller activity_browser_backend.spec --clean
+$pyinstallerExitCode = $LASTEXITCODE
+Write-Host "=== End PyInstaller Output ==="
+
+if ($pyinstallerExitCode -ne 0) {
+    Write-Error "PyInstaller failed with exit code $pyinstallerExitCode"
+    exit 1
+}
 
 # Verify the binary was created
 if (-not (Test-Path "dist/activity_browser_backend.exe")) {

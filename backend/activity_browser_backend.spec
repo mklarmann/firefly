@@ -5,29 +5,66 @@ Bundles FastAPI + Brightway2 into a standalone executable for use as Tauri sidec
 """
 
 import sys
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import collect_data_files
+# Note: We intentionally avoid collect_submodules() as it causes crashes on Windows
+# with NumPy MINGW-W64 builds. Use manual hidden imports list instead.
 
 block_cipher = None
 
-# Collect all Brightway2 data files and submodules
+# Collect all Brightway2 data files
+# Note: Using try-except to handle Windows compatibility issues
 brightway_datas = []
-brightway_datas += collect_data_files('bw2data')
-brightway_datas += collect_data_files('bw2calc')
-brightway_datas += collect_data_files('bw2io')
-brightway_datas += collect_data_files('bw_processing')
+try:
+    brightway_datas += collect_data_files('bw2data')
+except Exception as e:
+    print(f"Warning: Could not collect bw2data data files: {e}")
 
-# Collect hidden imports for Brightway and scientific libraries
-hidden_imports = []
-hidden_imports += collect_submodules('bw2data')
-hidden_imports += collect_submodules('bw2calc')
-hidden_imports += collect_submodules('bw2io')
-hidden_imports += collect_submodules('bw_processing')
-hidden_imports += collect_submodules('stats_arrays')
-hidden_imports += collect_submodules('peewee')
-hidden_imports += ['numpy', 'scipy', 'pandas']
+try:
+    brightway_datas += collect_data_files('bw2calc')
+except Exception as e:
+    print(f"Warning: Could not collect bw2calc data files: {e}")
 
-# Additional hidden imports for FastAPI and dependencies
-hidden_imports += [
+try:
+    brightway_datas += collect_data_files('bw2io')
+except Exception as e:
+    print(f"Warning: Could not collect bw2io data files: {e}")
+
+# Skip bw_processing as it may not be a package (causes warnings)
+
+# Manually specify hidden imports instead of using collect_submodules
+# This avoids the Windows MINGW-W64 NumPy crash during submodule collection
+hidden_imports = [
+    # Core scientific libraries (imported explicitly to avoid collection issues)
+    'numpy',
+    'numpy.core',
+    'numpy.core._multiarray_umath',
+    'scipy',
+    'scipy.sparse',
+    'scipy.sparse.linalg',
+    'pandas',
+
+    # Brightway2 core modules (manual list instead of collect_submodules)
+    'bw2data',
+    'bw2data.backends',
+    'bw2data.backends.peewee',
+    'bw2data.project',
+    'bw2data.serialization',
+    'bw2data.sqlite',
+    'bw2data.utils',
+    'bw2calc',
+    'bw2calc.lca',
+    'bw2io',
+    'bw2io.importers',
+    'bw2io.extractors',
+    'bw_processing',
+    'stats_arrays',
+
+    # Peewee ORM (used by Brightway2)
+    'peewee',
+    'playhouse',
+    'playhouse.sqlite_ext',
+
+    # FastAPI and dependencies
     'uvicorn.logging',
     'uvicorn.loops',
     'uvicorn.loops.auto',
@@ -54,6 +91,12 @@ a = Analysis(
     win_private_assemblies=False,
     cipher=block_cipher,
     noarchive=False,
+    # Disable subprocess isolation to avoid NumPy MINGW-W64 crashes on Windows
+    module_collection_mode={
+        'numpy': 'py',  # Collect as python files, don't try to analyze in subprocess
+        'scipy': 'py',
+        'pandas': 'py',
+    },
 )
 
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)

@@ -65,7 +65,7 @@
               "identifier": "shell:allow-execute",
               "allow": [
                 {
-                  "name": "brightway_firefly_backend",
+                  "name": "binaries/brightway_firefly_backend",
                   "sidecar": true
                 }
               ]

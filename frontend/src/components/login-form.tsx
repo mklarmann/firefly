@@ -20,6 +20,8 @@ export function LoginForm({
   const [username, setUsername] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [passwordError, setPasswordError] = useState("")
   const { login, register, isLoading, error, clearError } = useAuthStore()
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -38,6 +40,13 @@ export function LoginForm({
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
     clearError()
+    setPasswordError("")
+
+    // Validate password confirmation
+    if (password !== confirmPassword) {
+      setPasswordError("Passwords do not match")
+      return
+    }
 
     try {
       await register(username, email, password)
@@ -76,7 +85,7 @@ export function LoginForm({
             </TabsList>
 
             <TabsContent value="login">
-              <form onSubmit={handleLogin}>
+              <form onSubmit={handleLogin} autoComplete="on">
                 <div className="flex flex-col gap-6">
                   {error && (
                     <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded">
@@ -87,8 +96,10 @@ export function LoginForm({
                     <Label htmlFor="login-username">Username</Label>
                     <Input
                       id="login-username"
+                      name="username"
                       type="text"
                       placeholder="username"
+                      autoComplete="username"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       required
@@ -100,7 +111,9 @@ export function LoginForm({
                     <Label htmlFor="login-password">Password</Label>
                     <Input
                       id="login-password"
+                      name="password"
                       type="password"
+                      autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
@@ -121,19 +134,26 @@ export function LoginForm({
             </TabsContent>
 
             <TabsContent value="register">
-              <form onSubmit={handleRegister}>
+              <form onSubmit={handleRegister} autoComplete="on">
                 <div className="flex flex-col gap-6">
                   {error && (
                     <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded">
                       {error}
                     </div>
                   )}
+                  {passwordError && (
+                    <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded">
+                      {passwordError}
+                    </div>
+                  )}
                   <div className="grid gap-2">
                     <Label htmlFor="register-username">Username</Label>
                     <Input
                       id="register-username"
+                      name="username"
                       type="text"
                       placeholder="username"
+                      autoComplete="username"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       required
@@ -145,8 +165,10 @@ export function LoginForm({
                     <Label htmlFor="register-email">Email</Label>
                     <Input
                       id="register-email"
+                      name="email"
                       type="email"
                       placeholder="email@example.com"
+                      autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
@@ -158,12 +180,30 @@ export function LoginForm({
                     <Label htmlFor="register-password">Password</Label>
                     <Input
                       id="register-password"
+                      name="password"
                       type="password"
+                      autoComplete="new-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
                       disabled={isLoading}
                       data-testid="register-password-input"
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="register-confirm-password">
+                      Confirm Password
+                    </Label>
+                    <Input
+                      id="register-confirm-password"
+                      name="confirm-password"
+                      type="password"
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      required
+                      disabled={isLoading}
+                      data-testid="register-confirm-password-input"
                     />
                   </div>
                   <Button
