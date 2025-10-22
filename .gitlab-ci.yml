@@ -1040,12 +1040,12 @@ release:upload:
 
 # Publish GitLab Release with permanent download links
 # Uses GitLab release-cli to create releases with proper asset links
+# Automatically runs after release:upload completes
 release:publish:
   stage: release
   image: registry.gitlab.com/gitlab-org/release-cli:latest
   needs:
     - release:upload
-  when: manual
   before_script:
     - apk add --no-cache jq
   script:
