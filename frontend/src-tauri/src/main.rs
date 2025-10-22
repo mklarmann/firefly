@@ -358,7 +358,7 @@ fn main() {
                         // Use Tauri's sidecar API to launch the PyInstaller-bundled backend
                         // Note: Tauri places externalBin directly in MacOS/ not in binaries/ subdirectory
                         let sidecar_command = app.shell()
-                            .sidecar("activity_browser_backend")
+                            .sidecar("brightway_firefly_backend")
                             .expect("Failed to create sidecar command");
 
                         println!("[Tauri] Spawning backend sidecar...");
