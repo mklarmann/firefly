@@ -813,7 +813,7 @@ release:windows:
 
       # Rename with version
       $VERSION = node -p "require('./package.json').version"
-      Get-ChildItem "src-tauri\target\release\bundle\msi\*.msi" | Rename-Item -NewName "Activity-Browser-$VERSION-windows-x64.msi"
+      Get-ChildItem "src-tauri\target\release\bundle\msi\*.msi" | Rename-Item -NewName "Activity-Browser-$VERSION-windows-x64.msi" -Force
   artifacts:
     paths:
       - frontend/src-tauri/target/release/bundle/msi/*.msi
