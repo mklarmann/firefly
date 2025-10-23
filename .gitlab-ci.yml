@@ -813,7 +813,19 @@ release:windows:
 
       # Rename with version
       $VERSION = node -p "require('./package.json').version"
-      Get-ChildItem "src-tauri\target\release\bundle\msi\*.msi" | Rename-Item -NewName "Activity-Browser-$VERSION-windows-x64.msi" -Force
+      $TARGET_NAME = "Activity-Browser-$VERSION-windows-x64.msi"
+
+      # Delete any existing file with the target name to avoid conflicts
+      if (Test-Path "src-tauri\target\release\bundle\msi\$TARGET_NAME") {
+        Write-Host "Removing existing $TARGET_NAME..."
+        Remove-Item "src-tauri\target\release\bundle\msi\$TARGET_NAME" -Force
+      }
+
+      # Rename only the newest MSI file (the one just built by Tauri)
+      Get-ChildItem "src-tauri\target\release\bundle\msi\*.msi" |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1 |
+        Rename-Item -NewName $TARGET_NAME
   artifacts:
     paths:
       - frontend/src-tauri/target/release/bundle/msi/*.msi
