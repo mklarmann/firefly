@@ -477,7 +477,10 @@ release:macos:
     - release:backend
   timeout: 2h  # Extended timeout for Rust compilation
   cache:
-    - key: cargo-macos
+    - key:
+        files:
+          - frontend/src-tauri/Cargo.toml
+          - frontend/src-tauri/Cargo.lock
       paths:
         - frontend/src-tauri/target/
         - $HOME/.cargo/
@@ -637,7 +640,10 @@ release:windows:
     - release:backend
   timeout: 2h  # Extended timeout for Rust compilation (default 1h is insufficient)
   cache:
-    - key: cargo-windows
+    - key:
+        files:
+          - frontend/src-tauri/Cargo.toml
+          - frontend/src-tauri/Cargo.lock
       paths:
         - frontend/src-tauri/target/
         - $HOME/.cargo/
@@ -841,7 +847,10 @@ release:linux:
     - release:backend
   timeout: 2h  # Extended timeout for Rust compilation
   cache:
-    - key: cargo-linux
+    - key:
+        files:
+          - frontend/src-tauri/Cargo.toml
+          - frontend/src-tauri/Cargo.lock
       paths:
         - frontend/src-tauri/target/
         - $HOME/.cargo/
