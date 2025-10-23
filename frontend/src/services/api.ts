@@ -1,7 +1,8 @@
 /**
  * API client for backend communication
  */
-import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import axios, { AxiosError } from 'axios'
+import type { InternalAxiosRequestConfig, AxiosResponse } from 'axios'
 import { invoke } from '@tauri-apps/api/core'
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
 import { useAppStore } from '@/stores/appStore'
@@ -32,51 +33,6 @@ import type {
 
 // Check if running in Tauri
 const isTauri = '__TAURI_INTERNALS__' in window
-
-// Tauri HTTP adapter for axios
-const tauriHttpAdapter = async (config: InternalAxiosRequestConfig) => {
-  // Build full URL from baseURL + url
-  const url = config.url || ''
-  let fullUrl = url
-  if (config.baseURL && url && !url.startsWith('http')) {
-    fullUrl = config.baseURL + url
-  }
-
-  console.log('[Tauri HTTP] Making request:', config.method, fullUrl)
-  console.log('[Tauri HTTP] Headers:', config.headers)
-
-  try {
-    const response = await tauriFetch(fullUrl, {
-      method: config.method?.toUpperCase() || 'GET',
-      headers: config.headers || {},
-      body: config.data ? JSON.stringify(config.data) : undefined,
-    })
-
-    console.log('[Tauri HTTP] Response status:', response.status)
-
-    const data = await response.json()
-    console.log('[Tauri HTTP] Response data:', data)
-
-    return {
-      data,
-      status: response.status,
-      statusText: response.statusText || String(response.status),
-      headers: Object.fromEntries(response.headers.entries()),
-      config,
-      request: {},
-    }
-  } catch (error: unknown) {
-    console.error('[Tauri HTTP] Request failed:', error)
-    const err = error as { code?: string; message?: string; response?: unknown }
-    throw {
-      config,
-      code: err.code || 'ERR_NETWORK',
-      message: err.message || 'Network Error',
-      request: {},
-      response: err.response,
-    }
-  }
-}
 
 // Backend configuration from Tauri
 interface BackendConfig {
@@ -116,6 +72,69 @@ function initializeBackendUrl(): Promise<string> {
   return backendUrlPromise
 }
 
+// Create Tauri HTTP adapter for axios
+async function tauriHttpAdapter(config: InternalAxiosRequestConfig): Promise<AxiosResponse> {
+  const url = config.url?.startsWith('http') ? config.url : `${config.baseURL}${config.url || ''}`
+
+  console.log('[Tauri HTTP] Request:', {
+    method: config.method?.toUpperCase(),
+    url,
+    headers: config.headers,
+  })
+
+  try {
+    const response = await tauriFetch(url, {
+      method: config.method?.toUpperCase() || 'GET',
+      headers: config.headers || {},
+      body: config.data ? JSON.stringify(config.data) : undefined,
+    })
+
+    const data = await response.json()
+
+    console.log('[Tauri HTTP] Response:', {
+      status: response.status,
+      ok: response.ok,
+    })
+
+    // Convert Headers to plain object for axios
+    const headersObject: Record<string, string> = {}
+    response.headers.forEach((value: string, key: string) => {
+      headersObject[key] = value
+    })
+
+    if (!response.ok) {
+      const error = new Error(`HTTP Error: ${response.status}`) as Error & {
+        response: {
+          status: number
+          statusText: string
+          data: unknown
+          headers: Record<string, string>
+        }
+        config: InternalAxiosRequestConfig
+      }
+      error.response = {
+        status: response.status,
+        statusText: response.statusText,
+        data,
+        headers: headersObject,
+      }
+      error.config = config
+      throw error
+    }
+
+    return {
+      data,
+      status: response.status,
+      statusText: response.statusText,
+      headers: headersObject,
+      config,
+    }
+  } catch (error) {
+    console.error('[Tauri HTTP] Error:', error)
+    throw error
+  }
+}
+
 // Create axios instance with default config
 const apiClient = axios.create({
   baseURL: '/api/v1', // Will be set dynamically by interceptor
@@ -123,7 +142,7 @@ const apiClient = axios.create({
     'Content-Type': 'application/json',
   },
   timeout: 30000, // 30 seconds
-  // Use Tauri HTTP adapter when running in Tauri
+  // Use Tauri HTTP adapter when running in Tauri to avoid macOS WebKit restrictions
   adapter: isTauri ? tauriHttpAdapter : undefined,
 })
 
