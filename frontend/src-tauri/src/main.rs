@@ -364,7 +364,7 @@ fn main() {
                         println!("[Tauri] Starting bundled backend sidecar in production mode...");
 
                         // Use Tauri's sidecar API to launch the PyInstaller-bundled backend
-                        // Note: Tauri places externalBin directly in MacOS/ not in binaries/ subdirectory
+                        // Tauri automatically adds the -$TARGET_TRIPLE suffix and looks in binaries/
                         let sidecar_command = app.shell()
                             .sidecar("brightway_firefly_backend")
                             .expect("Failed to create sidecar command");
