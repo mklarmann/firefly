@@ -93,7 +93,8 @@
       "Bash(git log:*)",
       "Bash(git branch:*)",
       "Bash(./validate_build.sh:*)",
-      "WebFetch(domain:docs.astral.sh)"
+      "WebFetch(domain:docs.astral.sh)",
+      "Bash(hdiutil attach:*)"
     ],
     "deny": [],
     "ask": []

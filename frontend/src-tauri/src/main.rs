@@ -1,17 +1,24 @@
 // Prevents additional console window on Windows in release
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use tauri::{Emitter, Manager, menu::*};
+use tauri::{Emitter, Manager, menu::*, RunEvent};
 use tauri_plugin_shell::ShellExt;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::process::Child;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
 
-// State to hold the backend process
+// Type alias for sidecar child process
+type SidecarChild = tauri_plugin_shell::process::CommandChild;
+
+// State to hold the backend process (dev mode uses std::process::Child)
 #[allow(dead_code)]
 struct BackendProcess(Mutex<Option<Child>>);
+
+// State to hold the sidecar process (production mode uses CommandChild)
+#[allow(dead_code)]
+struct SidecarProcess(Arc<Mutex<Option<SidecarChild>>>);
 
 // Backend configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -154,6 +161,7 @@ fn create_menu(app: &tauri::AppHandle) -> Result<Menu<tauri::Wry>, tauri::Error>
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_localhost::Builder::new(3000).build())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_http::init())
@@ -358,14 +366,21 @@ fn main() {
                         // Use Tauri's sidecar API to launch the PyInstaller-bundled backend
                         // Note: Tauri places externalBin directly in MacOS/ not in binaries/ subdirectory
                         let sidecar_command = app.shell()
-                            .sidecar("activity_browser_backend")
+                            .sidecar("brightway_firefly_backend")
                             .expect("Failed to create sidecar command");
 
                         println!("[Tauri] Spawning backend sidecar...");
 
                         match sidecar_command.spawn() {
-                            Ok((mut rx, _child)) => {
-                                println!("[Tauri] Backend sidecar started successfully");
+                            Ok((mut rx, child)) => {
+                                println!("[Tauri] Backend sidecar started successfully (PID: {:?})", child.pid());
+
+                                // Store the sidecar process for cleanup
+                                let sidecar_process = Arc::new(Mutex::new(Some(child)));
+                                app.manage(SidecarProcess(sidecar_process.clone()));
+
+                                // Also manage empty BackendProcess for compatibility
+                                app.manage(BackendProcess(Mutex::new(None)));
 
                                 // Spawn a task to handle backend output
                                 tauri::async_runtime::spawn(async move {
@@ -387,11 +402,6 @@ fn main() {
                                     }
                                 });
 
-                                // Note: We can't store the sidecar child in BackendProcess
-                                // because it's a different type (async::Child vs std::process::Child)
-                                // The sidecar will be automatically cleaned up when the app closes
-                                app.manage(BackendProcess(Mutex::new(None)));
-
                                 println!("[Tauri] Backend will be available at http://localhost:{}", config.local_port);
                                 println!("[Tauri] Waiting 5 seconds for backend to start...");
                                 std::thread::sleep(std::time::Duration::from_secs(5));
@@ -400,6 +410,7 @@ fn main() {
                                 eprintln!("[Tauri] Failed to spawn backend sidecar: {}", e);
                                 eprintln!("[Tauri] The backend may not have been bundled correctly.");
                                 app.manage(BackendProcess(Mutex::new(None)));
+                                app.manage(SidecarProcess(Arc::new(Mutex::new(None))));
                             }
                         }
                     }
@@ -407,18 +418,21 @@ fn main() {
                 "localhost" => {
                     println!("[Tauri] Using localhost backend at http://localhost:{}", config.local_port);
                     println!("[Tauri] Make sure the backend is running: cd backend && uv run python app/main.py");
-                    // Initialize empty BackendProcess state
+                    // Initialize empty state
                     app.manage(BackendProcess(Mutex::new(None)));
+                    app.manage(SidecarProcess(Arc::new(Mutex::new(None))));
                 }
                 "remote" => {
                     println!("[Tauri] Using remote backend: {}", config.remote_url);
-                    // Initialize empty BackendProcess state
+                    // Initialize empty state
                     app.manage(BackendProcess(Mutex::new(None)));
+                    app.manage(SidecarProcess(Arc::new(Mutex::new(None))));
                 }
                 _ => {
                     println!("[Tauri] Unknown backend mode: {}. Defaulting to localhost:8000", config.mode);
-                    // Initialize empty BackendProcess state
+                    // Initialize empty state
                     app.manage(BackendProcess(Mutex::new(None)));
+                    app.manage(SidecarProcess(Arc::new(Mutex::new(None))));
                 }
             }
 
@@ -431,6 +445,81 @@ fn main() {
             get_backend_url,
             set_remote_backend
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app_handle, event| {
+            match event {
+                RunEvent::Exit => {
+                    println!("[Cleanup] Application exiting, cleaning up backend processes...");
+
+                    // Try to get and kill sidecar process (production mode)
+                    if let Some(sidecar_state) = app_handle.try_state::<SidecarProcess>() {
+                        if let Ok(mut sidecar) = sidecar_state.0.lock() {
+                            if let Some(child) = sidecar.take() {
+                                println!("[Cleanup] Killing sidecar backend process (PID: {:?})", child.pid());
+                                match child.kill() {
+                                    Ok(_) => println!("[Cleanup] Sidecar process killed successfully"),
+                                    Err(e) => eprintln!("[Cleanup] Failed to kill sidecar: {}", e),
+                                }
+                            }
+                        }
+                    }
+
+                    // PyInstaller creates two processes - kill all by name
+                    // This is a workaround for https://github.com/tauri-apps/tauri/issues/11686
+                    #[cfg(target_os = "macos")]
+                    {
+                        println!("[Cleanup] Killing all brightway_firefly_backend processes...");
+                        match std::process::Command::new("pkill")
+                            .arg("-9")
+                            .arg("brightway_firefly_backend")
+                            .output()
+                        {
+                            Ok(output) => {
+                                if output.status.success() {
+                                    println!("[Cleanup] All backend processes killed successfully");
+                                } else {
+                                    eprintln!("[Cleanup] pkill returned non-zero status (processes may already be dead)");
+                                }
+                            }
+                            Err(e) => eprintln!("[Cleanup] Failed to run pkill: {}", e),
+                        }
+                    }
+
+                    #[cfg(target_os = "windows")]
+                    {
+                        println!("[Cleanup] Killing all brightway_firefly_backend processes...");
+                        match std::process::Command::new("taskkill")
+                            .args(&["/F", "/IM", "brightway_firefly_backend.exe"])
+                            .output()
+                        {
+                            Ok(output) => {
+                                if output.status.success() {
+                                    println!("[Cleanup] All backend processes killed successfully");
+                                } else {
+                                    eprintln!("[Cleanup] taskkill returned non-zero status (processes may already be dead)");
+                                }
+                            }
+                            Err(e) => eprintln!("[Cleanup] Failed to run taskkill: {}", e),
+                        }
+                    }
+
+                    // Try to get and kill dev process (development mode)
+                    if let Some(backend_state) = app_handle.try_state::<BackendProcess>() {
+                        if let Ok(mut backend) = backend_state.0.lock() {
+                            if let Some(mut child) = backend.take() {
+                                println!("[Cleanup] Killing dev backend process (PID: {:?})", child.id());
+                                match child.kill() {
+                                    Ok(_) => println!("[Cleanup] Dev backend process killed successfully"),
+                                    Err(e) => eprintln!("[Cleanup] Failed to kill dev backend: {}", e),
+                                }
+                            }
+                        }
+                    }
+
+                    println!("[Cleanup] Backend cleanup complete");
+                }
+                _ => {}
+            }
+        });
 }
