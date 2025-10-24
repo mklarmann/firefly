@@ -478,6 +478,7 @@ release:macos:
   timeout: 2h  # Extended timeout for Rust compilation
   cache:
     - key:
+        prefix: v2  # Cache version - increment to invalidate cache after repo rename
         files:
           - frontend/src-tauri/Cargo.toml
           - frontend/src-tauri/Cargo.lock
@@ -641,6 +642,7 @@ release:windows:
   timeout: 2h  # Extended timeout for Rust compilation (default 1h is insufficient)
   cache:
     - key:
+        prefix: v2  # Cache version - increment to invalidate cache after repo rename
         files:
           - frontend/src-tauri/Cargo.toml
           - frontend/src-tauri/Cargo.lock
@@ -848,6 +850,7 @@ release:linux:
   timeout: 2h  # Extended timeout for Rust compilation
   cache:
     - key:
+        prefix: v2  # Cache version - increment to invalidate cache after repo rename
         files:
           - frontend/src-tauri/Cargo.toml
           - frontend/src-tauri/Cargo.lock
