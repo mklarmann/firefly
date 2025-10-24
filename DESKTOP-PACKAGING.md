@@ -601,7 +601,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
 ```json
 {
-  "name": "web-activity-browser-desktop",
+  "name": "firefly-desktop",
   "productName": "Brightway Firefly",
   "version": "1.0.0",
   "description": "Desktop application for browsing Brightway2 LCA activities",
@@ -636,9 +636,9 @@ const path = require('path')
 module.exports = {
   packagerConfig: {
     name: 'Brightway Firefly',
-    executableName: 'web-activity-browser',
+    executableName: 'firefly',
     icon: path.join(__dirname, 'assets', 'icon'),
-    appBundleId: 'com.yourorg.web-activity-browser',
+    appBundleId: 'com.yourorg.firefly',
     appCategoryType: 'public.app-category.productivity',
 
     // Bundle backend and frontend
@@ -1132,7 +1132,7 @@ autoUpdater.on('update-available', () => {
 
 3. Strip binaries (Linux/macOS):
    ```bash
-   strip out/Web\ Activity\ Browser-linux-x64/web-activity-browser
+   strip out/Web\ Activity\ Browser-linux-x64/firefly
    ```
 
 ---
