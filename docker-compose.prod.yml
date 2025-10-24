@@ -4,7 +4,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: web-activity-browser-backend-prod
+    container_name: brightway-firefly-backend-prod
     # No external port exposure - only accessible via nginx proxy
     expose:
       - "8000"
@@ -45,7 +45,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       target: production
-    container_name: web-activity-browser-frontend-prod
+    container_name: brightway-firefly-frontend-prod
     # No external port exposure - only accessible via nginx proxy
     expose:
       - "80"
@@ -73,7 +73,7 @@ services:
   # Nginx reverse proxy with SSL termination
   nginx:
     image: nginx:alpine
-    container_name: web-activity-browser-nginx
+    container_name: brightway-firefly-nginx
     ports:
       - "80:80"
       - "443:443"

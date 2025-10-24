@@ -977,7 +977,7 @@ function GettingStartedSection() {
                     <p className="text-xs text-muted-foreground">
                       These links automatically point to the latest release. For specific versions or release notes, visit the{' '}
                       <a
-                        href="https://gitlab.com/eaternity/brightcon/web-activity-browser/-/releases"
+                        href="https://gitlab.com/eaternity/firefly/-/releases"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-primary hover:text-primary/80 transition-colors underline"
@@ -1024,7 +1024,7 @@ function GettingStartedSection() {
                 <div>
                   <div className="text-sm font-medium mb-2">1. Clone the repository</div>
                   <pre className="bg-muted p-3 rounded-lg text-sm overflow-x-auto">
-                    <code>git clone &lt;repository-url&gt;{'\n'}cd web-activity-browser</code>
+                    <code>git clone &lt;repository-url&gt;{'\n'}cd firefly</code>
                   </pre>
                 </div>
 

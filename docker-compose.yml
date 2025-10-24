@@ -6,7 +6,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: web-activity-browser-backend
+    container_name: brightway-firefly-backend
     ports:
       - "8000:8000"
     volumes:
@@ -36,7 +36,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       target: development
-    container_name: web-activity-browser-frontend
+    container_name: brightway-firefly-frontend
     ports:
       - "5174:5174"
     volumes:
