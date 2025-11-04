@@ -1,5 +1,5 @@
 [project]
-name = "web-activity-browser-backend"
+name = "brightway-firefly-backend"
 version = "0.1.0"
 description = "FastAPI backend for Brightway LCA web interface"
 readme = "README.md"

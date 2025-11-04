@@ -4,7 +4,7 @@ services:
   # Redis service for multi-user mode session management
   redis:
     image: redis:7-alpine
-    container_name: web-activity-browser-redis
+    container_name: brightway-firefly-redis
     ports:
       - "6379:6379"
     volumes:

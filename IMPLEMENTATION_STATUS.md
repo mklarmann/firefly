@@ -304,7 +304,7 @@ python app/main.py
 ## 📁 File Structure
 
 ```
-web-activity-browser/
+firefly/
 ├── backend/                              ✅ COMPLETE
 │   ├── app/
 │   │   ├── api/                         ✅ All endpoints done

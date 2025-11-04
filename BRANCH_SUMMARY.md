@@ -110,7 +110,7 @@ git checkout arezoo-improved-project
 ### 2. Start the backend
 ```bash
 cd backend
-PYTHONPATH=$PYTHONPATH:/Users/arezoo/Documents/web-activity-browser/backend uvicorn app.main:app --host 0.0.0.0 --port 8000
+PYTHONPATH=$PYTHONPATH:/Users/arezoo/Documents/firefly/backend uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
 ### 3. Start the frontend
@@ -154,8 +154,8 @@ npm run dev
 
 ## 🔗 Links
 
-- **GitLab Repository:** https://gitlab.com/eaternity/brightcon/web-activity-browser
-- **Create Merge Request:** https://gitlab.com/eaternity/brightcon/web-activity-browser/-/merge_requests/new?merge_request%5Bsource_branch%5D=arezoo-improved-project
+- **GitLab Repository:** https://gitlab.com/eaternity/brightcon/firefly
+- **Create Merge Request:** https://gitlab.com/eaternity/brightcon/firefly/-/merge_requests/new?merge_request%5Bsource_branch%5D=arezoo-improved-project
 
 ---
 

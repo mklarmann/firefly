@@ -165,7 +165,7 @@ docker stats
 ```bash
 # Clone the repository
 git clone <repository-url>
-cd web-activity-browser
+cd firefly
 
 # Start services
 docker-compose up -d
@@ -270,7 +270,7 @@ curl http://localhost/
 ```bash
 # Create backup
 docker run --rm \
-  -v web-activity-browser_brightway-data:/data \
+  -v firefly_brightway-data:/data \
   -v $(pwd):/backup \
   alpine tar czf /backup/brightway-data-backup.tar.gz -C /data .
 ```
@@ -280,7 +280,7 @@ docker run --rm \
 ```bash
 # Restore from backup
 docker run --rm \
-  -v web-activity-browser_brightway-data:/data \
+  -v firefly_brightway-data:/data \
   -v $(pwd):/backup \
   alpine tar xzf /backup/brightway-data-backup.tar.gz -C /data
 ```
@@ -290,7 +290,7 @@ docker run --rm \
 ```bash
 # List files in volume
 docker run --rm \
-  -v web-activity-browser_brightway-data:/data \
+  -v firefly_brightway-data:/data \
   alpine ls -la /data
 ```
 
@@ -331,7 +331,7 @@ docker-compose logs frontend
 docker-compose ps
 
 # Inspect container
-docker inspect web-activity-browser-backend
+docker inspect firefly-backend
 ```
 
 ### Permission Denied Errors
@@ -360,7 +360,7 @@ docker-compose exec frontend ping backend
 docker-compose exec backend ping frontend
 
 # Inspect network
-docker network inspect web-activity-browser_app-network
+docker network inspect firefly_app-network
 ```
 
 ### Hot Reload Not Working
@@ -432,8 +432,8 @@ The Dockerfiles already use multi-stage builds:
 - ✅ Run as non-root user (TODO)
 - ✅ Scan images for vulnerabilities:
   ```bash
-  docker scan web-activity-browser-backend
-  docker scan web-activity-browser-frontend
+  docker scan firefly-backend
+  docker scan firefly-frontend
   ```
 
 ## Monitoring
@@ -447,7 +447,7 @@ Both services have health checks configured:
 docker-compose ps
 
 # View health check logs
-docker inspect web-activity-browser-backend | grep Health -A 10
+docker inspect firefly-backend | grep Health -A 10
 ```
 
 ### Resource Usage
