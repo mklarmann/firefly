@@ -46,7 +46,7 @@ Before you begin, ensure you have the following installed:
 
 If you cloned the repository:
 ```bash
-cd web-activity-browser
+cd firefly
 ```
 
 If you extracted from a zip file, navigate to the project directory.
@@ -529,7 +529,7 @@ For production deployment, see the respective READMEs:
 ## Project Structure
 
 ```
-web-activity-browser/
+firefly/
 ├── backend/                      # Python FastAPI backend
 │   ├── app/
 │   │   ├── api/                 # API endpoints

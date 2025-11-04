@@ -478,6 +478,7 @@ release:macos:
   timeout: 2h  # Extended timeout for Rust compilation
   cache:
     - key:
+        prefix: v2  # Cache version - increment to invalidate cache after repo rename
         files:
           - frontend/src-tauri/Cargo.toml
           - frontend/src-tauri/Cargo.lock
@@ -641,6 +642,7 @@ release:windows:
   timeout: 2h  # Extended timeout for Rust compilation (default 1h is insufficient)
   cache:
     - key:
+        prefix: v2  # Cache version - increment to invalidate cache after repo rename
         files:
           - frontend/src-tauri/Cargo.toml
           - frontend/src-tauri/Cargo.lock
@@ -848,6 +850,7 @@ release:linux:
   timeout: 2h  # Extended timeout for Rust compilation
   cache:
     - key:
+        prefix: v2  # Cache version - increment to invalidate cache after repo rename
         files:
           - frontend/src-tauri/Cargo.toml
           - frontend/src-tauri/Cargo.lock
@@ -1142,7 +1145,7 @@ release:publish:
       1. Download the \`.dmg\` file from Assets below
       2. Open it and drag Brightway Firefly to Applications
       3. **Important**: Right-click the app and select "Open" (first time only) to bypass Gatekeeper
-      4. See [MACOS_INSTALLATION.md](https://gitlab.com/eaternity/brightcon/web-activity-browser/-/blob/main/MACOS_INSTALLATION.md) for detailed instructions
+      4. See [MACOS_INSTALLATION.md](https://gitlab.com/eaternity/firefly/-/blob/main/MACOS_INSTALLATION.md) for detailed instructions
 
       #### Windows
       1. Download the \`.msi\` file from Assets below
@@ -1157,7 +1160,7 @@ release:publish:
 
       ### What's New
 
-      See [CHANGELOG.md](https://gitlab.com/eaternity/brightcon/web-activity-browser/-/blob/main/CHANGELOG.md) for detailed release notes.
+      See [CHANGELOG.md](https://gitlab.com/eaternity/firefly/-/blob/main/CHANGELOG.md) for detailed release notes.
 
       ### Production Deployment
 

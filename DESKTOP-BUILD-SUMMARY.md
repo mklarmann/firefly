@@ -79,7 +79,7 @@ This creates platform-specific installers:
 ## File Structure
 
 ```
-web-activity-browser/
+firefly/
 ├── build-desktop.sh              # Automated build script
 ├── TAURI-SETUP-GUIDE.md         # Detailed setup guide
 ├── backend/

@@ -57,7 +57,7 @@ version: '3.8'
 services:
   backend:
     image: registry.gitlab.com/YOUR_GROUP/YOUR_PROJECT/backend:latest
-    container_name: web-activity-browser-backend-prod
+    container_name: firefly-backend-prod
     expose:
       - "8000"
     volumes:
@@ -75,7 +75,7 @@ services:
 
   frontend:
     image: registry.gitlab.com/YOUR_GROUP/YOUR_PROJECT/frontend:latest
-    container_name: web-activity-browser-frontend-prod
+    container_name: firefly-frontend-prod
     expose:
       - "80"
     depends_on:
@@ -86,7 +86,7 @@ services:
 
   nginx:
     image: nginx:alpine
-    container_name: web-activity-browser-nginx
+    container_name: firefly-nginx
     ports:
       - "80:80"
       - "443:443"

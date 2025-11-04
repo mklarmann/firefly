@@ -55,7 +55,7 @@ The easiest way to run the application from source:
 ```bash
 # Clone the repository
 git clone <repository-url>
-cd web-activity-browser
+cd firefly
 
 # Start with Docker Compose
 docker-compose up -d
@@ -249,7 +249,7 @@ npm run lint  # ESLint
 ## Project Structure
 
 ```
-web-activity-browser/
+firefly/
 ├── backend/                 # Python FastAPI backend
 │   ├── app/
 │   │   ├── api/            # API endpoints

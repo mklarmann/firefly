@@ -4,8 +4,8 @@
 services:
   # Backend API service (Production - from GitLab Registry)
   backend:
-    image: ${BACKEND_IMAGE:-registry.gitlab.com/eaternity/brightcon/web-activity-browser/backend:deployment}
-    container_name: web-activity-browser-backend-prod
+    image: ${BACKEND_IMAGE:-registry.gitlab.com/eaternity/firefly/backend:deployment}
+    container_name: brightway-firefly-backend-prod
     # No external port exposure - only accessible via nginx proxy
     expose:
       - "8000"
@@ -44,8 +44,8 @@ services:
 
   # Frontend production service with Nginx (from GitLab Registry)
   frontend:
-    image: ${FRONTEND_IMAGE:-registry.gitlab.com/eaternity/brightcon/web-activity-browser/frontend:deployment}
-    container_name: web-activity-browser-frontend-prod
+    image: ${FRONTEND_IMAGE:-registry.gitlab.com/eaternity/firefly/frontend:deployment}
+    container_name: brightway-firefly-frontend-prod
     # No external port exposure - only accessible via nginx proxy
     expose:
       - "80"
@@ -73,7 +73,7 @@ services:
   # Nginx reverse proxy with SSL termination
   nginx:
     image: nginx:alpine
-    container_name: web-activity-browser-nginx
+    container_name: brightway-firefly-nginx
     ports:
       - "80:80"
       - "443:443"

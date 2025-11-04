@@ -43,9 +43,9 @@ Future releases will be properly signed and notarized to avoid this security war
 
 📖 **Full Installation Guide:** See `MACOS_INSTALLATION.md` in the project repository
 
-🐛 **Report Issues:** https://gitlab.com/eaternity/brightcon/web-activity-browser/-/issues
+🐛 **Report Issues:** https://gitlab.com/eaternity/brightcon/firefly/-/issues
 
-📚 **Documentation:** https://gitlab.com/eaternity/brightcon/web-activity-browser
+📚 **Documentation:** https://gitlab.com/eaternity/brightcon/firefly
 
 ---
 
